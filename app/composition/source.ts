@@ -36,7 +36,12 @@ const deployment: CompositionLayer = {
     { id: "orahako.runtime.navigation", config: { fallbackHref: "/" } },
     {
       id: "orahako.analytics",
-      config: { endpoint: "https://orahako.welain.com/api/stats", appVersion },
+      config: {
+        endpoint: "https://api.welain.com/ciallo",
+        websiteId: "02ee29ca-b04e-4ddb-8361-9a061ea8818c",
+        hostname: "orahako.welain.com",
+        appVersion,
+      },
     },
     {
       id: "orahako.announcement",
@@ -72,6 +77,14 @@ const deployment: CompositionLayer = {
     {
       id: "orahako.auth-ui",
       config: { defaultLanding: academicBundle.defaults.landing },
+    },
+    {
+      id: "orahako.schedule",
+      config: {
+        calendarFeedEndpoint: "https://orahako.welain.com/api/calendar",
+        shareApiEndpoint: "https://orahako.welain.com/api/share",
+        shareViewerBaseUrl: "https://orahako.welain.com/share",
+      },
     },
     {
       id: "orahako.onboarding",

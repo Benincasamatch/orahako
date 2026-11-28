@@ -16,6 +16,8 @@ export const APP_LAUNCH_DEDUPE_KEY = "app-launch"
 
 export interface AnalyticsPluginConfig extends PluginConfig {
   readonly endpoint?: string
+  readonly websiteId?: string
+  readonly hostname?: string
   readonly appVersion: string
 }
 
@@ -23,27 +25,52 @@ export const analyticsConfigSchema = {
   type: "object",
   properties: {
     endpoint: { type: "string", minLength: 1 },
+    websiteId: { type: "string", minLength: 1 },
+    hostname: { type: "string", minLength: 1 },
     appVersion: { type: "string", minLength: 1 },
   },
   required: ["appVersion"],
   additionalProperties: false,
 } as const
 
-export function buildLaunchAnalyticsPayload(appVersion: string): Record<string, unknown> {
+export interface LaunchAnalyticsPayloadInput {
+  readonly websiteId: string
+  readonly appVersion: string
+  readonly hostname?: string
+}
+
+export function buildLaunchAnalyticsPayload(
+  input: LaunchAnalyticsPayloadInput
+): Record<string, unknown> {
   const viewport =
     typeof window !== "undefined" ? `${window.innerWidth ?? 0}x${window.innerHeight ?? 0}` : "0x0"
   const screen =
     typeof window !== "undefined" && window.screen
       ? `${window.screen.width ?? 0}x${window.screen.height ?? 0}`
       : "0x0"
-  const ua = typeof navigator !== "undefined" ? (navigator.userAgent ?? "") : ""
+  const hostname =
+    input.hostname?.trim() ||
+    (typeof window !== "undefined" && window.location?.hostname
+      ? window.location.hostname
+      : "localhost")
+  const language =
+    typeof navigator !== "undefined" && navigator.language ? navigator.language : "zh-CN"
 
   return {
-    version: appVersion,
-    viewport,
-    screen,
-    platform: isCapacitor() ? "android" : "web",
-    ua,
+    type: "event",
+    payload: {
+      website: input.websiteId,
+      hostname,
+      screen,
+      language,
+      url: "/",
+      name: APP_LAUNCH_DEDUPE_KEY,
+      data: {
+        version: input.appVersion,
+        platform: isCapacitor() ? "android" : "web",
+        viewport,
+      },
+    },
   }
 }
 
@@ -62,8 +89,9 @@ export const analyticsPlugin = definePlugin({
   inject: ["slots", "i18n", "storage"] as const,
   configSchema: analyticsConfigSchema,
   apply(ctx, config: AnalyticsPluginConfig) {
+    const websiteId = config.websiteId?.trim() || undefined
     const tracker = new ConfiguredAnalyticsService({
-      endpoint: config.endpoint,
+      endpoint: websiteId ? config.endpoint : undefined,
       storage: ctx.storage.local,
     })
     const consentStore = analyticsConsentStore.create(ctx.storage)
@@ -73,13 +101,20 @@ export const analyticsPlugin = definePlugin({
     let startupHandled = false
 
     const triggerLaunchTrack = () => {
-      if (disposed) return
+      if (disposed || !websiteId) return
       void tracker
-        .track(buildLaunchAnalyticsPayload(config.appVersion), {
-          enabled: true,
-          oncePerDay: true,
-          dedupeKey: APP_LAUNCH_DEDUPE_KEY,
-        })
+        .track(
+          buildLaunchAnalyticsPayload({
+            websiteId,
+            appVersion: config.appVersion,
+            hostname: config.hostname,
+          }),
+          {
+            enabled: true,
+            oncePerDay: true,
+            dedupeKey: APP_LAUNCH_DEDUPE_KEY,
+          }
+        )
         .catch(() => {
           // Telemetry errors must never disrupt UI startup.
         })

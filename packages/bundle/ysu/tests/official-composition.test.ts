@@ -59,8 +59,10 @@ describe("official composition", () => {
       manifestUrl: "https://orahako.welain.com/api/version",
     })
     expect(configs.get("orahako.runtime.navigation")).toEqual({ fallbackHref: "/" })
-    expect(configs.get("orahako.analytics")).toMatchObject({
-      endpoint: "https://orahako.welain.com/api/stats",
+    expect(configs.get("orahako.analytics")).toEqual({
+      endpoint: "https://api.welain.com/ciallo",
+      websiteId: "02ee29ca-b04e-4ddb-8361-9a061ea8818c",
+      hostname: "orahako.welain.com",
       appVersion: officialCompositionSource.appVersion,
     })
     expect(configs.get("orahako.announcement")).toEqual({
@@ -72,6 +74,11 @@ describe("official composition", () => {
       repoUrl: "https://github.com/Youwenqwq/orahako",
     })
     expect(configs.get("orahako.auth-ui")).toEqual({ defaultLanding: "overview" })
+    expect(configs.get("orahako.schedule")).toEqual({
+      calendarFeedEndpoint: "https://orahako.welain.com/api/calendar",
+      shareApiEndpoint: "https://orahako.welain.com/api/share",
+      shareViewerBaseUrl: "https://orahako.welain.com/share",
+    })
     expect(configs.get("orahako.onboarding")).toMatchObject({
       marketUrl: composition.market?.indexUrl,
       schools: [{ id: "ysu", builtin: true }],

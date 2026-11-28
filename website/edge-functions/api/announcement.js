@@ -13,11 +13,35 @@ function getKV(env) {
   return env?.STATS_KV ?? globalThis?.STATS_KV;
 }
 
+function getAdminPassword(env) {
+  const password = env?.ADMIN_PASSWORD ?? globalThis?.ADMIN_PASSWORD;
+  return typeof password === 'string' && password.length > 0 ? password : '';
+}
+
+function extractBearerToken(request) {
+  const header = request.headers.get('Authorization') || '';
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : '';
+}
+
+function timingSafeEqual(a, b) {
+  const encoder = new TextEncoder();
+  const ba = encoder.encode(a);
+  const bb = encoder.encode(b);
+  let diff = ba.length ^ bb.length;
+  const len = Math.max(ba.length, bb.length, 1);
+  for (let i = 0; i < len; i += 1) {
+    diff |= (ba.length ? ba[i % ba.length] : 0) ^ (bb.length ? bb[i % bb.length] : 0);
+  }
+  return diff === 0;
+}
+
 function isAdminAuthorized(request, env) {
-  const adminPassword = env?.ADMIN_PASSWORD ?? globalThis?.ADMIN_PASSWORD;
+  const adminPassword = getAdminPassword(env);
   if (!adminPassword) return false;
-  const providedPassword = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-  return providedPassword === adminPassword;
+  const providedPassword = extractBearerToken(request);
+  if (!providedPassword) return false;
+  return timingSafeEqual(providedPassword, adminPassword);
 }
 
 async function isSiteActive(env) {
@@ -103,7 +127,6 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   try {
     const kv = getKV(env);
-    const ADMIN_PASSWORD = env?.ADMIN_PASSWORD ?? globalThis?.ADMIN_PASSWORD;
 
     if (!kv) {
       return new Response(
@@ -112,18 +135,14 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    if (!ADMIN_PASSWORD) {
+    if (!getAdminPassword(env)) {
       return new Response(
         JSON.stringify({ error: 'Admin not configured' }),
         { status: 403, headers: corsHeaders() }
       );
     }
 
-    const providedPassword = request.headers
-      .get('Authorization')
-      ?.replace('Bearer ', '');
-
-    if (providedPassword !== ADMIN_PASSWORD) {
+    if (!isAdminAuthorized(request, env)) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized' }),
         { status: 401, headers: corsHeaders() }

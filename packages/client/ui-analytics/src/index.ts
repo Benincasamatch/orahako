@@ -27,4 +27,5 @@ export {
   APP_LAUNCH_DEDUPE_KEY,
   buildLaunchAnalyticsPayload,
   type AnalyticsPluginConfig,
+  type LaunchAnalyticsPayloadInput,
 } from "./plugin"

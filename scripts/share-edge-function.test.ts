@@ -138,4 +138,14 @@ describe("EdgeOne /api/share Edge Function", () => {
     })
     expect(missingRes.status).toBe(404)
   })
+
+  it("requires CALENDAR_KV and does not fall back to STATS_KV", async () => {
+    const res = await onRequest({
+      request: new Request(`https://orahako.welain.com/api/share?id=${shareId}`, {
+        method: "GET",
+      }),
+      env: { STATS_KV: createMemoryKv() },
+    })
+    expect(res.status).toBe(503)
+  })
 })

@@ -542,7 +542,9 @@ describe("@orahako/ui-analytics", () => {
 
     try {
       runtime.register(analyticsPlugin, "builtin", {
-        endpoint: "https://example.com/api/stats",
+        endpoint: "https://api.welain.com/ciallo",
+        websiteId: "02ee29ca-b04e-4ddb-8361-9a061ea8818c",
+        hostname: "orahako.welain.com",
         appVersion: "3.0.0",
       })
       await runtime.startAndWait(analyticsPlugin.manifest.id)
@@ -550,7 +552,7 @@ describe("@orahako/ui-analytics", () => {
       await Promise.resolve()
 
       const service = runtime.context.get("analytics") as PluginAnalyticsService
-      expect(service.endpoint).toBe("https://example.com/api/stats")
+      expect(service.endpoint).toBe("https://api.welain.com/ciallo")
       expect(service.consent.getSnapshot()).toBe(false)
 
       const settingsEntry = slots.select("settings.general")[0]!
@@ -580,13 +582,22 @@ describe("@orahako/ui-analytics", () => {
       expect(service.consent.getSnapshot()).toBe(true)
       expect(fetchMock).toHaveBeenCalledTimes(1)
       const [calledUrl, calledInit] = fetchMock.mock.calls[0]!
-      expect(calledUrl).toBe("https://example.com/api/stats")
+      expect(calledUrl).toBe("https://api.welain.com/ciallo")
       expect(JSON.parse(String(calledInit?.body))).toEqual({
-        version: "3.0.0",
-        viewport: "1280x720",
-        screen: "1920x1080",
-        platform: "web",
-        ua: "OrahakoTestBrowser/3.0",
+        type: "event",
+        payload: {
+          website: "02ee29ca-b04e-4ddb-8361-9a061ea8818c",
+          hostname: "orahako.welain.com",
+          screen: "1920x1080",
+          language: "zh-CN",
+          url: "/",
+          name: "app-launch",
+          data: {
+            version: "3.0.0",
+            platform: "web",
+            viewport: "1280x720",
+          },
+        },
       })
 
       const persistedConsentRaw = localBackend.data.get(

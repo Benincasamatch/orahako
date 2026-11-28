@@ -16,6 +16,7 @@
     "build:packages": "tsx scripts/build-npm-packages.ts",
     "publish:packages": "pnpm run build:packages && pnpm -r --filter @orahako/sdk --filter @orahako/ui-primitives --filter @orahako/academic-sdk --filter @orahako/cli publish --access public --no-git-checks",
     "plugin": "tsx scripts/plugin.ts",
+    "announce": "tsx scripts/announce.ts",
     "release": "bash scripts/release.sh"
   },
   "dependencies": {

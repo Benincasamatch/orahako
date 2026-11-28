@@ -34,13 +34,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 function resolveKv(env) {
-  return (
-    env?.CALENDAR_KV ??
-    globalThis?.CALENDAR_KV ??
-    env?.STATS_KV ??
-    globalThis?.STATS_KV ??
-    null
-  );
+  return env?.CALENDAR_KV ?? globalThis?.CALENDAR_KV ?? null;
 }
 
 function resolveOrigin(request) {

@@ -259,5 +259,41 @@ describe("EdgeOne /api/announcement Edge Function", () => {
       env,
     })
     expect(adminRead.status).toBe(200)
+
+    const wrongPassPost = await postAnnouncement({
+      request: new Request("https://orahako.welain.com/api/announcement", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer wrong-secret",
+        },
+        body: JSON.stringify({
+          id: "ann-2",
+          title: "Notice",
+          content: "Hello",
+          level: "info",
+        }),
+      }),
+      env,
+    })
+    expect(wrongPassPost.status).toBe(401)
+
+    const unconfiguredPost = await postAnnouncement({
+      request: new Request("https://orahako.welain.com/api/announcement", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer admin-secret",
+        },
+        body: JSON.stringify({
+          id: "ann-2",
+          title: "Notice",
+          content: "Hello",
+          level: "info",
+        }),
+      }),
+      env: { STATS_KV: kv },
+    })
+    expect(unconfiguredPost.status).toBe(403)
   })
 })

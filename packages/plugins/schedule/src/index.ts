@@ -23,6 +23,7 @@ import {
   definePlugin,
   PLUGIN_API_VERSION,
   type ObservableSource,
+  type PluginConfig,
   type PluginManifest,
   type ScheduleCalendarContext,
   type ScheduleEntry,
@@ -242,26 +243,25 @@ function generateWebcalToken(): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "")
 }
 
-function resolveCalendarFeedEndpoint(isNative: boolean): string {
-  if (
-    !isNative &&
-    typeof window !== "undefined" &&
-    (window.location.protocol === "https:" || window.location.protocol === "http:")
-  ) {
-    return `${window.location.origin}/api/calendar`
-  }
-  return "https://orahako.welain.com/api/calendar"
+export interface SchedulePluginConfig extends PluginConfig {
+  readonly calendarFeedEndpoint?: string
+  readonly shareApiEndpoint?: string
+  readonly shareViewerBaseUrl?: string
 }
 
-function resolveShareBaseOrigin(isNative: boolean): string {
-  if (
-    !isNative &&
-    typeof window !== "undefined" &&
-    (window.location.protocol === "https:" || window.location.protocol === "http:")
-  ) {
-    return window.location.origin
-  }
-  return "https://orahako.welain.com"
+const scheduleConfigSchema = {
+  type: "object",
+  properties: {
+    calendarFeedEndpoint: { type: "string", minLength: 1 },
+    shareApiEndpoint: { type: "string", minLength: 1 },
+    shareViewerBaseUrl: { type: "string", minLength: 1 },
+  },
+  additionalProperties: false,
+} as const
+
+function normalizeEndpoint(value: string | undefined): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : undefined
 }
 
 function detectLiveUpdateSupported(isNative: boolean): boolean {
@@ -318,7 +318,8 @@ export const schedulePlugin = definePlugin({
   manifest: scheduleManifest,
   inject: SCHEDULE_INJECT,
   optionalInject: SCHEDULE_OPTIONAL_INJECT,
-  apply(ctx) {
+  configSchema: scheduleConfigSchema,
+  apply(ctx, config: SchedulePluginConfig = {}) {
     const {
       ui,
       slots,
@@ -805,118 +806,128 @@ export const schedulePlugin = definePlugin({
       return { fileName, savedToDownloads: true, shared: false }
     }
 
-    const calendarFeedEndpoint = resolveCalendarFeedEndpoint(native.isNative)
+    const calendarFeedEndpoint = normalizeEndpoint(config.calendarFeedEndpoint)
 
-    const publishWebcalFeed = async (
-      ics: string,
-      count: number,
-      rotate = false
-    ): Promise<{ readonly readToken: string; readonly count: number }> => {
-      const current = settingsStore.source.getSnapshot()
-      if (rotate && current.webcalReadToken && current.webcalWriteToken) {
-        await fetch(calendarFeedEndpoint, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            readToken: current.webcalReadToken,
-            writeToken: current.webcalWriteToken,
-          }),
-        }).catch(() => {})
-      }
-      const readToken =
-        !rotate && current.webcalReadToken ? current.webcalReadToken : generateWebcalToken()
-      const writeToken =
-        !rotate && current.webcalWriteToken ? current.webcalWriteToken : generateWebcalToken()
+    const publishWebcalFeed = calendarFeedEndpoint
+      ? async (
+          ics: string,
+          count: number,
+          rotate = false
+        ): Promise<{ readonly readToken: string; readonly count: number }> => {
+          const current = settingsStore.source.getSnapshot()
+          if (rotate && current.webcalReadToken && current.webcalWriteToken) {
+            await fetch(calendarFeedEndpoint, {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                readToken: current.webcalReadToken,
+                writeToken: current.webcalWriteToken,
+              }),
+            }).catch(() => {})
+          }
+          const readToken =
+            !rotate && current.webcalReadToken ? current.webcalReadToken : generateWebcalToken()
+          const writeToken =
+            !rotate && current.webcalWriteToken ? current.webcalWriteToken : generateWebcalToken()
 
-      const response = await fetch(calendarFeedEndpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ readToken, writeToken, ics }),
-      })
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "")
-        throw new Error(detail || `HTTP ${response.status}`)
-      }
-      settingsStore.actions.setWebcalPublished({
-        readToken,
-        writeToken,
-        count,
-        syncedAt: Date.now(),
-      })
-      return { readToken, count }
-    }
+          const response = await fetch(calendarFeedEndpoint, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ readToken, writeToken, ics }),
+          })
+          if (!response.ok) {
+            const detail = await response.text().catch(() => "")
+            throw new Error(detail || `HTTP ${response.status}`)
+          }
+          settingsStore.actions.setWebcalPublished({
+            readToken,
+            writeToken,
+            count,
+            syncedAt: Date.now(),
+          })
+          return { readToken, count }
+        }
+      : undefined
 
-    const deleteWebcalFeed = async (): Promise<void> => {
-      const current = settingsStore.source.getSnapshot()
-      if (current.webcalReadToken && current.webcalWriteToken) {
-        await fetch(calendarFeedEndpoint, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            readToken: current.webcalReadToken,
-            writeToken: current.webcalWriteToken,
-          }),
-        }).catch(() => {})
-      }
-      settingsStore.actions.clearWebcal()
-    }
+    const deleteWebcalFeed = calendarFeedEndpoint
+      ? async (): Promise<void> => {
+          const current = settingsStore.source.getSnapshot()
+          if (current.webcalReadToken && current.webcalWriteToken) {
+            await fetch(calendarFeedEndpoint, {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                readToken: current.webcalReadToken,
+                writeToken: current.webcalWriteToken,
+              }),
+            }).catch(() => {})
+          }
+          settingsStore.actions.clearWebcal()
+        }
+      : undefined
 
-    const shareOrigin = resolveShareBaseOrigin(native.isNative)
-    const shareApiEndpoint = `${shareOrigin}/api/share`
-    const shareViewerBaseUrl = `${shareOrigin}/share`
+    const shareApiEndpoint = normalizeEndpoint(config.shareApiEndpoint)
+    const shareViewerBaseUrl = normalizeEndpoint(config.shareViewerBaseUrl)
+    const shareEnabled = Boolean(shareApiEndpoint && shareViewerBaseUrl)
 
-    const createScheduleShare = async (
-      payload: SharedSchedulePayload,
-      ttlSeconds: number,
-      meta: { readonly includePersonal: boolean; readonly includeExams: boolean }
-    ): Promise<SharedScheduleLinkRecord> => {
-      const shareId = generateWebcalToken()
-      const writeToken = generateWebcalToken()
+    const createScheduleShare =
+      shareEnabled && shareApiEndpoint
+        ? async (
+            payload: SharedSchedulePayload,
+            ttlSeconds: number,
+            meta: { readonly includePersonal: boolean; readonly includeExams: boolean }
+          ): Promise<SharedScheduleLinkRecord> => {
+            const shareId = generateWebcalToken()
+            const writeToken = generateWebcalToken()
 
-      const response = await fetch(shareApiEndpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shareId, writeToken, ttlSeconds, payload }),
-      })
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "")
-        throw new Error(detail || `HTTP ${response.status}`)
-      }
-      const data = (await response.json().catch(() => null)) as {
-        updatedAt?: number
-        expiresAt?: number
-      } | null
-      const now = data?.updatedAt ?? Date.now()
-      const expiresAt = data?.expiresAt ?? now + ttlSeconds * 1000
-      const record: SharedScheduleLinkRecord = {
-        shareId,
-        writeToken,
-        createdAt: now,
-        expiresAt,
-        masked: payload.masked,
-        includePersonal: meta.includePersonal,
-        includeExams: meta.includeExams,
-      }
-      settingsStore.actions.addSharedLink(record)
-      return record
-    }
+            const response = await fetch(shareApiEndpoint, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ shareId, writeToken, ttlSeconds, payload }),
+            })
+            if (!response.ok) {
+              const detail = await response.text().catch(() => "")
+              throw new Error(detail || `HTTP ${response.status}`)
+            }
+            const data = (await response.json().catch(() => null)) as {
+              updatedAt?: number
+              expiresAt?: number
+            } | null
+            const now = data?.updatedAt ?? Date.now()
+            const expiresAt = data?.expiresAt ?? now + ttlSeconds * 1000
+            const record: SharedScheduleLinkRecord = {
+              shareId,
+              writeToken,
+              createdAt: now,
+              expiresAt,
+              masked: payload.masked,
+              includePersonal: meta.includePersonal,
+              includeExams: meta.includeExams,
+            }
+            settingsStore.actions.addSharedLink(record)
+            return record
+          }
+        : undefined
 
-    const revokeScheduleShare = async (shareId: string): Promise<void> => {
-      const current = settingsStore.source.getSnapshot()
-      const list = Array.isArray(current.sharedLinks) ? current.sharedLinks : []
-      const target = list.find((item) => item.shareId === shareId)
-      if (target && target.expiresAt > Date.now()) {
-        await fetch(shareApiEndpoint, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            shareId: target.shareId,
-            writeToken: target.writeToken,
-          }),
-        }).catch(() => {})
-      }
-      settingsStore.actions.removeSharedLink(shareId)
-    }
+    const revokeScheduleShare =
+      shareEnabled && shareApiEndpoint
+        ? async (shareId: string): Promise<void> => {
+            const current = settingsStore.source.getSnapshot()
+            const list = Array.isArray(current.sharedLinks) ? current.sharedLinks : []
+            const target = list.find((item) => item.shareId === shareId)
+            if (target && target.expiresAt > Date.now()) {
+              await fetch(shareApiEndpoint, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  shareId: target.shareId,
+                  writeToken: target.writeToken,
+                }),
+              }).catch(() => {})
+            }
+            settingsStore.actions.removeSharedLink(shareId)
+          }
+        : undefined
 
     ui.registerPage(
       {

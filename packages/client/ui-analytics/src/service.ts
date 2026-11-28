@@ -96,11 +96,14 @@ export class ConfiguredAnalyticsService implements Pick<
     watchKey: string | undefined
   ): Promise<AnalyticsTrackResult> {
     try {
-      await this.fetchImpl(endpoint, {
+      const response = await this.fetchImpl(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
+      if (!response.ok) {
+        return { tracked: false, reason: "failed", date: null }
+      }
       if (watchKey && date) {
         this.memory.set(watchKey, date)
         await this.writePersisted(watchKey, date)
