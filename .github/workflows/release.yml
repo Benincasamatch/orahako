@@ -108,17 +108,13 @@ jobs:
           if [[ "${CHANNEL}" != "stable" ]]; then
             SHOULD_BUILD_APK="false"
             STABLE_APK_CODE=0
-            EXISTING_APK_URL=""
             MANIFEST_FILE=$(mktemp)
             if curl -fsS "${VERSION_API_URL}" -o "${MANIFEST_FILE}" 2>/dev/null; then
               STABLE_APK_CODE=$(jq -r '.channels.stable.apkVersionCode // .apkVersionCode // 0' "${MANIFEST_FILE}")
-              EXISTING_APK_URL=$(jq -r --arg ch "$CHANNEL" --argjson code "$APK_VERSION_CODE" '
-                (if $ch == "canary" then [.channels.canary, .channels.beta] else [.channels[$ch]] end)
-                | map(select(. != null and (.apkVersionCode // 0) == $code and ((.apkDownloadUrl // "") != "")))
-                | .[0].apkDownloadUrl // ""
-              ' "${MANIFEST_FILE}")
             fi
-            if (( APK_VERSION_CODE > STABLE_APK_CODE )) && [[ -z "${EXISTING_APK_URL}" ]]; then
+            # A prerelease with a newer shell always packages the current web dist.
+            # Reusing an APK by versionCode would serve stale web assets to new installs.
+            if (( APK_VERSION_CODE > STABLE_APK_CODE )); then
               SHOULD_BUILD_APK="true"
             fi
           fi
@@ -213,21 +209,6 @@ jobs:
                 body: $body
               }' > channel-payload.json
           else
-            CURRENT_FILE=$(mktemp)
-            echo '{}' > "$CURRENT_FILE"
-            if curl -fsS "${VERSION_API_URL}" -o "$CURRENT_FILE" 2>/dev/null; then
-              :
-            else
-              echo "::warning::existing /api/version unavailable; syncing ${CHANNEL} without prior metadata"
-            fi
-
-            STABLE_APK_CODE=$(jq -r '.channels.stable.apkVersionCode // .apkVersionCode // 0' "$CURRENT_FILE")
-            REUSABLE_APK_URL=$(jq -r --arg ch "$CHANNEL" --argjson code "$APK_VERSION_CODE" '
-              (if $ch == "canary" then [.channels.canary, .channels.beta] else [.channels[$ch]] end)
-              | map(select(. != null and (.apkVersionCode // 0) == $code and ((.apkDownloadUrl // "") != "")))
-              | .[0].apkDownloadUrl // ""
-            ' "$CURRENT_FILE")
-
             if [[ "${BUILT_APK}" == "true" ]]; then
               jq -n \
                 --arg channel "$CHANNEL" \
@@ -242,24 +223,6 @@ jobs:
                   webDownloadUrl: $webDownloadUrl,
                   apkVersionCode: $apkVersionCode,
                   minApkVersionCode: $apkVersionCode,
-                  apkDownloadUrl: $apkDownloadUrl,
-                  body: $body
-                }' > channel-payload.json
-            elif (( APK_VERSION_CODE > STABLE_APK_CODE )) && [[ -n "${REUSABLE_APK_URL}" ]]; then
-              jq -n \
-                --arg channel "$CHANNEL" \
-                --arg webVersion "$VERSION" \
-                --arg webDownloadUrl "$DIST_URL" \
-                --arg apkDownloadUrl "$REUSABLE_APK_URL" \
-                --arg body "$BODY" \
-                --argjson apkVersionCode "$APK_VERSION_CODE" \
-                --argjson minApkVersionCode "$APK_VERSION_CODE" \
-                '{
-                  channel: $channel,
-                  webVersion: $webVersion,
-                  webDownloadUrl: $webDownloadUrl,
-                  apkVersionCode: $apkVersionCode,
-                  minApkVersionCode: $minApkVersionCode,
                   apkDownloadUrl: $apkDownloadUrl,
                   body: $body
                 }' > channel-payload.json
