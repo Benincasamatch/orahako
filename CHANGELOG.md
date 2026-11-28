@@ -22,6 +22,7 @@
 
 ### 改进
 
+- **插件市场索引分发**：官方索引优先由 EdgeOne KV 提供并自动回退 GitHub Raw，ZIP 下载地址保持不变。
 - **日程页交互与全校课表重构**：重构日程页顶栏与操作菜单，新增周次角标快速选择器与切换视图自动重置滚动；将空教室查询拆分为独立功能插件，并重设计全校课表交互体验。
 - **品牌、域名与仓库迁移（Orahako）**：应用更名为「酸橙盒（Orahako）」，生产域名迁移至 `orahako.welain.com`，全面更新 Web、PWA、官网与 Android 线稿应用图标；官方外部插件源码与市场索引分别由 `Youwenqwq/orahako-official-plugins` 与 `Youwenqwq/orahako-plugin-registry` 维护分发。
 - **启动画面与界面动效**：新增动态飞行启动画面、零延迟纯 CSS 玻璃态页面转场动画与网络活动完成打勾动效，并优化桌面端 Shell 与设置页布局。

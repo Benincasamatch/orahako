@@ -280,8 +280,11 @@ in `Youwenqwq/orahako-official-plugins` publish by pushing a `<plugin-id>@<versi
 tag so CI builds, creates a GitHub Release, and opens a reviewed ingest Pull Request
 in `orahako-plugin-registry`; community plugins open a Pull Request against
 `orahako-plugin-registry` after running `pnpm run ingest`, `pnpm run validate`, and
-`pnpm run check:immutable`. The app reads both index and ZIPs from `main` via
-jsDelivr CDN with automatic fallback to GitHub Raw.
+`pnpm run check:immutable`. Merging the Registry `main` branch automatically syncs the compact
+schema-v1 index to EdgeOne `STATS_KV`, authenticated by the independent `REGISTRY_TOKEN`. The app
+reads `https://orahako.welain.com/api/plugins` first and falls back to the Registry GitHub Raw
+index. ZIPs remain on the Registry GitHub Raw URLs declared by `zipUrl`; they are not copied to
+EdgeOne. Third-party GitHub indexes retain jsDelivr-first behavior with Raw fallback.
 
 ## Verification
 

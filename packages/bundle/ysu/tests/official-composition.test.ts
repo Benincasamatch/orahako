@@ -22,9 +22,7 @@ describe("official composition", () => {
     expect(ids).not.toContain("orahako.activation")
     expect(PLUGIN_API_VERSION).toBe(1)
     expect(plugins.every(({ manifest }) => manifest.apiVersion === PLUGIN_API_VERSION)).toBe(true)
-    expect(composition.market?.indexUrl).toBe(
-      "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/main/dist/plugins.json"
-    )
+    expect(composition.market?.indexUrl).toBe("https://orahako.welain.com/api/plugins")
     expect(Object.keys(platformModules).sort()).toEqual([...PLATFORM_MODULES].sort())
     expect(composition.identity).toBe(appIdentity)
     expect(composition.defaults).toEqual({

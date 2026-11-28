@@ -7,8 +7,7 @@ export const ysuBundle = defineBundle({
   id: "orahako.bundle.ysu",
   identity,
   market: {
-    indexUrl:
-      "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/main/dist/plugins.json",
+    indexUrl: "https://orahako.welain.com/api/plugins",
   },
   defaults: { schoolId },
   plugins: [{ id: "orahako.meter" }, { id: "ysu.provider", protected: true }],
