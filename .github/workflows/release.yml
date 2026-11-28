@@ -1,7 +1,7 @@
 name: Release Artifacts
 
 # 维护者本地运行 scripts/release.sh 创建 GitHub Release 后，
-# 本 workflow 自动构建 dist.zip、按需构建签名 APK 上传到该 Release（不可变产物），
+# 本 workflow 自动全量构建 dist.zip 与签名 APK 上传到该 Release（不可变产物），
 # 并将对应通道元数据同步到 EdgeOne /api/version。
 on:
   release:

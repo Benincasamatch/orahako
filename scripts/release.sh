@@ -115,7 +115,7 @@ gh release edit "${TAG}" --draft=false "${RELEASE_FLAGS[@]}"
 
 echo ""
 echo "Release ${TAG} published."
-echo "GitHub Actions (release.yml) 将自动构建 dist.zip、按需构建签名 APK 上传到该 Release，并同步通道元数据到 EdgeOne /api/version。"
+echo "GitHub Actions (release.yml) 将自动全量构建 dist.zip 与签名 APK 上传到该 Release，并同步通道元数据到 EdgeOne /api/version。"
 echo "关注构建进度："
 echo "  gh run watch"
 echo "构建完成后请确认 Release 已包含预期产物并检查 /api/version："

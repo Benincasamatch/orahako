@@ -120,11 +120,11 @@ pnpm run release          # 预检、创建草稿、编辑 notes、发布
 
 ### 发布流程
 
-1. 更新 `package.json` 与 `android/app/build.gradle` 的版本号。
+1. 按需更新独立管理的版本号：Web 版本修改 `package.json`；只有 Android 壳自身发生变化时，才修改 `android/app/build.gradle` 的 `versionName` / `versionCode`。双方版本互不联动，发布 Web 或 OTA 不要机械递增 Android 壳版本。无论双方是否有更新，Release Actions 都按当前 tag 全量构建 Web 与 APK 产物。
 2. 运行 `pnpm run typecheck`。
 3. 运行 `./scripts/release.sh`：预检（stable 必须来自 `main`、工作区干净、提交已推送、tag 不存在）→ 创建草稿 → 编辑 notes → 发布。
 4. 用 `gh run watch` 等待 `.github/workflows/release.yml` 完成。
-5. 用 `gh release view` 确认 `dist.zip` 与（按需构建的）`app-release-*.apk` 已上传，且 `/api/version` 已同步最新通道元数据。
+5. 用 `gh release view` 确认 `dist.zip` 与 `app-release-*.apk` 已上传，且 `/api/version` 已同步最新通道元数据。
 6. 发布后修改 notes 时，重新运行 `release.yml` 以同步 `/api/version`；草稿阶段的编辑不会触发构建。
 
 GitHub Release 仅保存不可变构建产物（`dist.zip`、`app-release-*.apk`），OTA 更新清单由 EdgeOne `/api/version`（`STATS_KV` 按 `stable` / `beta` / `canary` 通道独立存储，写入由 `RELEASE_TOKEN` 鉴权）实时合成，与 `scripts/deploy-website.sh` 静态部署解耦。
