@@ -6,18 +6,18 @@ import {
   type PluginConfig,
 } from "@orahako/sdk"
 import { AnalyticsSettingsToggle, type AnalyticsSettingsToggleInject } from "./components"
-import type { PluginAnalyticsService } from "./contract"
+import type { LaunchAnalyticsPayload, PluginAnalyticsService } from "./contract"
 import { analyticsDictionary } from "./dictionary"
 import { ConfiguredAnalyticsService } from "./service"
 import { analyticsConsentStore } from "./store"
 
 export const ANALYTICS_PLUGIN_ID = "orahako.analytics"
 export const APP_LAUNCH_DEDUPE_KEY = "app-launch"
+const INSTALLATION_ID_STORAGE_KEY = "installation-id"
 
 export interface AnalyticsPluginConfig extends PluginConfig {
   readonly endpoint?: string
-  readonly websiteId?: string
-  readonly hostname?: string
+  readonly appId?: string
   readonly appVersion: string
 }
 
@@ -25,8 +25,7 @@ export const analyticsConfigSchema = {
   type: "object",
   properties: {
     endpoint: { type: "string", minLength: 1 },
-    websiteId: { type: "string", minLength: 1 },
-    hostname: { type: "string", minLength: 1 },
+    appId: { type: "string", minLength: 1 },
     appVersion: { type: "string", minLength: 1 },
   },
   required: ["appVersion"],
@@ -34,43 +33,35 @@ export const analyticsConfigSchema = {
 } as const
 
 export interface LaunchAnalyticsPayloadInput {
-  readonly websiteId: string
+  readonly appId: string
   readonly appVersion: string
-  readonly hostname?: string
+  readonly installationId?: string
+  readonly launchId?: string
+  readonly occurredAt?: string
 }
 
 export function buildLaunchAnalyticsPayload(
   input: LaunchAnalyticsPayloadInput
-): Record<string, unknown> {
+): LaunchAnalyticsPayload {
   const viewport =
     typeof window !== "undefined" ? `${window.innerWidth ?? 0}x${window.innerHeight ?? 0}` : "0x0"
   const screen =
     typeof window !== "undefined" && window.screen
       ? `${window.screen.width ?? 0}x${window.screen.height ?? 0}`
       : "0x0"
-  const hostname =
-    input.hostname?.trim() ||
-    (typeof window !== "undefined" && window.location?.hostname
-      ? window.location.hostname
-      : "localhost")
-  const language =
-    typeof navigator !== "undefined" && navigator.language ? navigator.language : "zh-CN"
+  const ua = typeof navigator !== "undefined" ? (navigator.userAgent ?? "") : ""
 
   return {
-    type: "event",
-    payload: {
-      website: input.websiteId,
-      hostname,
-      screen,
-      language,
-      url: "/",
-      name: APP_LAUNCH_DEDUPE_KEY,
-      data: {
-        version: input.appVersion,
-        platform: isCapacitor() ? "android" : "web",
-        viewport,
-      },
-    },
+    app: input.appId,
+    version: input.appVersion,
+    platform: isCapacitor() ? "android" : "web",
+    viewport,
+    screen,
+    ua,
+    launchId: input.launchId ?? crypto.randomUUID(),
+    installationId: input.installationId ?? crypto.randomUUID(),
+    launchType: "cold",
+    occurredAt: input.occurredAt ?? new Date().toISOString(),
   }
 }
 
@@ -89,9 +80,9 @@ export const analyticsPlugin = definePlugin({
   inject: ["slots", "i18n", "storage"] as const,
   configSchema: analyticsConfigSchema,
   apply(ctx, config: AnalyticsPluginConfig) {
-    const websiteId = config.websiteId?.trim() || undefined
+    const appId = config.appId?.trim() || "orahako"
     const tracker = new ConfiguredAnalyticsService({
-      endpoint: websiteId ? config.endpoint : undefined,
+      endpoint: config.endpoint,
       storage: ctx.storage.local,
     })
     const consentStore = analyticsConsentStore.create(ctx.storage)
@@ -99,21 +90,49 @@ export const analyticsPlugin = definePlugin({
 
     let disposed = false
     let startupHandled = false
+    let launchTrackStarted = false
+    let installationIdPromise: Promise<string> | undefined
+    const launchId = crypto.randomUUID()
+    const occurredAt = new Date().toISOString()
+
+    const getInstallationId = () => {
+      installationIdPromise ??= (async () => {
+        try {
+          const persisted = await ctx.storage.local.getItem(INSTALLATION_ID_STORAGE_KEY)
+          if (persisted) return persisted
+        } catch {
+          // Fall back to a stable process-local ID when storage cannot be read.
+        }
+
+        const installationId = crypto.randomUUID()
+        try {
+          await ctx.storage.local.setItem(INSTALLATION_ID_STORAGE_KEY, installationId)
+        } catch {
+          // The resolved promise keeps the fallback stable for this process.
+        }
+        return installationId
+      })()
+      return installationIdPromise
+    }
 
     const triggerLaunchTrack = () => {
-      if (disposed || !websiteId) return
-      void tracker
-        .track(
-          buildLaunchAnalyticsPayload({
-            websiteId,
-            appVersion: config.appVersion,
-            hostname: config.hostname,
-          }),
-          {
-            enabled: true,
-            oncePerDay: true,
-            dedupeKey: APP_LAUNCH_DEDUPE_KEY,
-          }
+      if (disposed || launchTrackStarted) return
+      launchTrackStarted = true
+      void getInstallationId()
+        .then((installationId) =>
+          tracker.track(
+            buildLaunchAnalyticsPayload({
+              appId,
+              appVersion: config.appVersion,
+              installationId,
+              launchId,
+              occurredAt,
+            }),
+            {
+              enabled: true,
+              retryFailed: true,
+            }
+          )
         )
         .catch(() => {
           // Telemetry errors must never disrupt UI startup.

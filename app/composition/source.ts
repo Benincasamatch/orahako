@@ -37,9 +37,8 @@ const deployment: CompositionLayer = {
     {
       id: "orahako.analytics",
       config: {
-        endpoint: "https://api.welain.com/ciallo",
-        websiteId: "02ee29ca-b04e-4ddb-8361-9a061ea8818c",
-        hostname: "orahako.welain.com",
+        endpoint: "https://api.welain.com/apps/ciallo",
+        appId: "orahako",
         appVersion,
       },
     },

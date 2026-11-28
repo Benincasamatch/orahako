@@ -7,6 +7,34 @@ import type {
 
 export const DEFAULT_DEDUPE_STORAGE_PREFIX = "dedupe"
 
+const OUTBOX_CAPACITY = 200
+
+type AnalyticsPayload = Readonly<Record<string, unknown>>
+
+interface AnalyticsSendOutcome {
+  readonly result: AnalyticsTrackResult
+  readonly retryable: boolean
+}
+
+function launchIdOf(payload: AnalyticsPayload): string | null {
+  return typeof payload.launchId === "string" && payload.launchId.length > 0
+    ? payload.launchId
+    : null
+}
+
+function parseOutbox(raw: string | null): AnalyticsPayload[] {
+  if (!raw) return []
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (item): item is AnalyticsPayload => typeof item === "object" && item !== null && !Array.isArray(item)
+    )
+  } catch {
+    return []
+  }
+}
+
 export interface ConfiguredAnalyticsOptions {
   readonly endpoint?: string | null
   readonly storageKeyPrefix?: string
@@ -26,6 +54,10 @@ export class ConfiguredAnalyticsService implements Pick<
   private readonly locks = new Map<string, Promise<unknown>>()
   private readonly now: () => Date
   private readonly fetchImpl: typeof fetch
+  private readonly outboxStorageKey: string
+  private readonly outboxLockKey: string
+  private outbox: AnalyticsPayload[] = []
+  private outboxLoaded = false
   private disposed = false
 
   constructor({
@@ -41,10 +73,12 @@ export class ConfiguredAnalyticsService implements Pick<
     this.storage = storage
     this.now = now
     this.fetchImpl = fetchImpl
+    this.outboxStorageKey = `${this.storageKeyPrefix}:outbox`
+    this.outboxLockKey = `${this.outboxStorageKey}:lock`
   }
 
   async track(
-    payload: Readonly<Record<string, unknown>>,
+    payload: AnalyticsPayload,
     options: AnalyticsTrackOptions
   ): Promise<AnalyticsTrackResult> {
     if (!options.enabled) {
@@ -58,8 +92,12 @@ export class ConfiguredAnalyticsService implements Pick<
     const date = this.now().toISOString().split("T")[0]!
     const watchKey = `${this.storageKeyPrefix}:${options.dedupeKey ?? "default"}`
 
+    if (options.retryFailed && !options.oncePerDay) {
+      return this.runWithKeyLock(this.outboxLockKey, () => this.trackWithOutbox(endpoint, payload))
+    }
+
     if (!options.oncePerDay) {
-      return this.sendPayload(endpoint, payload, null, undefined)
+      return (await this.sendPayload(endpoint, payload, null, undefined)).result
     }
 
     if (this.memory.get(watchKey) === date) {
@@ -81,8 +119,65 @@ export class ConfiguredAnalyticsService implements Pick<
       if (this.disposed) {
         return { tracked: false, reason: "unavailable", date: null }
       }
-      return this.sendPayload(endpoint, payload, date, watchKey)
+      return (await this.sendPayload(endpoint, payload, date, watchKey)).result
     })
+  }
+
+  private async trackWithOutbox(
+    endpoint: string,
+    payload: AnalyticsPayload
+  ): Promise<AnalyticsTrackResult> {
+    if (this.disposed) {
+      return { tracked: false, reason: "unavailable", date: null }
+    }
+
+    if (!this.outboxLoaded) {
+      const persisted = parseOutbox(await this.readPersisted(this.outboxStorageKey))
+      for (const item of persisted) {
+        this.enqueueOutbox(item)
+      }
+      this.outboxLoaded = true
+    }
+    if (this.disposed) {
+      return { tracked: false, reason: "unavailable", date: null }
+    }
+
+    const currentEntry = this.enqueueOutbox(payload)
+    await this.persistOutbox()
+    let currentResult: AnalyticsTrackResult = { tracked: false, reason: "failed", date: null }
+
+    while (this.outbox.length > 0 && !this.disposed) {
+      const entry = this.outbox[0]!
+      const outcome = await this.sendPayload(endpoint, entry, null, undefined)
+      if (entry === currentEntry) {
+        currentResult = outcome.result
+      }
+      if (outcome.retryable) break
+
+      this.outbox.shift()
+      await this.persistOutbox()
+    }
+
+    return currentResult
+  }
+
+  private enqueueOutbox(payload: AnalyticsPayload): AnalyticsPayload {
+    const launchId = launchIdOf(payload)
+    if (launchId) {
+      const existing = this.outbox.find((item) => launchIdOf(item) === launchId)
+      if (existing) return existing
+    }
+
+    const entry = { ...payload }
+    this.outbox.push(entry)
+    if (this.outbox.length > OUTBOX_CAPACITY) {
+      this.outbox.splice(0, this.outbox.length - OUTBOX_CAPACITY)
+    }
+    return entry
+  }
+
+  private async persistOutbox(): Promise<void> {
+    await this.writePersisted(this.outboxStorageKey, JSON.stringify(this.outbox))
   }
 
   dispose(): void {
@@ -91,10 +186,10 @@ export class ConfiguredAnalyticsService implements Pick<
 
   private async sendPayload(
     endpoint: string,
-    payload: Readonly<Record<string, unknown>>,
+    payload: AnalyticsPayload,
     date: string | null,
     watchKey: string | undefined
-  ): Promise<AnalyticsTrackResult> {
+  ): Promise<AnalyticsSendOutcome> {
     try {
       const response = await this.fetchImpl(endpoint, {
         method: "POST",
@@ -102,19 +197,28 @@ export class ConfiguredAnalyticsService implements Pick<
         body: JSON.stringify(payload),
       })
       if (!response.ok) {
-        return { tracked: false, reason: "failed", date: null }
+        return {
+          result: { tracked: false, reason: "failed", date: null },
+          retryable:
+            response.status === 408 ||
+            response.status === 425 ||
+            response.status === 429 ||
+            response.status >= 500,
+        }
       }
       if (watchKey && date) {
         this.memory.set(watchKey, date)
         await this.writePersisted(watchKey, date)
       }
       return {
-        tracked: true,
-        reason: "sent",
-        date,
+        result: { tracked: true, reason: "sent", date },
+        retryable: false,
       }
     } catch {
-      return { tracked: false, reason: "failed", date: null }
+      return {
+        result: { tracked: false, reason: "failed", date: null },
+        retryable: true,
+      }
     }
   }
 

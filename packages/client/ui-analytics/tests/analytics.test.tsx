@@ -517,6 +517,121 @@ describe("@orahako/ui-analytics", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it("persists failed events and retries them FIFO from a new service without changing their identity", async () => {
+    const storage = new MemoryKeyValueStorage()
+    const failedFetch = vi.fn(async () => new Response("unavailable", { status: 503 }))
+    const firstService = new ConfiguredAnalyticsService({
+      endpoint: "https://example.com/api/stats",
+      storage,
+      fetchImpl: failedFetch,
+    })
+    const first = {
+      launchId: "launch-1",
+      installationId: "installation-1",
+      occurredAt: "2026-11-28T08:00:00.000Z",
+      value: 1,
+    }
+    const second = {
+      launchId: "launch-2",
+      installationId: "installation-1",
+      occurredAt: "2026-11-29T08:00:00.000Z",
+      value: 2,
+    }
+
+    expect(await firstService.track(first, { enabled: true, retryFailed: true })).toMatchObject({
+      reason: "failed",
+    })
+    expect(await firstService.track(second, { enabled: true, retryFailed: true })).toMatchObject({
+      reason: "failed",
+    })
+    expect(failedFetch).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(storage.data.get("dedupe:outbox")!)).toEqual([first, second])
+
+    const retryFetch = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => new Response("ok", { status: 200 })
+    )
+    const nextService = new ConfiguredAnalyticsService({
+      endpoint: "https://example.com/api/stats",
+      storage,
+      fetchImpl: retryFetch,
+    })
+    const current = {
+      launchId: "launch-3",
+      installationId: "installation-1",
+      occurredAt: "2026-11-29T09:00:00.000Z",
+      value: 3,
+    }
+
+    expect(await nextService.track(current, { enabled: true, retryFailed: true })).toEqual({
+      tracked: true,
+      reason: "sent",
+      date: null,
+    })
+    expect(retryFetch.mock.calls.map((call) => JSON.parse(String(call[1]?.body)))).toEqual([
+      first,
+      second,
+      current,
+    ])
+    expect(JSON.parse(storage.data.get("dedupe:outbox")!)).toEqual([])
+  })
+
+  it("drops permanent failures and deduplicates queued launch IDs", async () => {
+    const storage = new MemoryKeyValueStorage()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("bad request", { status: 400 }))
+      .mockResolvedValueOnce(new Response("limited", { status: 429 }))
+      .mockResolvedValueOnce(new Response("limited", { status: 429 }))
+      .mockResolvedValueOnce(new Response("ok", { status: 200 }))
+    const service = new ConfiguredAnalyticsService({
+      endpoint: "https://example.com/api/stats",
+      storage,
+      fetchImpl: fetchMock,
+    })
+    const permanent = { launchId: "permanent", occurredAt: "2026-11-28T08:00:00.000Z" }
+    const retryable = { launchId: "retryable", occurredAt: "2026-11-29T08:00:00.000Z" }
+
+    expect(
+      await service.track(permanent, { enabled: true, retryFailed: true })
+    ).toMatchObject({ reason: "failed" })
+    expect(JSON.parse(storage.data.get("dedupe:outbox")!)).toEqual([])
+
+    await service.track(retryable, { enabled: true, retryFailed: true })
+    await service.track(
+      { ...retryable, occurredAt: "2030-01-01T00:00:00.000Z" },
+      { enabled: true, retryFailed: true }
+    )
+    expect(JSON.parse(storage.data.get("dedupe:outbox")!)).toEqual([retryable])
+
+    expect(await service.track(retryable, { enabled: true, retryFailed: true })).toMatchObject({
+      reason: "sent",
+    })
+    const retriedBody = JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body))
+    expect(retriedBody).toEqual(retryable)
+    expect(JSON.parse(storage.data.get("dedupe:outbox")!)).toEqual([])
+  })
+
+  it("does not write the once-per-day watch after a non-2xx response", async () => {
+    const storage = new MemoryKeyValueStorage()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("unavailable", { status: 500 }))
+      .mockResolvedValueOnce(new Response("ok", { status: 200 }))
+    const service = new ConfiguredAnalyticsService({
+      endpoint: "https://example.com/api/stats",
+      storage,
+      now: () => new Date("2026-11-29T08:00:00.000Z"),
+      fetchImpl: fetchMock,
+    })
+    const options = { enabled: true, oncePerDay: true, dedupeKey: APP_LAUNCH_DEDUPE_KEY }
+
+    expect(await service.track({ launch: 1 }, options)).toMatchObject({ reason: "failed" })
+    expect(storage.data.has(`dedupe:${APP_LAUNCH_DEDUPE_KEY}`)).toBe(false)
+    expect(await service.track({ launch: 2 }, options)).toMatchObject({ reason: "sent" })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(storage.data.get(`dedupe:${APP_LAUNCH_DEDUPE_KEY}`)).toBe("2026-11-29")
+  })
+
   it("tracks launch via service.setConsent, persists consent on reload, and toggles consent in settings.general via ContributionOutlet", async () => {
     const dom = mountInteractiveDom()
     activeUnmount = dom.unmount
@@ -542,9 +657,8 @@ describe("@orahako/ui-analytics", () => {
 
     try {
       runtime.register(analyticsPlugin, "builtin", {
-        endpoint: "https://api.welain.com/ciallo",
-        websiteId: "02ee29ca-b04e-4ddb-8361-9a061ea8818c",
-        hostname: "orahako.welain.com",
+        endpoint: "https://api.welain.com/apps/ciallo",
+        appId: "orahako",
         appVersion: "3.0.0",
       })
       await runtime.startAndWait(analyticsPlugin.manifest.id)
@@ -552,7 +666,7 @@ describe("@orahako/ui-analytics", () => {
       await Promise.resolve()
 
       const service = runtime.context.get("analytics") as PluginAnalyticsService
-      expect(service.endpoint).toBe("https://api.welain.com/ciallo")
+      expect(service.endpoint).toBe("https://api.welain.com/apps/ciallo")
       expect(service.consent.getSnapshot()).toBe(false)
 
       const settingsEntry = slots.select("settings.general")[0]!
@@ -582,23 +696,29 @@ describe("@orahako/ui-analytics", () => {
       expect(service.consent.getSnapshot()).toBe(true)
       expect(fetchMock).toHaveBeenCalledTimes(1)
       const [calledUrl, calledInit] = fetchMock.mock.calls[0]!
-      expect(calledUrl).toBe("https://api.welain.com/ciallo")
-      expect(JSON.parse(String(calledInit?.body))).toEqual({
-        type: "event",
-        payload: {
-          website: "02ee29ca-b04e-4ddb-8361-9a061ea8818c",
-          hostname: "orahako.welain.com",
-          screen: "1920x1080",
-          language: "zh-CN",
-          url: "/",
-          name: "app-launch",
-          data: {
-            version: "3.0.0",
-            platform: "web",
-            viewport: "1280x720",
-          },
-        },
+      expect(calledUrl).toBe("https://api.welain.com/apps/ciallo")
+      const firstLaunchPayload = JSON.parse(String(calledInit?.body))
+      expect(firstLaunchPayload).toMatchObject({
+        app: "orahako",
+        version: "3.0.0",
+        platform: "web",
+        viewport: "1280x720",
+        screen: "1920x1080",
+        ua: "OrahakoTestBrowser/3.0",
+        launchType: "cold",
       })
+      expect(firstLaunchPayload.launchId).toEqual(expect.any(String))
+      expect(firstLaunchPayload.installationId).toEqual(expect.any(String))
+      expect(new Date(firstLaunchPayload.occurredAt).toISOString()).toBe(
+        firstLaunchPayload.occurredAt
+      )
+
+      await act(async () => {
+        service.setConsent(false)
+        service.setConsent(true)
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
 
       const persistedConsentRaw = localBackend.data.get(
         `orahako-plugin:${ANALYTICS_PLUGIN_ID}:consent`
@@ -646,10 +766,6 @@ describe("@orahako/ui-analytics", () => {
         `orahako-plugin:${ANALYTICS_PLUGIN_ID}:consent`,
         JSON.stringify({ version: 1, state: { consent: true, decided: true } })
       )
-      localBackend.data.delete(
-        `orahako-plugin:${ANALYTICS_PLUGIN_ID}:dedupe:${APP_LAUNCH_DEDUPE_KEY}`
-      )
-
       await act(async () => {
         runtime.stop(analyticsPlugin.manifest.id)
         await runtime.startAndWait(analyticsPlugin.manifest.id)
@@ -657,6 +773,10 @@ describe("@orahako/ui-analytics", () => {
         await Promise.resolve()
       })
       expect(fetchMock).toHaveBeenCalledTimes(2)
+      const secondLaunchPayload = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))
+      expect(secondLaunchPayload.installationId).toBe(firstLaunchPayload.installationId)
+      expect(secondLaunchPayload.launchId).not.toBe(firstLaunchPayload.launchId)
+      expect(secondLaunchPayload.launchType).toBe("cold")
 
       // Recording consent=false on fresh state persists decision without sending telemetry
       localBackend.data.clear()

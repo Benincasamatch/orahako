@@ -6,6 +6,20 @@ export interface AnalyticsTrackOptions {
   readonly enabled: boolean
   readonly oncePerDay?: boolean
   readonly dedupeKey?: string
+  readonly retryFailed?: boolean
+}
+
+export interface LaunchAnalyticsPayload extends Record<string, unknown> {
+  readonly app: string
+  readonly version: string
+  readonly platform: string
+  readonly viewport: string
+  readonly screen: string
+  readonly ua: string
+  readonly launchId: string
+  readonly installationId: string
+  readonly launchType: "cold"
+  readonly occurredAt: string
 }
 
 export interface AnalyticsTrackResult {
