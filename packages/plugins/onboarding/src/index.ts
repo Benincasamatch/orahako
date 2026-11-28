@@ -25,8 +25,7 @@ import {
 } from "./wizard"
 
 export const ONBOARDING_PLUGIN_ID = "orahako.onboarding"
-const DEFAULT_MARKET_URL =
-  "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/main/dist/plugins.json"
+const DEFAULT_MARKET_URL = "https://orahako.welain.com/api/plugins"
 const PROVIDER_CATEGORY = "provider"
 const PROVIDER_PLUGIN_SUFFIX = ".provider"
 

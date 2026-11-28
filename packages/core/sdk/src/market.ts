@@ -50,15 +50,26 @@ export interface MarketplaceIndex {
 }
 
 const MARKET_CACHE_PREFIX = "orahako-plugin-market-cache:"
+const OFFICIAL_MARKET_API_URL = "https://orahako.welain.com/api/plugins"
+const OFFICIAL_MARKET_RAW_URL =
+  "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/main/dist/plugins.json"
+const OFFICIAL_MARKET_CDN_URL =
+  "https://cdn.jsdelivr.net/gh/Youwenqwq/orahako-plugin-registry@main/dist/plugins.json"
 const GITHUB_RAW_PREFIX = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/
 const JSDELIVR_GH_PREFIX = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.+)$/
 
 /**
- * Expand a GitHub Raw or jsDelivr URL into an ordered candidate list
- * preferring jsDelivr CDN with automatic fallback to GitHub Raw.
- * Custom / third-party URLs are returned as-is.
+ * Resolve the official index through EdgeOne with GitHub Raw fallback.
+ * Other GitHub Raw and jsDelivr URLs prefer jsDelivr; custom URLs are returned as-is.
  */
 export function resolveMarketUrls(url: string): readonly string[] {
+  if (
+    url === OFFICIAL_MARKET_API_URL ||
+    url === OFFICIAL_MARKET_RAW_URL ||
+    url === OFFICIAL_MARKET_CDN_URL
+  ) {
+    return [OFFICIAL_MARKET_API_URL, OFFICIAL_MARKET_RAW_URL]
+  }
   const rawMatch = GITHUB_RAW_PREFIX.exec(url)
   if (rawMatch) {
     const [, owner, repo, ref, filePath] = rawMatch
