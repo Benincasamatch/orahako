@@ -22,7 +22,6 @@ jobs:
       channel: ${{ steps.versions.outputs.channel }}
       apk_version_name: ${{ steps.versions.outputs.apk_version_name }}
       apk_version_code: ${{ steps.versions.outputs.apk_version_code }}
-      built_apk: ${{ steps.apk-decision.outputs.should_build_apk }}
 
     env:
       TAG: ${{ github.event.release.tag_name }}
@@ -100,30 +99,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Web version: $VERSION ($CHANNEL) / Android: $APK_VERSION_NAME ($APK_VERSION_CODE)"
 
-      - name: Decide APK build
-        id: apk-decision
-        run: |
-          set -euo pipefail
-          SHOULD_BUILD_APK="true"
-          if [[ "${CHANNEL}" != "stable" ]]; then
-            SHOULD_BUILD_APK="false"
-            STABLE_APK_CODE=0
-            MANIFEST_FILE=$(mktemp)
-            if curl -fsS "${VERSION_API_URL}" -o "${MANIFEST_FILE}" 2>/dev/null; then
-              STABLE_APK_CODE=$(jq -r '.channels.stable.apkVersionCode // .apkVersionCode // 0' "${MANIFEST_FILE}")
-            fi
-            # A prerelease with a newer shell always packages the current web dist.
-            # Reusing an APK by versionCode would serve stale web assets to new installs.
-            if (( APK_VERSION_CODE > STABLE_APK_CODE )); then
-              SHOULD_BUILD_APK="true"
-            fi
-          fi
-          echo "SHOULD_BUILD_APK=$SHOULD_BUILD_APK" >> "$GITHUB_ENV"
-          echo "should_build_apk=$SHOULD_BUILD_APK" >> "$GITHUB_OUTPUT"
-          echo "Build APK: $SHOULD_BUILD_APK"
-
       - name: Decode keystore
-        if: env.SHOULD_BUILD_APK == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -135,7 +111,6 @@ jobs:
           fi
 
       - name: Build release APK
-        if: env.SHOULD_BUILD_APK == 'true'
         working-directory: android
         run: |
           ./gradlew assembleRelease \
@@ -143,7 +118,6 @@ jobs:
             -PKEY_PASSWORD='${{ secrets.KEY_PASSWORD }}'
 
       - name: Stage APK asset
-        if: env.SHOULD_BUILD_APK == 'true'
         run: |
           set -euo pipefail
           cp android/app/build/outputs/apk/release/app-release.apk "app-release-${VERSION}.apk"
@@ -153,13 +127,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [[ "${SHOULD_BUILD_APK}" == "true" ]]; then
-            gh release upload "$TAG" --repo "$REPO" \
-              dist.zip "app-release-${VERSION}.apk" --clobber
-          else
-            gh release upload "$TAG" --repo "$REPO" \
-              dist.zip --clobber
-          fi
+          gh release upload "$TAG" --repo "$REPO" \
+            dist.zip "app-release-${VERSION}.apk" --clobber
 
   sync-version:
     needs: build
@@ -175,7 +144,6 @@ jobs:
       CHANNEL: ${{ needs.build.outputs.channel }}
       VERSION: ${{ needs.build.outputs.version }}
       APK_VERSION_CODE: ${{ needs.build.outputs.apk_version_code }}
-      BUILT_APK: ${{ needs.build.outputs.built_apk }}
       VERSION_API_URL: ${{ vars.VERSION_API_URL || 'https://orahako.welain.com/api/version' }}
 
     steps:
@@ -191,57 +159,22 @@ jobs:
           DIST_URL="https://github.com/${REPO}/releases/download/${TAG}/dist.zip"
           APK_URL="https://github.com/${REPO}/releases/download/${TAG}/app-release-${VERSION}.apk"
 
-          if [[ "${CHANNEL}" == "stable" ]]; then
-            jq -n \
-              --arg channel "stable" \
-              --arg webVersion "$VERSION" \
-              --arg webDownloadUrl "$DIST_URL" \
-              --arg apkDownloadUrl "$APK_URL" \
-              --arg body "$BODY" \
-              --argjson apkVersionCode "$APK_VERSION_CODE" \
-              '{
-                channel: $channel,
-                webVersion: $webVersion,
-                webDownloadUrl: $webDownloadUrl,
-                apkVersionCode: $apkVersionCode,
-                minApkVersionCode: $apkVersionCode,
-                apkDownloadUrl: $apkDownloadUrl,
-                body: $body
-              }' > channel-payload.json
-          else
-            if [[ "${BUILT_APK}" == "true" ]]; then
-              jq -n \
-                --arg channel "$CHANNEL" \
-                --arg webVersion "$VERSION" \
-                --arg webDownloadUrl "$DIST_URL" \
-                --arg apkDownloadUrl "$APK_URL" \
-                --arg body "$BODY" \
-                --argjson apkVersionCode "$APK_VERSION_CODE" \
-                '{
-                  channel: $channel,
-                  webVersion: $webVersion,
-                  webDownloadUrl: $webDownloadUrl,
-                  apkVersionCode: $apkVersionCode,
-                  minApkVersionCode: $apkVersionCode,
-                  apkDownloadUrl: $apkDownloadUrl,
-                  body: $body
-                }' > channel-payload.json
-            else
-              jq -n \
-                --arg channel "$CHANNEL" \
-                --arg webVersion "$VERSION" \
-                --arg webDownloadUrl "$DIST_URL" \
-                --arg body "$BODY" \
-                --argjson minApkVersionCode "$APK_VERSION_CODE" \
-                '{
-                  channel: $channel,
-                  webVersion: $webVersion,
-                  webDownloadUrl: $webDownloadUrl,
-                  minApkVersionCode: $minApkVersionCode,
-                  body: $body
-                }' > channel-payload.json
-            fi
-          fi
+          jq -n \
+            --arg channel "$CHANNEL" \
+            --arg webVersion "$VERSION" \
+            --arg webDownloadUrl "$DIST_URL" \
+            --arg apkDownloadUrl "$APK_URL" \
+            --arg body "$BODY" \
+            --argjson apkVersionCode "$APK_VERSION_CODE" \
+            '{
+              channel: $channel,
+              webVersion: $webVersion,
+              webDownloadUrl: $webDownloadUrl,
+              apkVersionCode: $apkVersionCode,
+              minApkVersionCode: $apkVersionCode,
+              apkDownloadUrl: $apkDownloadUrl,
+              body: $body
+            }' > channel-payload.json
 
           cat channel-payload.json
 
