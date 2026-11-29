@@ -12,7 +12,7 @@
 - **技术栈**：Next.js 16、React 19、Tailwind CSS v4、shadcn/ui、Zustand、Cordis 3。
 - **Next.js 配置**：`output: "export"`、`distDir: "dist"`、`trailingSlash: true`、图片不优化；`basePath` 由 `APP_BASE_PATH` 控制（Web 部署为 `/app`，Capacitor 为空）。
 - **包管理**：pnpm workspace，API v1 包位于 `packages/<group>/<pkg>`，各自声明封闭 `exports` 和 `tsconfig.json`。
-- **格式**：Prettier 无分号、双引号、100 列、Tailwind 类排序；格式化改动与功能改动分开提交。
+- **格式**：Prettier 无分号、双引号、100 列、Tailwind 类排序；格式化改动与功能改动分开提交。提交前必须通过 `pnpm run format:check`；存量格式漂移只能在独立格式化提交中处理，CI 只检查、不自动改写。
 
 ## 命令
 
@@ -24,7 +24,8 @@ pnpm run typecheck        # next typegen + tsc --noEmit
 pnpm run lint
 pnpm run test             # Vitest
 pnpm run verify-architecture
-pnpm run format
+pnpm run format           # 独立格式化提交专用
+pnpm run format:check     # 提交前只读检查，必须通过
 
 pnpm plugin pack <plugin-directory> [output.zip]   # API v1 esbuild + Tailwind CSS + ZIP，输出 SHA-256
 pnpm run build:packages                            # 编译发布到 npm 的 @orahako/{sdk,ui-primitives,academic-sdk,cli}

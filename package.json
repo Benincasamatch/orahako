@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx}\"",
     "typecheck": "next typegen && tsc --noEmit && tsc -p tsconfig.base.json --noEmit",
     "test": "vitest run",
     "verify-architecture": "node scripts/verify-architecture.ts",
