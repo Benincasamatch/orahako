@@ -133,8 +133,7 @@ export class AcademicNotificationRegistry
       .sort(
         (left, right) =>
           (left.channel.order ?? Number.POSITIVE_INFINITY) -
-            (right.channel.order ?? Number.POSITIVE_INFINITY) ||
-          left.sequence - right.sequence
+            (right.channel.order ?? Number.POSITIVE_INFINITY) || left.sequence - right.sequence
       )
       .map((entry) => entry.channel)
 

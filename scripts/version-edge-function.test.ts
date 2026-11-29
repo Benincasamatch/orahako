@@ -73,8 +73,7 @@ describe("EdgeOne /api/version Edge Function", () => {
         body: JSON.stringify({
           channel: "stable",
           webVersion: "0.16.0",
-          webDownloadUrl:
-            "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+          webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
           apkVersionCode: 1060099,
           apkDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/app-release-0.16.0.apk",
@@ -134,8 +133,7 @@ describe("EdgeOne /api/version Edge Function", () => {
     const manifest = await manifestRes.json()
     expect(manifest).toEqual({
       webVersion: "0.16.0",
-      webDownloadUrl:
-        "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+      webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
       apkVersionCode: 1060099,
       minApkVersionCode: 1060099,
       apkDownloadUrl:
@@ -144,8 +142,7 @@ describe("EdgeOne /api/version Edge Function", () => {
       channels: {
         stable: {
           webVersion: "0.16.0",
-          webDownloadUrl:
-            "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+          webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
           apkVersionCode: 1060099,
           minApkVersionCode: 1060099,
           apkDownloadUrl:
@@ -184,8 +181,7 @@ describe("EdgeOne /api/version Edge Function", () => {
         body: JSON.stringify({
           channel: "stable",
           webVersion: "0.16.0",
-          webDownloadUrl:
-            "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+          webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
         }),
       }),
       env,

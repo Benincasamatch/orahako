@@ -144,8 +144,14 @@ export interface BackgroundTaskContext {
   }
   readonly notifications: {
     ensureChannel(spec: NativeNotificationChannelSpec): Promise<boolean>
-    post(spec: NativeLocalNotificationSpec): Promise<{ id: number; tag?: string | null; posted: boolean }>
-    cancel(target: { readonly id?: number; readonly tag?: string; readonly channelId?: string }): Promise<number>
+    post(
+      spec: NativeLocalNotificationSpec
+    ): Promise<{ id: number; tag?: string | null; posted: boolean }>
+    cancel(target: {
+      readonly id?: number
+      readonly tag?: string
+      readonly channelId?: string
+    }): Promise<number>
   }
   readonly state: {
     setDiagnostics(snapshot: Record<string, unknown>): Promise<void>
@@ -182,7 +188,12 @@ export interface BackgroundTaskRegistration {
 export async function registerBackgroundTask(
   native: PluginNativeService,
   registration: BackgroundTaskRegistration
-): Promise<{ taskId: string; pluginId: string; intervalMinutes: number; scheduled: boolean } | null> {
+): Promise<{
+  taskId: string
+  pluginId: string
+  intervalMinutes: number
+  scheduled: boolean
+} | null> {
   if (!native.isNative || !native.capabilities.has(BACKGROUND_TASKS_ID)) return null
   return native.capabilities.invoke(BACKGROUND_TASKS_ID, "register", { ...registration })
 }

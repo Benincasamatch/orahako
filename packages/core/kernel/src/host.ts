@@ -161,7 +161,8 @@ export function createPluginHostPreferences(
     const activeShell = "activeShell" in patch ? patch.activeShell : current.activeShell
     const activeTheme = "activeTheme" in patch ? patch.activeTheme : current.activeTheme
     const startupPage = "startupPage" in patch ? patch.startupPage : current.startupPage
-    const marketEnabled = "marketEnabled" in patch ? Boolean(patch.marketEnabled) : Boolean(current.marketEnabled)
+    const marketEnabled =
+      "marketEnabled" in patch ? Boolean(patch.marketEnabled) : Boolean(current.marketEnabled)
     const customMarketUrl =
       "customMarketUrl" in patch ? (patch.customMarketUrl ?? "") : (current.customMarketUrl ?? "")
     return {

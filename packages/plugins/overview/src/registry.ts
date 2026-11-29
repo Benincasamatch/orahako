@@ -190,9 +190,11 @@ export class OverviewRegistry implements OverviewService, ScopedPluginService<Ov
         NoInfer<DerivedComponentProps<Record<string, never>, Dict, Children, Store, I>>
       >
     },
-    maybeComponent: SlotComponent<
-      NoInfer<DerivedComponentProps<Record<string, never>, Dict, Children, Store, I>>
-    > | undefined,
+    maybeComponent:
+      | SlotComponent<
+          NoInfer<DerivedComponentProps<Record<string, never>, Dict, Children, Store, I>>
+        >
+      | undefined,
     explicitSlots: PluginSlotService,
     explicitStorage: PluginStorageService
   ): () => void {
@@ -217,9 +219,7 @@ export class OverviewRegistry implements OverviewService, ScopedPluginService<Ov
       resolvedStore = ownedStore
     }
 
-    const boundInject: (() => unknown) | undefined = spec.inject
-      ? () => spec.inject!()
-      : undefined
+    const boundInject: (() => unknown) | undefined = spec.inject ? () => spec.inject!() : undefined
 
     const contribution: OverviewWidgetContribution = {
       id: spec.id,

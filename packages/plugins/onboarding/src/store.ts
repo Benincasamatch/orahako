@@ -88,7 +88,8 @@ export const onboardingDictionary = defineDictionary({
     marketBenefitThemesTitle: "Themes & custom shells",
     marketBenefitThemesDesc: "Switch color palettes or entire app shells to match your style.",
     marketBenefitExtensionsTitle: "On-demand extensions",
-    marketBenefitExtensionsDesc: "Add extra campus tools from the public registry and remove them anytime.",
+    marketBenefitExtensionsDesc:
+      "Add extra campus tools from the public registry and remove them anytime.",
     marketNote:
       "Enabling fetches the public plugin index. You can change or turn this off anytime in Plugins settings.",
     enableMarket: "Enable Plugin Marketplace",

@@ -131,8 +131,10 @@ describe("live academic time", () => {
 
   it("interprets offset-less exam time in the same school timezone but preserves explicit instants", () => {
     expect(
-      getExamStartTime({ name: "考试", startAt: "2026-10-05T08:00:00" }, "Asia/Shanghai")
-        ?.toISOString()
+      getExamStartTime(
+        { name: "考试", startAt: "2026-10-05T08:00:00" },
+        "Asia/Shanghai"
+      )?.toISOString()
     ).toBe("2026-10-05T00:00:00.000Z")
     expect(
       getExamStartTime(

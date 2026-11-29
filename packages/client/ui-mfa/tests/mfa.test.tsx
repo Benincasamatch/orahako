@@ -536,10 +536,7 @@ describe("@orahako/ui-mfa", () => {
         error: null,
         generation: 1,
       })
-      const releaseProviderA = runtime.context.set(
-        "provider",
-        makeProviderService(providerAState)
-      )
+      const releaseProviderA = runtime.context.set("provider", makeProviderService(providerAState))
       await vi.waitFor(() => {
         expect(readInject().hooks.providerState).toBe(providerAState)
       })
@@ -552,19 +549,14 @@ describe("@orahako/ui-mfa", () => {
         generation: 2,
       })
       releaseProviderA()
-      const releaseProviderB = runtime.context.set(
-        "provider",
-        makeProviderService(providerBState)
-      )
+      const releaseProviderB = runtime.context.set("provider", makeProviderService(providerBState))
       await vi.waitFor(() => {
         expect(readInject().hooks.providerState).toBe(providerBState)
       })
 
       releaseProviderB()
       await vi.waitFor(() => {
-        expect(readInject().hooks.providerState.getSnapshot()).toBe(
-          UNAVAILABLE_PROVIDER_SNAPSHOT
-        )
+        expect(readInject().hooks.providerState.getSnapshot()).toBe(UNAVAILABLE_PROVIDER_SNAPSHOT)
       })
     } finally {
       runtime.dispose()

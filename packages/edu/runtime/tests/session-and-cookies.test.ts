@@ -585,9 +585,9 @@ describe("SimpleCookieJar & fetchWithJar redirect loop", () => {
     // Host-only cookie must stay host-only (no leading dot) and not match sibling subdomains
     const allAfterInstall = await jar.getAllCookies()
     expect(allAfterInstall.find((c) => c.name === "HOST_ONLY")?.domain).toBe("jwxt.ysu.edu.cn")
-    expect(await jar.getCookieString("https://sub.jwxt.ysu.edu.cn/jwmobile/auth/index")).not.toContain(
-      "HOST_ONLY"
-    )
+    expect(
+      await jar.getCookieString("https://sub.jwxt.ysu.edu.cn/jwmobile/auth/index")
+    ).not.toContain("HOST_ONLY")
 
     // Server issuing a host-only JSESSIONID must replace the legacy leading-dot entry, not be shadowed by it
     await jar.setCookie(

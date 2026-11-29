@@ -54,15 +54,7 @@ export type {
   TaskStatusDisplay,
 }
 
-const EVALUATION_INJECT = [
-  "ui",
-  "slots",
-  "router",
-  "i18n",
-  "provider",
-  "session",
-  "query",
-] as const
+const EVALUATION_INJECT = ["ui", "slots", "router", "i18n", "provider", "session", "query"] as const
 
 const evaluationManifest: PluginManifest = {
   id: EVALUATION_PLUGIN_ID,

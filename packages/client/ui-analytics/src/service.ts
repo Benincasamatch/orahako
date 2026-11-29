@@ -28,7 +28,8 @@ function parseOutbox(raw: string | null): AnalyticsPayload[] {
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
     return parsed.filter(
-      (item): item is AnalyticsPayload => typeof item === "object" && item !== null && !Array.isArray(item)
+      (item): item is AnalyticsPayload =>
+        typeof item === "object" && item !== null && !Array.isArray(item)
     )
   } catch {
     return []

@@ -183,8 +183,7 @@ export class PluginRouter implements PluginRouterService, ScopedPluginService<Pl
       if (this.disposed || !this.browserWindow) return
       const hadPendingBack = this.popStatePending
       try {
-        const href =
-          `${this.browserWindow.location.pathname || "/"}${this.browserWindow.location.search}`
+        const href = `${this.browserWindow.location.pathname || "/"}${this.browserWindow.location.search}`
         const nextLocation = parseRouteLocation(href)
         const stored = readHistoryState(event.state ?? this.browserWindow.history.state)
         if (stored && stored.href === nextLocation.href) {
@@ -327,7 +326,10 @@ export class PluginRouter implements PluginRouterService, ScopedPluginService<Pl
       outcome = false
     }
     if (isPromiseLikeBoolean(outcome)) {
-      void outcome.then((allowed) => this.finishBack(allowed), () => this.finishBack(false))
+      void outcome.then(
+        (allowed) => this.finishBack(allowed),
+        () => this.finishBack(false)
+      )
       return
     }
     this.finishBack(outcome)

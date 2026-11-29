@@ -262,17 +262,13 @@ describe("shouldTriggerEpayCheckOnSession", () => {
   })
 
   it("triggers when hydration, authentication, username or credential becomes ready", () => {
-    expect(
-      shouldTriggerEpayCheckOnSession({ ...signedIn, hasHydrated: false }, signedIn)
-    ).toBe(true)
-    expect(
-      shouldTriggerEpayCheckOnSession({ ...signedIn, isAuthenticated: false }, signedIn)
-    ).toBe(true)
-    expect(
-      shouldTriggerEpayCheckOnSession({ ...signedIn, username: null }, signedIn)
-    ).toBe(true)
-    expect(
-      shouldTriggerEpayCheckOnSession({ ...signedIn, credential: null }, signedIn)
-    ).toBe(true)
+    expect(shouldTriggerEpayCheckOnSession({ ...signedIn, hasHydrated: false }, signedIn)).toBe(
+      true
+    )
+    expect(shouldTriggerEpayCheckOnSession({ ...signedIn, isAuthenticated: false }, signedIn)).toBe(
+      true
+    )
+    expect(shouldTriggerEpayCheckOnSession({ ...signedIn, username: null }, signedIn)).toBe(true)
+    expect(shouldTriggerEpayCheckOnSession({ ...signedIn, credential: null }, signedIn)).toBe(true)
   })
 })

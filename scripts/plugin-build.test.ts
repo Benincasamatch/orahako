@@ -66,7 +66,7 @@ describe("plugin packaging styles", () => {
           'import { Button } from "@orahako/ui-primitives"',
           'import manifest from "../manifest.json"',
           "export default definePlugin({ manifest, apply() {} })",
-          'export const preview = <Button>{manifest.name}</Button>',
+          "export const preview = <Button>{manifest.name}</Button>",
         ].join("\n"),
       }
     )

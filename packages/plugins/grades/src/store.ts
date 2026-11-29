@@ -108,14 +108,20 @@ function parseGpaNumber(numericValue: number | undefined, rawText?: string): num
 export function resolvePrimaryGpa(
   gpa: GPAStats | undefined,
   mode: GpaDisplayMode = "initial"
-): { readonly numeric: number | null; readonly text: string | undefined; readonly mode: GpaDisplayMode } {
+): {
+  readonly numeric: number | null
+  readonly text: string | undefined
+  readonly mode: GpaDisplayMode
+} {
   const highestNumeric = parseGpaNumber(gpa?.numericGpaHighest, gpa?.gpaHighest)
-  const highestText = gpa?.gpaHighest ?? (highestNumeric !== null ? String(highestNumeric) : undefined)
+  const highestText =
+    gpa?.gpaHighest ?? (highestNumeric !== null ? String(highestNumeric) : undefined)
   if (mode === "highest" && (highestNumeric !== null || highestText !== undefined)) {
     return { numeric: highestNumeric, text: highestText, mode: "highest" }
   }
   const initialNumeric = parseGpaNumber(gpa?.numericGpaInitial, gpa?.gpaInitial)
-  const initialText = gpa?.gpaInitial ?? (initialNumeric !== null ? String(initialNumeric) : undefined)
+  const initialText =
+    gpa?.gpaInitial ?? (initialNumeric !== null ? String(initialNumeric) : undefined)
   return { numeric: initialNumeric, text: initialText, mode: "initial" }
 }
 

@@ -493,8 +493,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     const pluginThemes = uiSnapshot.themes.filter((theme) => theme.pluginId === pluginId)
     if (pluginThemes.length > 1) {
       const anyActive = pluginThemes.some(
-        (theme) =>
-          activeThemeId === `${theme.pluginId}:${theme.id}` || activeThemeId === theme.id
+        (theme) => activeThemeId === `${theme.pluginId}:${theme.id}` || activeThemeId === theme.id
       )
       return (
         <Button
@@ -815,9 +814,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
               )
               if (!release) return null
               const installed = rows.find((row) => row.id === plugin.id)
-              const hasUpdate = Boolean(
-                installed && semver.gt(release.version, installed.version)
-              )
+              const hasUpdate = Boolean(installed && semver.gt(release.version, installed.version))
               const appearanceAction =
                 installed && !hasUpdate
                   ? renderAppearanceAction(

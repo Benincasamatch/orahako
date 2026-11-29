@@ -34,11 +34,7 @@ function loadRememberedCredentials(ctx: YSUContext): RememberedCredentials | nul
 function keepRememberedCredentials(ctx: YSUContext, remembered: RememberedCredentials): void {
   // saveCredential resets artifacts for the school, so re-write the keys read by relogin.
   ctx.session.setArtifact(REMEMBERED_USERNAME_ARTIFACT, remembered.username, remembered.schoolId)
-  ctx.session.setArtifact(
-    REMEMBERED_PASSWORD_ARTIFACT,
-    remembered.password,
-    remembered.schoolId
-  )
+  ctx.session.setArtifact(REMEMBERED_PASSWORD_ARTIFACT, remembered.password, remembered.schoolId)
 }
 
 function saveReloginCredential(

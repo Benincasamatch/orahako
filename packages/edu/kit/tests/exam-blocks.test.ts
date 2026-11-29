@@ -92,9 +92,7 @@ describe("computeExamBlocks & exam-utils", () => {
       timeText: "14:00 ~ 16:00",
     })
     expect(
-      [second, first]
-        .sort((a, b) => compareExamStartTime(a, b, "Asia/Shanghai"))
-        .map((e) => e.name)
+      [second, first].sort((a, b) => compareExamStartTime(a, b, "Asia/Shanghai")).map((e) => e.name)
     ).toEqual(["线代", "英语"])
     expect(isExamCompleted(first, new Date("2026-09-09T04:00:00Z"), "Asia/Shanghai")).toBe(true)
     expect(isExamCompleted(second, new Date("2026-09-09T04:00:00Z"), "Asia/Shanghai")).toBe(false)

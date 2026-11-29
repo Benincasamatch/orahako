@@ -100,9 +100,7 @@ export function declareContributionChildren(
   const disposers: Array<() => void> = []
   try {
     for (const entry of entries) {
-      if (
-        slots.getSnapshot().declarations.some((declaration) => declaration.name === entry.name)
-      ) {
+      if (slots.getSnapshot().declarations.some((declaration) => declaration.name === entry.name)) {
         throw new Error(`Plugin slot already declared: ${entry.name}`)
       }
       disposers.push(slots.declare(entry))

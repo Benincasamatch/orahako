@@ -98,8 +98,7 @@ export const meterPlugin = definePlugin({
       roomStore,
       http,
       getSessionAccount: () => session?.getSnapshot() ?? FALLBACK_SESSION_SNAPSHOT,
-      subscribeSession: (listener) =>
-        session ? session.subscribe(listener) : () => {},
+      subscribeSession: (listener) => (session ? session.subscribe(listener) : () => {}),
     })
 
     ui.registerPage(

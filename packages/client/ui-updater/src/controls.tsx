@@ -162,11 +162,7 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
   }
 
   const channelLabel =
-    channel === "beta"
-      ? t("channelBeta")
-      : channel === "canary"
-        ? t("channelCanary")
-        : null
+    channel === "beta" ? t("channelBeta") : channel === "canary" ? t("channelCanary") : null
   const versionText = channelLabel
     ? `${t("versionLabel")} ${currentVersion} · ${channelLabel}`
     : `${t("versionLabel")} ${currentVersion}`

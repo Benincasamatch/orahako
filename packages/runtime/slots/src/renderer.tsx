@@ -578,11 +578,7 @@ export interface ShellErrorBoundaryProps {
   readonly slots?: PluginSlotRegistryService
   readonly i18n?: PluginI18nRegistryService
   readonly selectShell: (id?: string) => void
-  readonly renderPage?: (
-    pluginId: string,
-    pageId: string,
-    options?: RenderPageOptions
-  ) => ReactNode
+  readonly renderPage?: (pluginId: string, pageId: string, options?: RenderPageOptions) => ReactNode
   readonly onFailure?: (error: Error) => void
   readonly recoveryMessage?: string
   readonly children?: ReactNode
@@ -840,9 +836,7 @@ export function OrahakoApp({
 
   const preferences = host.preferences
   const preferenceState = preferences?.state
-  const preferenceSnapshot = useObservable(
-    preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE
-  )
+  const preferenceSnapshot = useObservable(preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE)
 
   const [memoryShell, setMemoryShell] = useState<string | undefined>(() =>
     preferences?.getActiveShell()
@@ -865,9 +859,7 @@ export function OrahakoApp({
         : (preferences?.getActiveShell() ?? memoryShell)
 
   const defaultLanding =
-    (preferenceState
-      ? preferenceSnapshot.startupPage
-      : preferences?.getStartupPage?.()) ??
+    (preferenceState ? preferenceSnapshot.startupPage : preferences?.getStartupPage?.()) ??
     host.composition.defaults.landing ??
     ""
 

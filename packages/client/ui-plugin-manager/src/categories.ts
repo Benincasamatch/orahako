@@ -1,12 +1,6 @@
 import type { PluginKind } from "@orahako/sdk"
 
-export type PluginCategory =
-  | "appearance"
-  | "campus"
-  | "toybox"
-  | "academic"
-  | "provider"
-  | "system"
+export type PluginCategory = "appearance" | "campus" | "toybox" | "academic" | "provider" | "system"
 
 export interface PluginCategoryInput {
   readonly kind?: PluginKind
@@ -27,11 +21,7 @@ export function pluginCategory(plugin: PluginCategoryInput): PluginCategory {
   ) {
     return "appearance"
   }
-  if (
-    plugin.kind === "runtime" ||
-    plugin.required ||
-    plugin.categories?.includes("system")
-  ) {
+  if (plugin.kind === "runtime" || plugin.required || plugin.categories?.includes("system")) {
     return "system"
   }
   if (plugin.categories?.includes("campus")) {

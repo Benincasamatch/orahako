@@ -384,7 +384,10 @@ export class ClassReminderAndWidgetController {
       widgetShowNextDaySchedule: initialSettings.widgetShowNextDaySchedule,
     }
 
-    if (initialSettings.calendarSyncLastAt !== null || initialSettings.calendarSyncLastCount !== null) {
+    if (
+      initialSettings.calendarSyncLastAt !== null ||
+      initialSettings.calendarSyncLastCount !== null
+    ) {
       this.calendarSyncStatusSource.set({
         syncing: false,
         lastSyncedCount: initialSettings.calendarSyncLastCount,
@@ -608,7 +611,12 @@ export class ClassReminderAndWidgetController {
       const customizationsHydrated = this.customizationsStore
         ? this.customizationsStore.hydrated.getSnapshot()
         : true
-      if (!sessionSnap.hasHydrated || !settingsHydrated || !patchesHydrated || !customizationsHydrated) {
+      if (
+        !sessionSnap.hasHydrated ||
+        !settingsHydrated ||
+        !patchesHydrated ||
+        !customizationsHydrated
+      ) {
         return
       }
 

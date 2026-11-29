@@ -28,13 +28,30 @@ type PackageInfo = {
 const groups = ["core", "runtime", "edu", "client", "plugins", "bundle"]
 const renderer = "packages/runtime/slots/src/renderer.tsx"
 const businessFeatures: Record<string, true> = {
-  schedule: true, "school-schedule": true, grades: true, exams: true, "makeup-exams": true,
-  "student-info": true, "training-plan": true, evaluation: true, ecard: true, epay: true,
-  meter: true, labor: true, credits: true, comprehensive: true,
+  schedule: true,
+  "school-schedule": true,
+  grades: true,
+  exams: true,
+  "makeup-exams": true,
+  "student-info": true,
+  "training-plan": true,
+  evaluation: true,
+  ecard: true,
+  epay: true,
+  meter: true,
+  labor: true,
+  credits: true,
+  comprehensive: true,
 }
 const ignoredDirectories: Record<string, true> = {
-  node_modules: true, dist: true, coverage: true, test: true, tests: true, "__tests__": true,
-  "__mocks__": true, "__fixtures__": true,
+  node_modules: true,
+  dist: true,
+  coverage: true,
+  test: true,
+  tests: true,
+  __tests__: true,
+  __mocks__: true,
+  __fixtures__: true,
 }
 
 function sourceFiles(directory: string, files: string[]) {
@@ -73,31 +90,46 @@ function verifyPackage(directory: string, manifestFile: string, text: string, re
 
   const json = ts.parseJsonText(manifestFile, text)
   const statement = json.statements[0]
-  const field = statement && ts.isExpressionStatement(statement) &&
+  const field =
+    statement &&
+    ts.isExpressionStatement(statement) &&
     ts.isObjectLiteralExpression(statement.expression)
-    ? statement.expression.properties.find(
-        (entry): entry is ts.PropertyAssignment =>
-          ts.isPropertyAssignment(entry) && ts.isStringLiteral(entry.name) && entry.name.text === "exports"
-      )
-    : undefined
+      ? statement.expression.properties.find(
+          (entry): entry is ts.PropertyAssignment =>
+            ts.isPropertyAssignment(entry) &&
+            ts.isStringLiteral(entry.name) &&
+            entry.name.text === "exports"
+        )
+      : undefined
   const map = field?.initializer
   if (!map || !ts.isObjectLiteralExpression(map)) {
     report("package-exports", "Declare an explicit exports map with a `.` entry.", field)
   } else {
     const entries = map.properties.filter(ts.isPropertyAssignment)
-    if (!entries.some(({ name, initializer }) =>
-      ts.isStringLiteral(name) && name.text === "." && initializer.kind !== ts.SyntaxKind.NullKeyword
-    )) {
-      report("package-exports", "Expose the public entry point explicitly as `exports[\".\"]`.", map)
+    if (
+      !entries.some(
+        ({ name, initializer }) =>
+          ts.isStringLiteral(name) &&
+          name.text === "." &&
+          initializer.kind !== ts.SyntaxKind.NullKeyword
+      )
+    ) {
+      report("package-exports", 'Expose the public entry point explicitly as `exports["."]`.', map)
     }
     for (const { name } of entries) {
       if (!ts.isStringLiteral(name) || name.text === ".") continue
       const key = name.text
       if (
-        !key.startsWith("./") || key.endsWith("/") || key.includes("*") ||
+        !key.startsWith("./") ||
+        key.endsWith("/") ||
+        key.includes("*") ||
         /^\.\/(?:src|dist)(?:\/|$)/.test(key)
       ) {
-        report("package-exports", `Replace ${JSON.stringify(key)} with an explicit public subpath.`, name)
+        report(
+          "package-exports",
+          `Replace ${JSON.stringify(key)} with an explicit public subpath.`,
+          name
+        )
       }
     }
   }
@@ -113,18 +145,26 @@ function moduleReference(node: ts.Node, checker: ts.TypeChecker): ModuleReferenc
     moduleNode = node.moduleSpecifier
     const clause = node.importClause
     const named = clause?.namedBindings
-    typeOnly = clause?.isTypeOnly === true || (
-      !clause?.name && !!named && ts.isNamedImports(named) && named.elements.length > 0 &&
-      named.elements.every((element) => element.isTypeOnly)
-    )
+    typeOnly =
+      clause?.isTypeOnly === true ||
+      (!clause?.name &&
+        !!named &&
+        ts.isNamedImports(named) &&
+        named.elements.length > 0 &&
+        named.elements.every((element) => element.isTypeOnly))
   } else if (ts.isExportDeclaration(node)) {
     moduleNode = node.moduleSpecifier
     const named = node.exportClause
-    typeOnly = node.isTypeOnly || (
-      !!named && ts.isNamedExports(named) && named.elements.length > 0 &&
-      named.elements.every((element) => element.isTypeOnly)
-    )
-  } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+    typeOnly =
+      node.isTypeOnly ||
+      (!!named &&
+        ts.isNamedExports(named) &&
+        named.elements.length > 0 &&
+        named.elements.every((element) => element.isTypeOnly))
+  } else if (
+    ts.isImportEqualsDeclaration(node) &&
+    ts.isExternalModuleReference(node.moduleReference)
+  ) {
     moduleNode = node.moduleReference.expression
     typeOnly = node.isTypeOnly
   } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
@@ -132,9 +172,10 @@ function moduleReference(node: ts.Node, checker: ts.TypeChecker): ModuleReferenc
     typeOnly = true
   } else if (ts.isCallExpression(node)) {
     const callee = node.expression
-    if (callee.kind === ts.SyntaxKind.ImportKeyword || (
-      ts.isIdentifier(callee) && callee.text === "require" && !checker.getSymbolAtLocation(callee)
-    )) {
+    if (
+      callee.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(callee) && callee.text === "require" && !checker.getSymbolAtLocation(callee))
+    ) {
       moduleNode = node.arguments[0]
     }
   }
@@ -142,12 +183,18 @@ function moduleReference(node: ts.Node, checker: ts.TypeChecker): ModuleReferenc
 }
 
 function containingPackage(file: string, packages: PackageInfo[]) {
-  return packages.find(({ directory }) => file === directory || file.startsWith(directory + path.sep))
+  return packages.find(
+    ({ directory }) => file === directory || file.startsWith(directory + path.sep)
+  )
 }
 
 function unwrap(expression: ts.Expression): ts.Expression {
-  while (ts.isParenthesizedExpression(expression) || ts.isNonNullExpression(expression) ||
-    ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) {
+  while (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isNonNullExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression)
+  ) {
     expression = expression.expression
   }
   return expression
@@ -201,20 +248,28 @@ function importedBinding(node: ts.Node, checker: ts.TypeChecker): ImportedBindin
 }
 
 function isPluginContext(binding: ImportedBinding | undefined) {
-  return (binding?.name === "Context" && (binding.module === "@orahako/sdk" || binding.module === "@cordisjs/core")) ||
+  return (
+    (binding?.name === "Context" &&
+      (binding.module === "@orahako/sdk" || binding.module === "@cordisjs/core")) ||
     (binding?.name === "ScopedPluginContext" && binding.module === "@orahako/sdk")
+  )
 }
 
 function isScopedContext(expression: ts.Expression, checker: ts.TypeChecker): boolean {
   expression = unwrap(expression)
-  if (ts.isNewExpression(expression)) return isPluginContext(importedBinding(expression.expression, checker))
+  if (ts.isNewExpression(expression))
+    return isPluginContext(importedBinding(expression.expression, checker))
   if (!ts.isIdentifier(expression)) return false
   const declaration = checker.getSymbolAtLocation(expression)?.valueDeclaration
   if (!declaration || (!ts.isParameter(declaration) && !ts.isVariableDeclaration(declaration))) {
     return false
   }
   const type = declaration.type
-  if (type && ts.isTypeReferenceNode(type) && isPluginContext(importedBinding(type.typeName, checker))) {
+  if (
+    type &&
+    ts.isTypeReferenceNode(type) &&
+    isPluginContext(importedBinding(type.typeName, checker))
+  ) {
     return true
   }
   if (declaration.initializer && ts.isNewExpression(declaration.initializer)) {
@@ -224,8 +279,14 @@ function isScopedContext(expression: ts.Expression, checker: ts.TypeChecker): bo
   if (ts.isParameter(declaration) && ts.isMethodDeclaration(declaration.parent)) {
     const method = declaration.parent
     const spec = method.parent
-    if (method.parameters[0] === declaration && ts.isIdentifier(method.name) && method.name.text === "apply" &&
-      ts.isObjectLiteralExpression(spec) && ts.isCallExpression(spec.parent) && spec.parent.arguments[0] === spec) {
+    if (
+      method.parameters[0] === declaration &&
+      ts.isIdentifier(method.name) &&
+      method.name.text === "apply" &&
+      ts.isObjectLiteralExpression(spec) &&
+      ts.isCallExpression(spec.parent) &&
+      spec.parent.arguments[0] === spec
+    ) {
       const binding = importedBinding(unwrap(spec.parent.expression), checker)
       return binding?.module === "@orahako/sdk" && binding.name === "definePlugin"
     }
@@ -267,8 +328,12 @@ function verifyFeatureExports(source: ts.SourceFile, folder: string, report: Rep
         for (const element of clause.elements) {
           if (element.isTypeOnly) continue
           const name = element.name.text
-          if (statement.moduleSpecifier || (name !== id && name !== definition &&
-            !(name === "default" && element.propertyName?.text === definition))) {
+          if (
+            statement.moduleSpecifier ||
+            (name !== id &&
+              name !== definition &&
+              !(name === "default" && element.propertyName?.text === definition))
+          ) {
             report("feature-exports", message, element)
           }
         }
@@ -278,10 +343,18 @@ function verifyFeatureExports(source: ts.SourceFile, folder: string, report: Rep
       if (statement.isExportEquals || !ts.isIdentifier(value) || value.text !== definition) {
         report("feature-exports", message, statement)
       }
-    } else if (ts.canHaveModifiers(statement) &&
-      ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) &&
-      !ts.isTypeAliasDeclaration(statement) && !ts.isInterfaceDeclaration(statement)) {
-      if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const)) {
+    } else if (
+      ts.canHaveModifiers(statement) &&
+      ts
+        .getModifiers(statement)
+        ?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) &&
+      !ts.isTypeAliasDeclaration(statement) &&
+      !ts.isInterfaceDeclaration(statement)
+    ) {
+      if (
+        ts.isVariableStatement(statement) &&
+        statement.declarationList.flags & ts.NodeFlags.Const
+      ) {
         for (const { name } of statement.declarationList.declarations) {
           if (!ts.isIdentifier(name) || (name.text !== id && name.text !== definition)) {
             report("feature-exports", message, name)
@@ -307,8 +380,11 @@ function verifySource(
   // UI primitives may use presentational context (e.g. sidebar state), not Cordis ctx.
   const businessTsx = displayTsx && !(pkg.group === "core" && pkg.folder === "ui-primitives")
 
-  if (pkg.group === "plugins" && businessFeatures[pkg.folder] &&
-    /^src[\/]index\.tsx?$/.test(path.relative(pkg.directory, source.fileName))) {
+  if (
+    pkg.group === "plugins" &&
+    businessFeatures[pkg.folder] &&
+    /^src[\/]index\.tsx?$/.test(path.relative(pkg.directory, source.fileName))
+  ) {
     verifyFeatureExports(source, pkg.folder, report)
   }
 
@@ -318,13 +394,23 @@ function verifySource(
       const { literal, typeOnly } = reference
       const specifier = literal.text
       if (specifier.startsWith("@/") || specifier === "next" || specifier.startsWith("next/")) {
-        report("forbidden-import", `Replace ${JSON.stringify(specifier)} with a v3 package or local relative import.`, literal)
+        report(
+          "forbidden-import",
+          `Replace ${JSON.stringify(specifier)} with a v3 package or local relative import.`,
+          literal
+        )
       } else if (pkg.plugin && !typeOnly) {
         const target = /^\.{1,2}(?:\/|$)/.test(specifier)
           ? containingPackage(path.resolve(path.dirname(source.fileName), specifier), packages)
-          : packages.find(({ name }) => name && (name === specifier || specifier.startsWith(name + "/")))
+          : packages.find(
+              ({ name }) => name && (name === specifier || specifier.startsWith(name + "/"))
+            )
         if (target?.plugin && target !== pkg) {
-          report("cross-plugin-value-import", `Do not load ${JSON.stringify(specifier)} at runtime. Use type-only imports for contracts and inject services for values.`, literal)
+          report(
+            "cross-plugin-value-import",
+            `Do not load ${JSON.stringify(specifier)} at runtime. Use type-only imports for contracts and inject services for values.`,
+            literal
+          )
         }
       }
     }
@@ -333,48 +419,98 @@ function verifySource(
       let type = node.type
       while (ts.isParenthesizedTypeNode(type)) type = type.type
       if (type.kind === ts.SyntaxKind.UnknownKeyword) {
-        report("as-unknown", "Avoid casts to unknown; narrow the value or fix the source type.", type)
+        report(
+          "as-unknown",
+          "Avoid casts to unknown; narrow the value or fix the source type.",
+          type
+        )
       }
     }
 
     if (!isRenderer && ts.isCallExpression(node)) {
       const binding = importedBinding(unwrap(node.expression), checker)
       const expression = unwrap(node.expression)
-      const directName = ts.isIdentifier(expression) ? expression.text :
-        ts.isPropertyAccessExpression(expression) ? expression.name.text : undefined
-      const hook = (binding && (
-        (binding.module === "react" || binding.module.startsWith("use-sync-external-store/")) &&
-          binding.name === "useSyncExternalStore" ? "useSyncExternalStore" :
-        (binding.module === "swr" || binding.module === "swr/immutable") &&
-          (binding.name === "default" || binding.name === "useSWR") ? "useSWR" : undefined
-      )) ?? (directName === "useSyncExternalStore" ? "useSyncExternalStore" :
-        directName === "useSWR" ? "useSWR" : undefined)
+      const directName = ts.isIdentifier(expression)
+        ? expression.text
+        : ts.isPropertyAccessExpression(expression)
+          ? expression.name.text
+          : undefined
+      const hook =
+        (binding &&
+          ((binding.module === "react" || binding.module.startsWith("use-sync-external-store/")) &&
+          binding.name === "useSyncExternalStore"
+            ? "useSyncExternalStore"
+            : (binding.module === "swr" || binding.module === "swr/immutable") &&
+                (binding.name === "default" || binding.name === "useSWR")
+              ? "useSWR"
+              : undefined)) ??
+        (directName === "useSyncExternalStore"
+          ? "useSyncExternalStore"
+          : directName === "useSWR"
+            ? "useSWR"
+            : undefined)
       if (hook) {
-        report("direct-reactive-hook", `Use derived hooks instead of ${hook}; only ${renderer} may call it directly.`, node)
+        report(
+          "direct-reactive-hook",
+          `Use derived hooks instead of ${hook}; only ${renderer} may call it directly.`,
+          node
+        )
       }
-      if (businessTsx && binding?.module === "react" && (
-        binding.name === "useContext" || (binding.name === "use" && node.arguments[0] &&
-          isKnownReactContext(node.arguments[0], checker))
-      )) {
-        report("business-context", "Pass business state through derived props instead of consuming React context.", node)
+      if (
+        businessTsx &&
+        binding?.module === "react" &&
+        (binding.name === "useContext" ||
+          (binding.name === "use" &&
+            node.arguments[0] &&
+            isKnownReactContext(node.arguments[0], checker)))
+      ) {
+        report(
+          "business-context",
+          "Pass business state through derived props instead of consuming React context.",
+          node
+        )
       } else if (businessTsx && (directName === "useContext" || directName === "use")) {
-        report("business-context", "Pass business state through derived props instead of consuming React context.", node)
+        report(
+          "business-context",
+          "Pass business state through derived props instead of consuming React context.",
+          node
+        )
       }
     }
 
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       if (displayTsx && isScopedContext(node.expression, checker)) {
-        report("display-scoped-context", "Bind scoped plugin services in registration code and pass derived props to display TSX.", node)
+        report(
+          "display-scoped-context",
+          "Bind scoped plugin services in registration code and pass derived props to display TSX.",
+          node
+        )
       }
-      const member = ts.isPropertyAccessExpression(node) ? node.name.text :
-        ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : undefined
+      const member = ts.isPropertyAccessExpression(node)
+        ? node.name.text
+        : ts.isStringLiteralLike(node.argumentExpression)
+          ? node.argumentExpression.text
+          : undefined
       if (businessTsx && member === "Consumer" && isKnownReactContext(node.expression, checker)) {
-        report("business-context", "Pass business state through derived props instead of consuming React context.", node)
+        report(
+          "business-context",
+          "Pass business state through derived props instead of consuming React context.",
+          node
+        )
       }
     }
-    if (displayTsx && ts.isVariableDeclaration(node) && !ts.isIdentifier(node.name) &&
-      node.initializer && isScopedContext(node.initializer, checker)) {
-      report("display-scoped-context", "Bind scoped plugin services in registration code and pass derived props to display TSX.", node.name)
+    if (
+      displayTsx &&
+      ts.isVariableDeclaration(node) &&
+      !ts.isIdentifier(node.name) &&
+      node.initializer &&
+      isScopedContext(node.initializer, checker)
+    ) {
+      report(
+        "display-scoped-context",
+        "Bind scoped plugin services in registration code and pass derived props to display TSX.",
+        node.name
+      )
     }
 
     ts.forEachChild(node, visit)
@@ -389,7 +525,9 @@ export function verifyArchitecture(root: string) {
   const files: string[] = []
   function reporter(file: string): Report {
     return (rule, message, node) => {
-      const line = node ? node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1 : 1
+      const line = node
+        ? node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1
+        : 1
       diagnostics.push({ file, line, rule, message })
     }
   }
@@ -402,8 +540,16 @@ export function verifyArchitecture(root: string) {
       const directory = path.join(base, entry.name)
       const manifest = path.join(directory, "package.json")
       if (!statSync(manifest, { throwIfNoEntry: false })?.isFile()) continue
-      const name = verifyPackage(directory, manifest, readFileSync(manifest, "utf8"), reporter(path.relative(root, manifest)))
-      const plugin = group === "plugins" || group === "client" || group === "runtime" ||
+      const name = verifyPackage(
+        directory,
+        manifest,
+        readFileSync(manifest, "utf8"),
+        reporter(path.relative(root, manifest))
+      )
+      const plugin =
+        group === "plugins" ||
+        group === "client" ||
+        group === "runtime" ||
         (group === "edu" && entry.name === "runtime")
       packages.push({ group, directory, folder: entry.name, name, plugin })
       sourceFiles(path.join(directory, "src"), files)
@@ -416,10 +562,19 @@ export function verifyArchitecture(root: string) {
     const pkg = containingPackage(source.fileName, packages)
     if (!pkg) continue
     const relative = path.relative(root, source.fileName)
-    verifySource(source, relative.split(path.sep).join("/"), pkg, packages, checker, reporter(relative))
+    verifySource(
+      source,
+      relative.split(path.sep).join("/"),
+      pkg,
+      packages,
+      checker,
+      reporter(relative)
+    )
   }
 
-  diagnostics.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule))
+  diagnostics.sort(
+    (a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule)
+  )
   return { diagnostics, packageCount: packages.length }
 }
 

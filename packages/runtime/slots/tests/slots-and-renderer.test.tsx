@@ -1231,14 +1231,12 @@ describe("OrahakoApp root component (root slot, shell selection/fallback, Kernel
       },
       inject: ["ui"],
       apply(ctx) {
-        ctx.ui.registerPage(
-          { id: "open", route: "open", requiresProvider: false },
-          () => <div>OpenPage</div>
-        )
-        ctx.ui.registerPage(
-          { id: "secret", route: "secret", requiresProvider: true },
-          () => <div>SecretPage</div>
-        )
+        ctx.ui.registerPage({ id: "open", route: "open", requiresProvider: false }, () => (
+          <div>OpenPage</div>
+        ))
+        ctx.ui.registerPage({ id: "secret", route: "secret", requiresProvider: true }, () => (
+          <div>SecretPage</div>
+        ))
       },
     })
 

@@ -1,9 +1,4 @@
-import {
-  definePlugin,
-  isTablet,
-  PLUGIN_API_VERSION,
-  type ObservableSource,
-} from "@orahako/sdk"
+import { definePlugin, isTablet, PLUGIN_API_VERSION, type ObservableSource } from "@orahako/sdk"
 import type {
   AuthSlice,
   MfaChallenge,
@@ -79,9 +74,7 @@ export function buildMfaModalInject(
         const credential = await wechat.completeWechatMfa(code, state)
         if (session) {
           const schoolId =
-            session.getSnapshot().activeSchoolId ??
-            provider?.getSnapshot().schoolId ??
-            null
+            session.getSnapshot().activeSchoolId ?? provider?.getSnapshot().schoolId ?? null
           if (!schoolId) {
             throw new Error("No active school for MFA credential")
           }

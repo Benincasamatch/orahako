@@ -250,7 +250,7 @@ export const onboardingPlugin = definePlugin({
             hasMarket: () =>
               Boolean(
                 resolveRuntimeMarketUrl(packageRuntime, config.marketUrl) &&
-                  typeof packageRuntime.setMarketEnabled === "function"
+                typeof packageRuntime.setMarketEnabled === "function"
               ),
             getMarketEnabled: () => packageRuntime.getMarketEnabled?.() ?? false,
             setMarketEnabled: (enabled: boolean) => {

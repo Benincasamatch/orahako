@@ -27,11 +27,7 @@ import {
   type PluginKeyValueStorage,
   type PluginStorageService,
 } from "@orahako/sdk"
-import {
-  DEFAULT_TTL_MS,
-  QueryRuntimeService,
-  queryRuntimePlugin,
-} from "../src"
+import { DEFAULT_TTL_MS, QueryRuntimeService, queryRuntimePlugin } from "../src"
 
 function createTrackedStorage() {
   const localMap = new Map<string, string>()

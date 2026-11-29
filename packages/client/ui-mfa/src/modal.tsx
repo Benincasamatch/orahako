@@ -210,11 +210,7 @@ export function MFAModal(props: MFAModalProps): ReactNode {
       stopWechatPolling()
       return
     }
-    const nextMethod = resolveInitialMethod(
-      availableMethods,
-      requestedMethod,
-      preChallenge?.method
-    )
+    const nextMethod = resolveInitialMethod(availableMethods, requestedMethod, preChallenge?.method)
     const preMethodCode = preChallenge?.methodCode ?? ""
     const preHint = preChallenge?.mobileHint ?? ""
     setCode("")

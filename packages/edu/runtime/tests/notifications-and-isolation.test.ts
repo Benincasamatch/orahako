@@ -208,9 +208,9 @@ describe("AcademicNotificationRegistry & notificationRegistryRuntimePlugin", () 
       { id: "schedule", pluginId: "orahako.schedule" },
       { id: "library-due", pluginId: "ext.library" },
     ])
-    expect(
-      registry.getSnapshot().find((channel) => channel.id === "library-due")?.onEnable
-    ).toBe(libraryOnEnable)
+    expect(registry.getSnapshot().find((channel) => channel.id === "library-due")?.onEnable).toBe(
+      libraryOnEnable
+    )
 
     // Stopping gradesPlugin revokes ONLY "grades"
     runtime.stop(gradesPlugin.manifest.id)

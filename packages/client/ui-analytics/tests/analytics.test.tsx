@@ -591,9 +591,9 @@ describe("@orahako/ui-analytics", () => {
     const permanent = { launchId: "permanent", occurredAt: "2026-11-28T08:00:00.000Z" }
     const retryable = { launchId: "retryable", occurredAt: "2026-11-29T08:00:00.000Z" }
 
-    expect(
-      await service.track(permanent, { enabled: true, retryFailed: true })
-    ).toMatchObject({ reason: "failed" })
+    expect(await service.track(permanent, { enabled: true, retryFailed: true })).toMatchObject({
+      reason: "failed",
+    })
     expect(JSON.parse(storage.data.get("dedupe:outbox")!)).toEqual([])
 
     await service.track(retryable, { enabled: true, retryFailed: true })

@@ -9,11 +9,7 @@ import {
   type SlotComponent,
   type SlotName,
 } from "@orahako/sdk"
-import {
-  BackLayerProvider,
-  Toaster,
-  type RegisterBackLayer,
-} from "@orahako/ui-primitives"
+import { BackLayerProvider, Toaster, type RegisterBackLayer } from "@orahako/ui-primitives"
 import manifest from "../manifest.json"
 
 const communityDictionary = defineDictionary({
@@ -153,9 +149,7 @@ const CommunityShell: SlotComponent<CommunityShellProps> = ({
           </div>
           {sidebarFooterNode}
         </nav>
-        <section style={sectionStyle}>
-          {children ?? <p>{t("shell.empty")}</p>}
-        </section>
+        <section style={sectionStyle}>{children ?? <p>{t("shell.empty")}</p>}</section>
       </div>
     </main>
   )

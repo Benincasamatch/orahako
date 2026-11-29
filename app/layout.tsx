@@ -53,7 +53,7 @@ export default function RootLayout({
     <html
       lang="zh-CN"
       suppressHydrationWarning
-      className={`antialiased font-sans ${fontMono.variable} ${geist.variable}`}
+      className={`font-sans antialiased ${fontMono.variable} ${geist.variable}`}
     >
       <body>{children}</body>
     </html>

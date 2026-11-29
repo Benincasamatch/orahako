@@ -37,24 +37,11 @@ export default function manifest(): LocalizedManifest {
     description_localized: {
       en: appIdentity.descriptionEn,
     },
-    shortcuts: appIdentity.shortcuts?.map((shortcut) => ({
-      name: shortcut.name,
-      short_name: shortcut.name,
-      description: shortcut.name,
-      url: semanticShortcutHref(shortcut.id),
-      icons: [
-        {
-          src: `${basePath}/icons/icon-192.png`,
-          sizes: "192x192",
-          type: "image/png",
-        },
-      ],
-    })) ?? [],
-    shortcuts_localized: {
-      en: appIdentity.shortcuts?.map((shortcut) => ({
-        name: shortcut.nameEn,
-        short_name: shortcut.nameEn,
-        description: shortcut.nameEn,
+    shortcuts:
+      appIdentity.shortcuts?.map((shortcut) => ({
+        name: shortcut.name,
+        short_name: shortcut.name,
+        description: shortcut.name,
         url: semanticShortcutHref(shortcut.id),
         icons: [
           {
@@ -64,6 +51,21 @@ export default function manifest(): LocalizedManifest {
           },
         ],
       })) ?? [],
+    shortcuts_localized: {
+      en:
+        appIdentity.shortcuts?.map((shortcut) => ({
+          name: shortcut.nameEn,
+          short_name: shortcut.nameEn,
+          description: shortcut.nameEn,
+          url: semanticShortcutHref(shortcut.id),
+          icons: [
+            {
+              src: `${basePath}/icons/icon-192.png`,
+              sizes: "192x192",
+              type: "image/png",
+            },
+          ],
+        })) ?? [],
     },
     start_url: ".",
     scope: ".",

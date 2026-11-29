@@ -55,9 +55,9 @@ describe("EdgeOne /api/plugins Edge Function", () => {
     expect(empty.headers.get("cache-control")).toBe("no-store")
     expect((await getPlugins({ env: {} })).status).toBe(503)
 
-    expect((await putPlugins({ request: putRequest(JSON.stringify(index), "wrong"), env })).status).toBe(
-      401
-    )
+    expect(
+      (await putPlugins({ request: putRequest(JSON.stringify(index), "wrong"), env })).status
+    ).toBe(401)
     expect(
       (
         await putPlugins({

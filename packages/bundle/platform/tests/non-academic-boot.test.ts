@@ -12,13 +12,17 @@ const marketUrl = officialCompositionSource.composition.market?.indexUrl ?? ""
 const officialEntries = new Map(
   officialCompositionSource.composition.plugins.map(({ id, config }) => [id, config])
 )
-const composition = composeBundles("test.nonacademic", [platformBundle], [
-  {
-    id: "test.deployment",
-    defaults: { landing: "me" },
-    plugins: platformBundle.plugins.map(({ id }) => ({ id, config: officialEntries.get(id) })),
-  },
-])
+const composition = composeBundles(
+  "test.nonacademic",
+  [platformBundle],
+  [
+    {
+      id: "test.deployment",
+      defaults: { landing: "me" },
+      plugins: platformBundle.plugins.map(({ id }) => ({ id, config: officialEntries.get(id) })),
+    },
+  ]
+)
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -34,8 +38,7 @@ describe("platform-only application composition", () => {
 
   it("boots without academic services and exposes the host profile route", async () => {
     const fetchMock = vi.fn(
-      async (_input: RequestInfo | URL, _init?: RequestInit) =>
-        new Response(null, { status: 503 })
+      async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 503 })
     )
     vi.stubGlobal("fetch", fetchMock)
     const host = new PluginHost(
@@ -54,7 +57,13 @@ describe("platform-only application composition", () => {
     try {
       await host.bootstrap()
       expect(host.loadErrors.size).toBe(0)
-      for (const service of ["providers", "session", "provider", "query", "notifications"] as const) {
+      for (const service of [
+        "providers",
+        "session",
+        "provider",
+        "query",
+        "notifications",
+      ] as const) {
         expect(host.runtime.context.get(service)).toBeUndefined()
       }
       expect(host.runtime.get("orahako.activation")).toBeUndefined()
@@ -65,7 +74,6 @@ describe("platform-only application composition", () => {
         pageId: "me",
       })
       expect(host.navigation?.landing("me")).toBe("/?plugin=orahako.profile&page=me")
-
     } finally {
       host.dispose()
     }

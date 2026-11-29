@@ -28,13 +28,7 @@ import {
   type ScopedPluginService,
 } from "@orahako/sdk"
 import pkgJson from "../package.json"
-import {
-  definition,
-  manifest,
-  YSU_CONFIG,
-  YSU_PROVIDER_PLUGIN_ID,
-  ysuProviderPlugin,
-} from "../src"
+import { definition, manifest, YSU_CONFIG, YSU_PROVIDER_PLUGIN_ID, ysuProviderPlugin } from "../src"
 import { TestCookieJar, textResponse } from "./test-helper"
 
 function createMapBackend(backing = new Map<string, string>()): {
@@ -471,9 +465,9 @@ describe("package architecture & hygiene gates", () => {
       "@orahako/academic-sdk": true,
       "@orahako/ui-primitives": true,
       "@cordisjs/core": true,
-      "react": true,
+      react: true,
       "lucide-react": true,
-      "sonner": true,
+      sonner: true,
     }
 
     const importPattern = /(?:import|export)\s+(?:type\s+)?(?:[^"']*?\s+from\s+)?["']([^"']+)["']/g

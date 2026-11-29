@@ -475,83 +475,83 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
               "[&_[data-slot=sidebar-inner]]:bg-sidebar/70 [&_[data-slot=sidebar-inner]]:backdrop-blur-md"
           )}
         >
-        <SidebarResizeHandle
-          ariaLabel={t("shell.resizeSidebar")}
-          onCommitWidth={actions.setSidebarWidth}
-        />
-        <SidebarHeader>
-          <div className="flex items-center gap-2 px-2 py-3 transition-all duration-200 ease-linear group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-            <GraduationCap className="size-6 shrink-0 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]" />
-            <span className="font-semibold group-data-[collapsible=icon]:hidden">{appName}</span>
-          </div>
-        </SidebarHeader>
+          <SidebarResizeHandle
+            ariaLabel={t("shell.resizeSidebar")}
+            onCommitWidth={actions.setSidebarWidth}
+          />
+          <SidebarHeader>
+            <div className="flex items-center gap-2 px-2 py-3 transition-all duration-200 ease-linear group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+              <GraduationCap className="size-6 shrink-0 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]" />
+              <span className="font-semibold group-data-[collapsible=icon]:hidden">{appName}</span>
+            </div>
+          </SidebarHeader>
 
-        <SidebarContent className="gap-0">
-          {chrome.mainGroups.map((group) => (
-            <SidebarGroup key={group.group}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-1.5">
-                  {group.items.map((item) => {
-                    const Icon = item.icon
-                    return (
-                      <SidebarMenuItem key={item.id}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={item.isActive}
-                          tooltip={item.title}
-                          className="py-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
-                        >
-                          <a
-                            href={item.href}
-                            onClick={(event) => handleSpaClick(event, item.onNavigate)}
+          <SidebarContent className="gap-0">
+            {chrome.mainGroups.map((group) => (
+              <SidebarGroup key={group.group}>
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu className="gap-1.5">
+                    {group.items.map((item) => {
+                      const Icon = item.icon
+                      return (
+                        <SidebarMenuItem key={item.id}>
+                          <SidebarMenuButton
+                            asChild
+                            isActive={item.isActive}
+                            tooltip={item.title}
+                            className="py-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
                           >
-                            <Icon />
-                            <span>{item.title}</span>
-                          </a>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    )
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
+                            <a
+                              href={item.href}
+                              onClick={(event) => handleSpaClick(event, item.onNavigate)}
+                            >
+                              <Icon />
+                              <span>{item.title}</span>
+                            </a>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      )
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
 
-          {chrome.accountItems.length > 0 && (
-            <SidebarGroup className="mt-auto">
-              <SidebarSeparator />
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-1.5">
-                  {chrome.accountItems.map((item) => {
-                    const Icon = item.icon
-                    return (
-                      <SidebarMenuItem key={item.id}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={item.isActive}
-                          tooltip={item.title}
-                          className="py-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
-                        >
-                          <a
-                            href={item.href}
-                            onClick={(event) => handleSpaClick(event, item.onNavigate)}
+            {chrome.accountItems.length > 0 && (
+              <SidebarGroup className="mt-auto">
+                <SidebarSeparator />
+                <SidebarGroupContent>
+                  <SidebarMenu className="gap-1.5">
+                    {chrome.accountItems.map((item) => {
+                      const Icon = item.icon
+                      return (
+                        <SidebarMenuItem key={item.id}>
+                          <SidebarMenuButton
+                            asChild
+                            isActive={item.isActive}
+                            tooltip={item.title}
+                            className="py-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
                           >
-                            <Icon />
-                            <span>{item.title}</span>
-                          </a>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    )
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
-        </SidebarContent>
+                            <a
+                              href={item.href}
+                              onClick={(event) => handleSpaClick(event, item.onNavigate)}
+                            >
+                              <Icon />
+                              <span>{item.title}</span>
+                            </a>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      )
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )}
+          </SidebarContent>
 
-        {sidebarFooterNode !== null && <SidebarFooter>{sidebarFooterNode}</SidebarFooter>}
-      </Sidebar>
+          {sidebarFooterNode !== null && <SidebarFooter>{sidebarFooterNode}</SidebarFooter>}
+        </Sidebar>
       )}
 
       <main
@@ -575,90 +575,92 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
 
         {/* One header tree for both breakpoints: fixed top bar on mobile, in-flow on desktop. */}
         {!hideChromeShell && (
-        <header
-          data-shell-header=""
-          className={cn(
-            "fixed inset-x-0 top-0 z-30 flex w-full items-center justify-between gap-3 px-4",
-            "h-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]",
-            "pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] backdrop-blur",
-            "md:relative md:inset-auto md:z-auto md:h-auto md:border-b md:bg-transparent",
-            "md:px-6 md:pt-4 md:pb-4 md:backdrop-blur-none",
-            hasBackground
-              ? cn(
-                  "bg-background/60 supports-[backdrop-filter]:bg-background/40",
-                  "md:supports-[backdrop-filter]:bg-transparent"
-                )
-              : cn(
-                  "bg-background/95 supports-[backdrop-filter]:bg-background/80",
-                  "md:supports-[backdrop-filter]:bg-transparent"
-                )
-          )}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-            {chrome.showBack && (
-              <div className="md:hidden">
-                <button
-                  type="button"
-                  data-shell-back=""
-                  onClick={() => props.handleBack(chrome.activePage)}
-                  className={cn(
-                    "-ml-1 flex size-8 shrink-0 items-center justify-center rounded-full",
-                    "text-foreground transition-colors active:bg-muted"
-                  )}
-                  aria-label={t("shell.back")}
-                >
-                  <ArrowLeft className="size-5" />
-                </button>
-              </div>
+          <header
+            data-shell-header=""
+            className={cn(
+              "fixed inset-x-0 top-0 z-30 flex w-full items-center justify-between gap-3 px-4",
+              "h-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]",
+              "pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] backdrop-blur",
+              "md:relative md:inset-auto md:z-auto md:h-auto md:border-b md:bg-transparent",
+              "md:px-6 md:pt-4 md:pb-4 md:backdrop-blur-none",
+              hasBackground
+                ? cn(
+                    "bg-background/60 supports-[backdrop-filter]:bg-background/40",
+                    "md:supports-[backdrop-filter]:bg-transparent"
+                  )
+                : cn(
+                    "bg-background/95 supports-[backdrop-filter]:bg-background/80",
+                    "md:supports-[backdrop-filter]:bg-transparent"
+                  )
             )}
-            <div className="hidden md:block">
-              <SidebarTrigger
-                aria-label={t("shell.toggleSidebar")}
-                title={t("shell.toggleSidebar")}
-              />
-            </div>
-            <h1
-              className={cn(
-                "truncate text-base font-semibold",
-                "md:animate-in md:text-lg md:duration-300 md:fade-in md:slide-in-from-left-2"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
+              {chrome.showBack && (
+                <div className="md:hidden">
+                  <button
+                    type="button"
+                    data-shell-back=""
+                    onClick={() => props.handleBack(chrome.activePage)}
+                    className={cn(
+                      "-ml-1 flex size-8 shrink-0 items-center justify-center rounded-full",
+                      "text-foreground transition-colors active:bg-muted"
+                    )}
+                    aria-label={t("shell.back")}
+                  >
+                    <ArrowLeft className="size-5" />
+                  </button>
+                </div>
               )}
-            >
-              {chrome.pageTitle}
-            </h1>
-            {activityNode}
-          </div>
-          <div className="flex shrink-0 items-center gap-1 md:gap-2">
-            {headerActionsNode}
-            <div className={cn("flex items-center", showMobileThemeToggle ? "" : "hidden md:flex")}>
-              <Button
-                type="button"
-                data-shell-theme-toggle=""
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => props.setColorMode(isDark ? "light" : "dark")}
-                aria-label={t("shell.toggleTheme")}
+              <div className="hidden md:block">
+                <SidebarTrigger
+                  aria-label={t("shell.toggleSidebar")}
+                  title={t("shell.toggleSidebar")}
+                />
+              </div>
+              <h1
+                className={cn(
+                  "truncate text-base font-semibold",
+                  "md:animate-in md:text-lg md:duration-300 md:fade-in md:slide-in-from-left-2"
+                )}
               >
-                {isDark ? <Moon className="size-4" /> : <Sun className="size-4" />}
-              </Button>
+                {chrome.pageTitle}
+              </h1>
+              {activityNode}
             </div>
-            <div className="hidden items-center md:flex">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                asChild
-                aria-label={t("shell.settings")}
+            <div className="flex shrink-0 items-center gap-1 md:gap-2">
+              {headerActionsNode}
+              <div
+                className={cn("flex items-center", showMobileThemeToggle ? "" : "hidden md:flex")}
               >
-                <a
-                  href={props.settingsHref}
-                  onClick={(event) => handleSpaClick(event, props.navigateToSettings)}
+                <Button
+                  type="button"
+                  data-shell-theme-toggle=""
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => props.setColorMode(isDark ? "light" : "dark")}
+                  aria-label={t("shell.toggleTheme")}
                 >
-                  <Settings className="size-4" />
-                </a>
-              </Button>
+                  {isDark ? <Moon className="size-4" /> : <Sun className="size-4" />}
+                </Button>
+              </div>
+              <div className="hidden items-center md:flex">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  asChild
+                  aria-label={t("shell.settings")}
+                >
+                  <a
+                    href={props.settingsHref}
+                    onClick={(event) => handleSpaClick(event, props.navigateToSettings)}
+                  >
+                    <Settings className="size-4" />
+                  </a>
+                </Button>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
         )}
 
         <div

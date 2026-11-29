@@ -375,7 +375,10 @@ class QuerySourceHandle {
 
   private getSnapshot = (): QuerySnapshot<unknown> => {
     if (this.listeners.size === 0 && this.boundRecord.inFlight === null) {
-      const latestRecord = this.service.resolveRecordForDescriptor(this.descriptor, this.boundRecord)
+      const latestRecord = this.service.resolveRecordForDescriptor(
+        this.descriptor,
+        this.boundRecord
+      )
       if (latestRecord !== this.boundRecord) {
         const previousRecord = this.boundRecord
         this.boundRecord = latestRecord
@@ -483,13 +486,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
 
   private disposed = false
 
-  constructor({
-    ctx,
-    provider,
-    session,
-    storage,
-    policies = {},
-  }: QueryRuntimeServiceOptions) {
+  constructor({ ctx, provider, session, storage, policies = {} }: QueryRuntimeServiceOptions) {
     this.ctx = ctx
     this.provider = provider
     this.session = session
@@ -653,7 +650,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     descriptor: QueryDescriptor<T, K>
   ): ObservableSource<QuerySnapshot<T>> => {
     return this.sourceForConsumer(HOST_CONSUMER_ID, descriptor)
-  };
+  }
 
   private sourceForConsumer<T, K extends AcademicSliceKey = AcademicSliceKey>(
     consumerId: string,

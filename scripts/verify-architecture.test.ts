@@ -25,7 +25,9 @@ async function createFixture(source: string) {
 }
 
 afterEach(async () => {
-  await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  await Promise.all(
+    temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
+  )
 })
 
 describe("verifyArchitecture", () => {
@@ -52,6 +54,8 @@ describe("verifyArchitecture", () => {
     `)
 
     const result = verifyArchitecture(root)
-    expect(result.diagnostics.filter(({ rule }) => rule === "display-scoped-context")).toHaveLength(1)
+    expect(result.diagnostics.filter(({ rule }) => rule === "display-scoped-context")).toHaveLength(
+      1
+    )
   })
 })

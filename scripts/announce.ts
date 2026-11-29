@@ -157,9 +157,7 @@ async function handlePublish(
       : (await rl.question(`公告 ID [${fallbackId}]: `)).trim() || fallbackId
 
   const title =
-    typeof flags.title === "string"
-      ? flags.title.trim()
-      : (await rl.question("公告标题: ")).trim()
+    typeof flags.title === "string" ? flags.title.trim() : (await rl.question("公告标题: ")).trim()
   if (!title) throw new Error("公告标题不能为空")
 
   const levelRaw =
@@ -185,8 +183,7 @@ async function handlePublish(
       : (await rl.question("过期时间（可选，留空永不过期）: ")).trim()
   const expireAt = expireAtInput ? parseIsoTime(expireAtInput, "expireAt") : undefined
 
-  const content =
-    typeof flags.content === "string" ? flags.content.trim() : openEditorForContent()
+  const content = typeof flags.content === "string" ? flags.content.trim() : openEditorForContent()
   if (!content) {
     throw new Error("公告正文为空，已取消发布")
   }
