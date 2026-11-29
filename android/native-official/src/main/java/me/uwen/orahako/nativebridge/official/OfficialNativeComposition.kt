@@ -11,6 +11,7 @@ import me.uwen.orahako.nativebridge.NativeCompanionConfig
 import me.uwen.orahako.nativebridge.NativeComposition
 import me.uwen.orahako.nativebridge.NativeCompositionProvider
 import me.uwen.orahako.nativebridge.capabilities.FilesCapability
+import me.uwen.orahako.nativebridge.capabilities.HapticsCapability
 import me.uwen.orahako.nativebridge.capabilities.WebViewCapability
 import me.uwen.orahako.nativebridge.capabilities.background.BackgroundTasksCapability
 import me.uwen.orahako.nativebridge.capabilities.calendar.CalendarSyncCapability
@@ -35,6 +36,7 @@ object OfficialNativeComposition : NativeCapabilityFactories, NativeCompositionP
     private val baseFactories: Map<String, NativeCapabilityFactory> = linkedMapOf(
         FilesCapability.ID to { host, config -> FilesCapability(host, config) },
         WebViewCapability.ID to { host, config -> WebViewCapability(host, config) },
+        HapticsCapability.ID to { host, config -> HapticsCapability(host, config) },
         GeolocationCapability.ID to { host, config -> GeolocationCapability(host, config) },
         CalendarSyncCapability.ID to { host, config -> CalendarSyncCapability(host, config) },
         BackgroundTasksCapability.ID to { host, config -> BackgroundTasksCapability(host, config) },

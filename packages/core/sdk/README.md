@@ -224,6 +224,25 @@ versioned capabilities. `acquire` returns a release function. Handle missing Web
 capabilities and device permission failures; a ZIP cannot add Android code,
 permissions, receivers or widget implementations.
 
+Android hosts can expose `native.haptics@1` for semantic, permission-free haptic
+feedback. Declare it in the manifest's `nativeCapabilities`, then use the typed
+helpers; unavailable hosts and system-level rejection return `false` without a
+Web vibration fallback. Trigger feedback at discrete interaction thresholds rather
+than on every pointer movement, and do not block interaction on the bridge call:
+
+```ts
+import { hasHapticsCapability, performHaptic } from "@orahako/sdk"
+
+if (hasHapticsCapability(ctx.native)) {
+  void performHaptic(ctx.native, "segment")
+}
+```
+
+Effects are `tap`, `segment`, `segmentFrequent`, `toggleOn`, `toggleOff`,
+`gestureThresholdActivate`, `gestureThresholdDeactivate`, `confirm` and `reject`.
+They follow the Android system haptic setting and use AndroidX compatibility
+mappings on older Android versions.
+
 ## External module boundary and packing
 
 The packer externalizes exactly `PLATFORM_MODULES` from `@orahako/sdk`:

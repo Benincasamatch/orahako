@@ -6,6 +6,7 @@ export const platformBundle = defineBundle({
   nativeCapabilities: [
     "native.files@1",
     "native.webview@1",
+    "native.haptics@1",
     "notifications.core@1",
     "background.tasks@1",
     "widgets.generic@1",

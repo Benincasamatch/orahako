@@ -94,6 +94,19 @@ export interface NativeCalendarSyncResult {
   readonly dedicated: boolean
 }
 
+export type HapticEffect =
+  | "tap"
+  | "segment"
+  | "segmentFrequent"
+  | "toggleOn"
+  | "toggleOff"
+  | "gestureThresholdActivate"
+  | "gestureThresholdDeactivate"
+  | "confirm"
+  | "reject"
+
+export const NATIVE_HAPTICS_CAPABILITY = "native.haptics@1"
+
 const NOTIFICATIONS_CORE_ID = "notifications.core@1"
 const CALENDAR_SYNC_ID = "calendar.sync@1"
 const BACKGROUND_TASKS_ID = "background.tasks@1"
@@ -357,6 +370,25 @@ export async function clearCalendarNamespace(
     { namespace }
   )
   return result?.cleared === true
+}
+
+/** Returns whether the current Android host exposes semantic haptic feedback. */
+export function hasHapticsCapability(native: PluginNativeService): boolean {
+  return native.isNative && native.capabilities.has(NATIVE_HAPTICS_CAPABILITY)
+}
+
+/** Performs one semantic haptic effect, returning false when the host cannot provide it. */
+export async function performHaptic(
+  native: PluginNativeService,
+  effect: HapticEffect
+): Promise<boolean> {
+  if (!hasHapticsCapability(native)) return false
+  const result = await native.capabilities.invoke<{ performed?: boolean }>(
+    NATIVE_HAPTICS_CAPABILITY,
+    "perform",
+    { effect }
+  )
+  return result?.performed === true
 }
 
 /** Detects whether the app runs inside a Capacitor native shell. */

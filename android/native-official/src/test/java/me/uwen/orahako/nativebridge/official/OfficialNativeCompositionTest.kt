@@ -55,6 +55,7 @@ class OfficialNativeCompositionTest {
                 "fullVersion" to 110,
             ),
         ),
+        NativeCompanionConfig.Entry("native.haptics", 1, emptyMap()),
     )
 
     @Test
@@ -78,14 +79,18 @@ class OfficialNativeCompositionTest {
         val capabilities = OfficialNativeComposition.create(UnusedHost(), entries)
         val registry = NativeCapabilityRegistry(capabilities)
 
-        assertEquals(listOf("native.files", "native.webview"), registry.describe().map { it.id })
-        assertEquals(listOf(1, 1), registry.describe().map { it.version })
+        assertEquals(
+            listOf("native.files", "native.webview", "native.haptics"),
+            registry.describe().map { it.id },
+        )
+        assertEquals(listOf(1, 1, 1), registry.describe().map { it.version })
         assertEquals(
             listOf("clearDirectory", "downloadApk", "exportTextFile", "installApk", "saveImageToGallery"),
             registry.describe()[0].methods,
         )
         assertEquals(listOf("check", "initSafeArea"), registry.describe()[1].methods)
         assertEquals("https://example.test/help", registry.describe()[1].config["faqUrl"])
+        assertEquals(listOf("perform"), registry.describe()[2].methods)
     }
 
     @Test

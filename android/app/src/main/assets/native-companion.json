@@ -18,6 +18,10 @@
       }
     },
     {
+      "id": "native.haptics@1",
+      "config": {}
+    },
+    {
       "id": "native.geolocation@1",
       "config": {
         "timeoutMillis": 15000,
