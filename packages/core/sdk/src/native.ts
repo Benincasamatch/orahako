@@ -96,14 +96,22 @@ export interface NativeCalendarSyncResult {
 
 export type HapticEffect =
   | "tap"
-  | "segment"
-  | "segmentFrequent"
+  | "longPress"
+  | "segmentTick"
+  | "segmentFrequentTick"
   | "toggleOn"
   | "toggleOff"
   | "gestureThresholdActivate"
   | "gestureThresholdDeactivate"
+  | "dragStart"
+  | "gestureStart"
+  | "gestureEnd"
   | "confirm"
   | "reject"
+
+export interface NativeHapticsCapabilities {
+  readonly hasVibrator: boolean
+}
 
 export const NATIVE_HAPTICS_CAPABILITY = "native.haptics@1"
 
@@ -386,6 +394,17 @@ export async function clearCalendarNamespace(
 /** Returns whether the current Android host exposes semantic haptic feedback. */
 export function hasHapticsCapability(native: PluginNativeService): boolean {
   return native.isNative && native.capabilities.has(NATIVE_HAPTICS_CAPABILITY)
+}
+
+/** Reads device haptics support, returning null when the host lacks the capability. */
+export async function getHapticsCapabilities(
+  native: PluginNativeService
+): Promise<NativeHapticsCapabilities | null> {
+  if (!hasHapticsCapability(native)) return null
+  return native.capabilities.invoke<NativeHapticsCapabilities>(
+    NATIVE_HAPTICS_CAPABILITY,
+    "getCapabilities"
+  )
 }
 
 /** Performs one semantic haptic effect, returning false when the host cannot provide it. */

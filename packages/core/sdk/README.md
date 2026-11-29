@@ -235,14 +235,17 @@ than on every pointer movement, and do not block interaction on the bridge call:
 import { hasHapticsCapability, performHaptic } from "@orahako/sdk"
 
 if (hasHapticsCapability(ctx.native)) {
-  void performHaptic(ctx.native, "segment")
+  void performHaptic(ctx.native, "segmentTick")
 }
 ```
 
-Effects are `tap`, `segment`, `segmentFrequent`, `toggleOn`, `toggleOff`,
-`gestureThresholdActivate`, `gestureThresholdDeactivate`, `confirm` and `reject`.
-They follow the Android system haptic setting and use AndroidX compatibility
-mappings on older Android versions.
+Effects are `tap`, `longPress`, `segmentTick`, `segmentFrequentTick`, `toggleOn`,
+`toggleOff`, `gestureThresholdActivate`, `gestureThresholdDeactivate`, `dragStart`,
+`gestureStart`, `gestureEnd`, `confirm` and `reject`. They follow the Android system
+haptic setting and use AndroidX compatibility mappings on older Android versions.
+Use `getHapticsCapabilities()` before presenting device test controls; it returns
+`{ hasVibrator }`, or `null` when the host lacks the capability. The capability
+intentionally exposes neither arbitrary waveforms nor composed vibration presets.
 
 ## External module boundary and packing
 

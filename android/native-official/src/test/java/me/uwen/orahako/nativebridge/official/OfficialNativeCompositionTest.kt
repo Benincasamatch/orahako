@@ -90,7 +90,7 @@ class OfficialNativeCompositionTest {
         )
         assertEquals(listOf("check", "initSafeArea"), registry.describe()[1].methods)
         assertEquals("https://example.test/help", registry.describe()[1].config["faqUrl"])
-        assertEquals(listOf("perform"), registry.describe()[2].methods)
+        assertEquals(listOf("getCapabilities", "perform"), registry.describe()[2].methods)
     }
 
     @Test

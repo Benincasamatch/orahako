@@ -1,5 +1,8 @@
 package me.uwen.orahako.nativebridge.capabilities
 
+import android.os.Build
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
 import me.uwen.orahako.nativebridge.NativeCapability
@@ -14,12 +17,14 @@ import me.uwen.orahako.nativebridge.NativeInvokeResult
 class HapticsCapability internal constructor(
     private val host: NativeCapabilityHost,
     override val config: Map<String, Any?>,
+    private val hasVibratorProvider: () -> Boolean,
     private val performerProvider: () -> HapticFeedbackPerformer?,
 ) : NativeCapability {
 
     constructor(host: NativeCapabilityHost, config: Map<String, Any?>) : this(
         host,
         config,
+        { queryHasVibrator(host) },
         {
             host.activity?.window?.decorView?.let { view ->
                 HapticFeedbackPerformer { effect ->
@@ -31,7 +36,7 @@ class HapticsCapability internal constructor(
 
     override val id: String = ID
     override val version: Int = VERSION
-    override val methods: Set<String> = setOf(METHOD_PERFORM)
+    override val methods: Set<String> = setOf(METHOD_PERFORM, METHOD_GET_CAPABILITIES)
 
     override fun bind(): NativeCapabilityBinding = Binding()
 
@@ -44,6 +49,9 @@ class HapticsCapability internal constructor(
         ) {
             when (method) {
                 METHOD_PERFORM -> perform(payload, result)
+                METHOD_GET_CAPABILITIES -> result.resolve(
+                    mapOf("hasVibrator" to hasVibratorProvider()),
+                )
             }
         }
 
@@ -74,17 +82,22 @@ class HapticsCapability internal constructor(
         const val ID = "native.haptics"
         const val VERSION = 1
         const val METHOD_PERFORM = "perform"
+        const val METHOD_GET_CAPABILITIES = "getCapabilities"
 
         private val EFFECT_CONSTANTS = mapOf(
             "tap" to HapticFeedbackConstantsCompat.CONTEXT_CLICK,
-            "segment" to HapticFeedbackConstantsCompat.SEGMENT_TICK,
-            "segmentFrequent" to HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK,
+            "longPress" to HapticFeedbackConstantsCompat.LONG_PRESS,
+            "segmentTick" to HapticFeedbackConstantsCompat.SEGMENT_TICK,
+            "segmentFrequentTick" to HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK,
             "toggleOn" to HapticFeedbackConstantsCompat.TOGGLE_ON,
             "toggleOff" to HapticFeedbackConstantsCompat.TOGGLE_OFF,
             "gestureThresholdActivate" to
                 HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_ACTIVATE,
             "gestureThresholdDeactivate" to
                 HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_DEACTIVATE,
+            "dragStart" to HapticFeedbackConstantsCompat.DRAG_START,
+            "gestureStart" to HapticFeedbackConstantsCompat.GESTURE_START,
+            "gestureEnd" to HapticFeedbackConstantsCompat.GESTURE_END,
             "confirm" to HapticFeedbackConstantsCompat.CONFIRM,
             "reject" to HapticFeedbackConstantsCompat.REJECT,
         )
@@ -94,4 +107,13 @@ class HapticsCapability internal constructor(
 /** Injectable view-bound performer; Android framework calls stay out of local unit tests. */
 internal fun interface HapticFeedbackPerformer {
     fun perform(effect: Int): Boolean
+}
+
+private fun queryHasVibrator(host: NativeCapabilityHost): Boolean {
+    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        host.context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+    } else {
+        host.context.getSystemService(Vibrator::class.java)
+    }
+    return vibrator?.hasVibrator() == true
 }

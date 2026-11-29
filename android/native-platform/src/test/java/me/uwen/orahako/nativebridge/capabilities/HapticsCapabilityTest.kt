@@ -70,21 +70,28 @@ class HapticsCapabilityTest {
 
     private fun capability(
         host: NativeCapabilityHost,
+        hasVibratorProvider: () -> Boolean = { true },
         performerProvider: () -> HapticFeedbackPerformer?,
-    ): NativeCapability = HapticsCapability(host, emptyMap(), performerProvider)
+    ): NativeCapability = HapticsCapability(
+        host,
+        emptyMap(),
+        hasVibratorProvider,
+        performerProvider,
+    )
 
     private fun invoke(
         capability: NativeCapability,
         payload: Map<String, Any?>,
+        method: String = HapticsCapability.METHOD_PERFORM,
     ): RecordingResult {
         val registry = NativeCapabilityRegistry(listOf(capability))
         val result = RecordingResult()
-        registry.invoke(HapticsCapability.ID, HapticsCapability.METHOD_PERFORM, payload, result)
+        registry.invoke(HapticsCapability.ID, method, payload, result)
         return result
     }
 
     @Test
-    fun registryDescribesOnlyTheSemanticPerformMethod() {
+    fun registryDescribesSemanticPerformAndCapabilityMethods() {
         val registry = NativeCapabilityRegistry(
             listOf(capability(FakeHost()) { RecordingPerformer() }),
         )
@@ -92,20 +99,38 @@ class HapticsCapabilityTest {
         val descriptor = registry.describe().single()
         assertEquals("native.haptics", descriptor.id)
         assertEquals(1, descriptor.version)
-        assertEquals(listOf("perform"), descriptor.methods)
+        assertEquals(listOf("getCapabilities", "perform"), descriptor.methods)
         assertEquals(emptyList<String>(), descriptor.dependencies)
+    }
+
+    @Test
+    fun capabilityQueryReportsDeviceSupportWithoutUsingTheUiThread() {
+        val host = FakeHost()
+        val result = invoke(
+            capability(host, { false }, { RecordingPerformer() }),
+            emptyMap(),
+            HapticsCapability.METHOD_GET_CAPABILITIES,
+        )
+
+        assertEquals(mapOf("hasVibrator" to false), result.value)
+        assertNull(result.failure)
+        assertEquals(0, host.uiCalls)
     }
 
     @Test
     fun everySemanticEffectMapsToItsAndroidXConstant() {
         val expected = linkedMapOf(
             "tap" to HapticFeedbackConstantsCompat.CONTEXT_CLICK,
-            "segment" to HapticFeedbackConstantsCompat.SEGMENT_TICK,
-            "segmentFrequent" to HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK,
+            "longPress" to HapticFeedbackConstantsCompat.LONG_PRESS,
+            "segmentTick" to HapticFeedbackConstantsCompat.SEGMENT_TICK,
+            "segmentFrequentTick" to HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK,
             "toggleOn" to HapticFeedbackConstantsCompat.TOGGLE_ON,
             "toggleOff" to HapticFeedbackConstantsCompat.TOGGLE_OFF,
             "gestureThresholdActivate" to HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_ACTIVATE,
             "gestureThresholdDeactivate" to HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_DEACTIVATE,
+            "dragStart" to HapticFeedbackConstantsCompat.DRAG_START,
+            "gestureStart" to HapticFeedbackConstantsCompat.GESTURE_START,
+            "gestureEnd" to HapticFeedbackConstantsCompat.GESTURE_END,
             "confirm" to HapticFeedbackConstantsCompat.CONFIRM,
             "reject" to HapticFeedbackConstantsCompat.REJECT,
         )
