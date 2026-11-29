@@ -60,7 +60,10 @@ export type ChainSlotKeys<Children extends ChildrenSpec> = {
 
 export interface RenderSlotOptions {
   readonly key?: string
+  /** Rendered when no contribution matches; also the default error fallback. */
   readonly fallback?: ReactNode
+  /** Rendered when a matching contribution throws during injection or rendering. */
+  readonly errorFallback?: ReactNode
 }
 
 export type RenderSlotFn<Allowed extends SlotName> = <K extends Allowed>(

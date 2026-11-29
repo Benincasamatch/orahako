@@ -15,6 +15,8 @@ export const settingsDictionary = defineDictionary({
     about: "关于",
     categoryUnavailable: "设置分类不可用",
     categoryUnavailableDesc: "对应插件可能已停用、卸载或暂不可用。",
+    categoryPanelError: "设置面板加载失败",
+    categoryPanelErrorDesc: "插件设置面板发生错误，请重试或联系插件作者。",
     backToSettings: "返回设置",
     requestUserAgent: "请求 User-Agent",
     customUserAgentBadge: "自定义",
@@ -40,6 +42,9 @@ export const settingsDictionary = defineDictionary({
     about: "About",
     categoryUnavailable: "Settings category unavailable",
     categoryUnavailableDesc: "The plugin may be disabled, uninstalled, or currently unavailable.",
+    categoryPanelError: "Settings panel failed to load",
+    categoryPanelErrorDesc:
+      "The plugin settings panel encountered an error. Retry or contact the plugin author.",
     backToSettings: "Back to settings",
     requestUserAgent: "Request User-Agent",
     customUserAgentBadge: "Custom",

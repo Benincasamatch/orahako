@@ -873,6 +873,67 @@ describe("PluginHost Cordis-native boot, bundles, and recovery", () => {
     expect(events.indexOf("cleanup:end")).toBeLessThan(events.indexOf(revocations[0]!))
   })
 
+  it("clears a disabled plugin's active Shell and theme while preserving unrelated preferences", async () => {
+    const appearancePlugin = definePlugin({
+      manifest: makeManifest("app.appearance"),
+      apply() {},
+    })
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-disable-appearance",
+        composition: {
+          id: "test.disable-appearance",
+          version: 1,
+          defaults: {},
+          plugins: [{ id: appearancePlugin.manifest.id }],
+        },
+        plugins: [appearancePlugin],
+      },
+      { platformModules: {} }
+    )
+    await host.bootstrap()
+    host.preferences.setActiveShell("app.appearance:expressive")
+    host.preferences.setActiveTheme("app.appearance:expressive")
+    host.preferences.setStartupPage("overview")
+
+    host.disable(appearancePlugin.manifest.id)
+
+    expect(host.preferences.getActiveShell()).toBeUndefined()
+    expect(host.preferences.getActiveTheme()).toBeUndefined()
+    expect(host.preferences.getStartupPage()).toBe("overview")
+    expect(host.preferences.state.getSnapshot()).toEqual({ startupPage: "overview" })
+    await host.dispose()
+  })
+
+  it("reconciles persisted appearance preferences owned by disabled plugins during boot", async () => {
+    const preferences = createPluginHostPreferences("test-disabled-appearance-boot")
+    preferences.setPluginDisabled("ext.appearance", true)
+    preferences.setActiveShell("ext.appearance:expressive")
+    preferences.setActiveTheme("ext.appearance:expressive")
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-disabled-appearance-boot",
+        composition: {
+          id: "test.disabled-appearance-boot",
+          version: 1,
+          defaults: {},
+          plugins: [],
+        },
+        plugins: [],
+      },
+      { platformModules: {}, preferences }
+    )
+
+    await host.bootstrap()
+
+    expect(preferences.getActiveShell()).toBeUndefined()
+    expect(preferences.getActiveTheme()).toBeUndefined()
+    expect(preferences.state.getSnapshot()).toEqual({})
+    await host.dispose()
+  })
+
   it("clears uninstalled plugin theme and startup routes without touching the active shell", async () => {
     let urlCounter = 0
     vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {

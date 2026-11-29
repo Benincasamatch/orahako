@@ -175,7 +175,8 @@ An unset `startupPage` falls back to `composition.defaults.landing`. Color mode 
 service (`optionalInject: ["appearance"]`), while native WebView safe-area and deep-link listeners
 live in `orahako.runtime.native-lifecycle`, keeping replacement shells pure UI. Shells and settings
 must not keep duplicate preference stores. When `activeTheme` is unset or empty, no theme is
-injected; there is no fallback to the first registered non-empty theme.
+injected; there is no fallback to the first registered non-empty theme. Disabling a plugin clears
+its owned `activeShell` and `activeTheme` preferences; policy-only suspension preserves them.
 
 Custom shells and `root`-slot applications do not have to render `props.children` for every route:
 they can consume shared domain engines such as `schedule` (`allEntries`, `calendar`, `refresh`) or

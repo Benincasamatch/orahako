@@ -687,6 +687,74 @@ describe("UIRenderer: ContributionOutlet 4-share synthesis, slot authorization, 
     runtime.dispose()
   })
 
+  it("distinguishes missing keyed slot contributions from panel rendering errors", async () => {
+    const dom = mountInteractiveDom()
+    activeUnmount = dom.unmount
+
+    const slots = new PluginSlotRegistry()
+    const runtime = new PluginRuntime()
+    runtime.context.set("slots", slots)
+    let removeCrash = () => {}
+
+    const plugin = definePlugin({
+      manifest: {
+        id: "example.slot-error-fallback",
+        name: "Slot error fallback",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+      },
+      inject: ["slots"],
+      apply(ctx) {
+        ctx.slots.register(
+          {
+            id: "parent",
+            slot: "root",
+            children: { "test.child.keyed": { kind: "keyed" } },
+          },
+          (props) => (
+            <section>
+              {props.renderSlot(
+                "test.child.keyed",
+                {},
+                {
+                  key: "settings",
+                  fallback: <span>category-missing</span>,
+                  errorFallback: <span>panel-error</span>,
+                }
+              )}
+            </section>
+          )
+        )
+        removeCrash = ctx.slots.register(
+          { id: "crash", slot: "test.child.keyed", key: "settings" },
+          () => {
+            throw new Error("panel crashed")
+          }
+        )
+      },
+    })
+    runtime.register(plugin, "builtin")
+    await runtime.startAndWait(plugin.manifest.id)
+
+    const previousConsoleError = console.error
+    console.error = () => {}
+    try {
+      await dom.render(<ContributionOutlet entry={slots.select("root")[0]!} slots={slots} />)
+    } finally {
+      console.error = previousConsoleError
+    }
+    expect(dom.container.textContent).toBe("panel-error")
+
+    await act(async () => removeCrash())
+    expect(dom.container.textContent).toBe("category-missing")
+
+    activeUnmount = undefined
+    await dom.unmount()
+    runtime.dispose()
+  })
+
   it("remounts dedicated target fibers cleanly when ContributionOutlet switches entries with different hook counts without an outer key", async () => {
     const dom = mountInteractiveDom()
     activeUnmount = dom.unmount

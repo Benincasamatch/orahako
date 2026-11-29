@@ -400,7 +400,7 @@ function ContributionBody<Owner extends object>({
             owner={childOwner}
             slots={slots}
             i18n={i18n}
-            errorFallback={fallback}
+            errorFallback={options?.errorFallback ?? fallback}
           />
         )
       }

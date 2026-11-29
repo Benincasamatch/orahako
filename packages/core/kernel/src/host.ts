@@ -469,12 +469,7 @@ export class PluginHost {
     this.removeStyles(id)
     this.loadErrors.delete(id)
     this.preferences.setPluginDisabled(id, false)
-    if (this.preferences.getActiveShell()?.startsWith(`${id}:`)) {
-      this.preferences.setActiveShell(undefined)
-    }
-    if (this.preferences.getActiveTheme()?.startsWith(`${id}:`)) {
-      this.preferences.setActiveTheme(undefined)
-    }
+    this.clearOwnedAppearance(id)
     const startupPage = this.preferences.getStartupPage()
     if (startupPage !== undefined && registeredRoutes.has(startupPage)) {
       this.preferences.setStartupPage(undefined)
@@ -496,7 +491,30 @@ export class PluginHost {
     }
     this.runtime.stop(id)
     this.removeStyles(id)
+    this.clearOwnedAppearance(id)
     this.preferences.setPluginDisabled(id, true)
+  }
+
+  private clearOwnedAppearance(id: string): void {
+    if (this.preferences.getActiveShell()?.startsWith(`${id}:`)) {
+      this.preferences.setActiveShell(undefined)
+    }
+    if (this.preferences.getActiveTheme()?.startsWith(`${id}:`)) {
+      this.preferences.setActiveTheme(undefined)
+    }
+  }
+
+  private reconcileDisabledAppearance(): void {
+    for (const reference of [
+      this.preferences.getActiveShell(),
+      this.preferences.getActiveTheme(),
+    ]) {
+      if (!reference) continue
+      const separator = reference.indexOf(":")
+      if (separator <= 0) continue
+      const owner = reference.slice(0, separator)
+      if (this.preferences.isPluginDisabled(owner)) this.clearOwnedAppearance(owner)
+    }
   }
 
   async enable(id: string): Promise<void> {
@@ -741,6 +759,7 @@ export class PluginHost {
   }
 
   private async bootstrapAll(): Promise<void> {
+    this.reconcileDisabledAppearance()
     this.recovery = beginPluginBoot(this.appBuild)
     const enabledIds: string[] = []
 

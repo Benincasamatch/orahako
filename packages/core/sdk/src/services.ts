@@ -77,6 +77,7 @@ export interface PluginManagerService {
   enable(id: string): Promise<void>
   /** Policy-only stop; unlike disable(), this never changes user preferences. */
   suspend(id: string): void
+  /** Stops a plugin and resets active Shell/theme preferences owned by it. */
   disable(id: string): void
   isProtected(id: string): boolean
   /** True when the user explicitly disabled the plugin, independent of runtime status. */

@@ -60,21 +60,27 @@ function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => vo
   navigate()
 }
 
-function UnavailableCategoryView({
+function CategoryStatusView({
   title,
   description,
   backLabel,
   settingsHref,
   onBack,
+  error = false,
 }: {
   readonly title: string
   readonly description: string
   readonly backLabel: string
   readonly settingsHref: string
   readonly onBack: () => void
+  readonly error?: boolean
 }) {
   return (
-    <Empty className="min-h-64" data-category-unavailable="">
+    <Empty
+      className="min-h-64"
+      data-category-unavailable={error ? undefined : ""}
+      data-category-error={error ? "" : undefined}
+    >
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Puzzle />
@@ -103,9 +109,19 @@ export const CategoryPage: SlotComponent<CategoryPageProps> = (props) => {
   const category = categoryId ? categories.find((item) => item.id === categoryId) : undefined
 
   const unavailableFallback = (
-    <UnavailableCategoryView
+    <CategoryStatusView
       title={t("categoryUnavailable")}
       description={t("categoryUnavailableDesc")}
+      backLabel={t("backToSettings")}
+      settingsHref={props.settingsHref}
+      onBack={props.navigateToSettings}
+    />
+  )
+  const panelErrorFallback = (
+    <CategoryStatusView
+      error
+      title={t("categoryPanelError")}
+      description={t("categoryPanelErrorDesc")}
       backLabel={t("backToSettings")}
       settingsHref={props.settingsHref}
       onBack={props.navigateToSettings}
@@ -145,7 +161,7 @@ export const CategoryPage: SlotComponent<CategoryPageProps> = (props) => {
       {renderSlot(
         "settings.category.panel",
         {},
-        { key: category.id, fallback: unavailableFallback }
+        { key: category.id, fallback: unavailableFallback, errorFallback: panelErrorFallback }
       )}
     </div>
   )
