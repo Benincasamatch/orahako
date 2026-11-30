@@ -87,10 +87,11 @@ export interface PluginManagerService {
 }
 
 export interface PluginPackageRuntime {
+  /** `label` names the install in the host's network activity task list. */
   installFromUrl(
     url: string,
     sha256: string,
-    expected: { id: string; version: string }
+    expected: { id: string; version: string; label?: string }
   ): Promise<PluginManifest>
   applyPluginBundle(
     pluginIds: readonly string[],
@@ -108,6 +109,8 @@ export interface PluginPackageRuntime {
   loadErrors?(): ReadonlyMap<string, string>
   getActiveShell?(): string | undefined
   setActiveShell?(shellId: string | undefined): void
+  /** Plugin ids with an install in flight. Lives in the host so it survives page remounts. */
+  installing?: ObservableSource<readonly string[]>
   /** Optional on minimal test/embedded runtimes; always provided by PluginHost. */
   preferenceState?: ObservableSource<PluginHostPreferenceSnapshot>
   getActiveTheme?(): string | undefined

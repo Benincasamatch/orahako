@@ -15,7 +15,8 @@ vi.mock("@capacitor/core", () => ({
   registerPlugin: () => ({}),
 }))
 
-import { PluginRuntime } from "@orahako/kernel"
+import { PluginHost, PluginRuntime } from "@orahako/kernel"
+import { StatelessHttpService } from "../src"
 import {
   definePlugin,
   PLUGIN_API_VERSION,
@@ -1019,5 +1020,53 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
       runtime.dispose()
       vi.unstubAllGlobals()
     }
+  })
+
+  it("exposes beginTask on the root http service so the kernel's installer can report downloads", async () => {
+    // Regression: the root service used to lack `activity` (only the scoped
+    // per-plugin view had it), so `PluginHost.installFromUrl` crashed with
+    // "Cannot read properties of undefined (reading 'beginTask')".
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 }))
+    )
+    const root = new StatelessHttpService()
+    const host = new PluginHost({
+      appVersion: "0.17.0",
+      appBuild: "b-root-task",
+      composition: { id: "test.root-task", version: 1, defaults: {}, plugins: [] },
+      plugins: [],
+    })
+    host.runtime.context.set("http", root)
+    const seen: string[] = []
+    root.activity.subscribe(() => {
+      for (const task of root.activity.getSnapshot().tasks) {
+        const line = `${task.label} ${task.received ?? task.done}/${task.byteTotal ?? task.total}`
+        if (seen[seen.length - 1] !== line) seen.push(line)
+      }
+    })
+    vi.spyOn(host, "install").mockResolvedValue({
+      id: "ext.root",
+      name: "root",
+      version: "1.0.0",
+      apiVersion: 1,
+      kind: "feature",
+      entry: "index.js",
+    })
+
+    await host.installFromUrl("https://market.example.com/root.zip", "a".repeat(64), {
+      id: "ext.root",
+      version: "1.0.0",
+      label: "根服务插件",
+    })
+
+    // No content-length on the stub response, so progress shows request count
+    // until bytes land; the byte total stays unknown.
+    expect(seen[0]).toBe("根服务插件 0/1")
+    expect(seen.at(-1)).toBe("根服务插件 3/1")
+    expect(root.activity.getSnapshot().tasks).toEqual([])
+    host.dispose()
+    root.dispose()
+    vi.unstubAllGlobals()
   })
 })

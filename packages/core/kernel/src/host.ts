@@ -15,6 +15,8 @@ import {
   type PluginHostPreferences,
   type PluginHostPreferenceSnapshot,
   type PluginI18nRegistryService,
+  type PluginHttpRegistryService,
+  type NetworkTaskHandle,
   type PluginManifest,
   type PluginNativeService,
   type PluginNavigationService,
@@ -44,6 +46,15 @@ import {
 import { PluginRuntime, type RuntimePluginExecutable } from "./runtime"
 
 const DEFAULT_PREFERENCES_KEY = "orahako-plugin-preferences"
+
+const DOWNLOAD_TIMEOUT_MS = 60_000
+
+const NOOP_TASK: NetworkTaskHandle = {
+  id: 0,
+  report: () => {},
+  reportBytes: () => {},
+  cancel: () => {},
+}
 
 interface StoredHostPreferences {
   disabledPluginIds: string[]
@@ -258,6 +269,8 @@ export class PluginHost {
   private readonly external = new Map<string, LoadedExternalPlugin>()
   private readonly styleElements = new Map<string, HTMLStyleElement[]>()
   private readonly compositionPlugins: ReadonlyMap<string, CompositionPlugin>
+  private readonly installFlights = new Map<string, Promise<PluginManifest>>()
+  private readonly installingSource = createObservableSource<readonly string[]>([])
 
   constructor(source: CompositionSource, options: PluginHostOptions = { platformModules: {} }) {
     this.appVersion = source.appVersion
@@ -277,8 +290,11 @@ export class PluginHost {
     this.pluginStartTimeoutMs = options.pluginStartTimeoutMs ?? 10_000
 
     this.runtime.context.set("packageRuntime", {
-      installFromUrl: (url: string, sha256: string, expected: { id: string; version: string }) =>
-        this.installFromUrl(url, sha256, expected),
+      installFromUrl: (
+        url: string,
+        sha256: string,
+        expected: { id: string; version: string; label?: string }
+      ) => this.installFromUrl(url, sha256, expected),
       applyPluginBundle: (
         pluginIds: readonly string[],
         index: MarketplaceIndex,
@@ -293,6 +309,7 @@ export class PluginHost {
       appVersion: () => this.appVersion,
       loadErrors: () => this.loadErrors,
       preferenceState: this.preferences.state,
+      installing: this.installingSource,
       getActiveShell: () => this.preferences.getActiveShell(),
       setActiveShell: (shellId: string | undefined) => this.preferences.setActiveShell(shellId),
       getActiveTheme: () => this.preferences.getActiveTheme(),
@@ -356,6 +373,10 @@ export class PluginHost {
     return this.runtime.context.get("navigation")
   }
 
+  get http(): PluginHttpRegistryService | undefined {
+    return this.runtime.context.get("http") as PluginHttpRegistryService | undefined
+  }
+
   bootstrap(): Promise<void> {
     this.bootstrapPromise ??= this.bootstrapAll()
     return this.bootstrapPromise
@@ -401,28 +422,71 @@ export class PluginHost {
     return snapshot.manifest
   }
 
-  async installFromUrl(
+  installFromUrl(
     url: string,
     sha256: string,
-    expected: { id: string; version: string }
+    expected: { id: string; version: string; label?: string }
   ): Promise<PluginManifest> {
-    const candidates = resolveMarketUrls(url)
-    let bytes: ArrayBuffer | undefined
-    let lastError: unknown
-    for (const candidateUrl of candidates) {
-      try {
-        const response = await fetch(candidateUrl)
-        if (!response.ok) throw new Error(`Plugin download returned HTTP ${response.status}`)
-        bytes = await response.arrayBuffer()
-        break
-      } catch (error) {
-        lastError = error
+    const existing = this.installFlights.get(expected.id)
+    if (existing) return existing
+    const promise = this.downloadAndInstall(url, sha256, expected).finally(() => {
+      if (this.installFlights.get(expected.id) === promise) {
+        this.installFlights.delete(expected.id)
+        this.publishInstalling()
       }
-    }
-    if (!bytes) throw lastError
-    return this.install(bytes, sha256, expected)
+    })
+    this.installFlights.set(expected.id, promise)
+    this.publishInstalling()
+    return promise
   }
 
+  private publishInstalling(): void {
+    this.installingSource.set(Array.from(this.installFlights.keys()))
+  }
+
+  /**
+   * Downloads outside `ctx.http` on purpose: the kernel must not depend on the
+   * runtime HTTP service, the native transport returns bodies in one piece (no
+   * byte progress), and market downloads must not carry the academic session's
+   * cookies. Progress is reported to the activity recorder by hand instead.
+   */
+  private async downloadAndInstall(
+    url: string,
+    sha256: string,
+    expected: { id: string; version: string; label?: string }
+  ): Promise<PluginManifest> {
+    // Runtimes without the HTTP service (minimal tests) simply report nowhere.
+    const task =
+      this.http?.activity.beginTask({ label: expected.label ?? expected.id, total: 1 }) ?? NOOP_TASK
+    try {
+      const candidates = resolveMarketUrls(url)
+      let bytes: Uint8Array | undefined
+      let lastError: unknown
+      for (const candidateUrl of candidates) {
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS)
+        try {
+          const response = await fetch(candidateUrl, { signal: controller.signal })
+          if (!response.ok) throw new Error(`Plugin download returned HTTP ${response.status}`)
+          bytes = await readResponseBytes(response, (received, total) =>
+            task.reportBytes(received, total)
+          )
+          break
+        } catch (error) {
+          lastError = error
+        } finally {
+          clearTimeout(timeout)
+        }
+      }
+      if (!bytes) throw lastError ?? new Error("Plugin download failed")
+      const manifest = await this.install(bytes, sha256, expected)
+      task.report("ok")
+      return manifest
+    } catch (error) {
+      task.report("error")
+      throw error
+    }
+  }
   async applyPluginBundle(
     pluginIds: readonly string[],
     index: MarketplaceIndex,
@@ -445,6 +509,7 @@ export class PluginHost {
       await this.installFromUrl(new URL(release.zipUrl, marketBaseUrl).toString(), release.sha256, {
         id,
         version: release.version,
+        label: index.plugins.find((plugin) => plugin.id === id)?.name ?? id,
       })
     }
     const manifest = this.runtime.get(pluginIds[0]!)?.manifest
@@ -890,6 +955,45 @@ export class PluginHost {
     for (const element of this.styleElements.get(id) ?? []) element.remove()
     this.styleElements.delete(id)
   }
+}
+
+async function readResponseBytes(
+  response: Response,
+  onProgress: (received: number, total: number | undefined) => void
+): Promise<Uint8Array> {
+  const length = Number(response.headers.get("content-length"))
+  const total = Number.isSafeInteger(length) && length > 0 ? length : undefined
+  const reader = response.body?.getReader()
+  if (!reader) {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    onProgress(bytes.byteLength, total)
+    return bytes
+  }
+
+  onProgress(0, total)
+  const chunks: Uint8Array[] = []
+  let received = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value || value.byteLength === 0) continue
+      chunks.push(value)
+      received += value.byteLength
+      onProgress(received, total)
+    }
+  } catch (error) {
+    void reader.cancel().catch(() => {})
+    throw error
+  }
+
+  const bytes = new Uint8Array(received)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return bytes
 }
 
 async function packageInputBytes(input: PluginPackageInput): Promise<Uint8Array> {

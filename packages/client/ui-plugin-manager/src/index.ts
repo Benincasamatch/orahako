@@ -66,6 +66,11 @@ const STATIC_PREFERENCE_SOURCE: ObservableSource<PluginHostPreferenceSnapshot> =
   subscribe: () => () => {},
 }
 
+const STATIC_INSTALLING_SOURCE: ObservableSource<readonly string[]> = {
+  getSnapshot: () => [],
+  subscribe: () => () => {},
+}
+
 const STATIC_PROVIDER_SNAPSHOT: OptionalProviderSnapshot = {
   schoolId: null,
 }
@@ -159,6 +164,7 @@ export const pluginManagerPlugin = definePlugin({
 
     const preferenceSource: ObservableSource<PluginHostPreferenceSnapshot> =
       ctx.packageRuntime.preferenceState ?? STATIC_PREFERENCE_SOURCE
+    const installingSource = ctx.packageRuntime.installing ?? STATIC_INSTALLING_SOURCE
 
     ctx.slots.inject("shell.header.actions", () =>
       ctx.slots.register(
@@ -244,6 +250,7 @@ export const pluginManagerPlugin = definePlugin({
               ui: ctx.ui.state,
               provider: providerProjection.source,
               preference: preferenceSource,
+              installing: installingSource,
             },
           }
         },

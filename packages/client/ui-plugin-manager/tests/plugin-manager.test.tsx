@@ -673,10 +673,9 @@ describe("@orahako/ui-plugin-manager", () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 100))
       })
-      expect(fetchMock).toHaveBeenCalledWith("https://market.example.com/v1/mint-1.0.0.zip")
-      expect(fetchMock).not.toHaveBeenCalledWith(
-        "https://default-market.example.org/v1/mint-1.0.0.zip"
-      )
+      const fetchedUrls = fetchMock.mock.calls.map((call) => call[0])
+      expect(fetchedUrls).toContain("https://market.example.com/v1/mint-1.0.0.zip")
+      expect(fetchedUrls).not.toContain("https://default-market.example.org/v1/mint-1.0.0.zip")
 
       await dom.unmount()
     } finally {
@@ -899,6 +898,132 @@ describe("@orahako/ui-plugin-manager", () => {
       await dom.unmount()
     } finally {
       host.dispose()
+    }
+  })
+
+  it("keeps install buttons disabled after the page remounts while a download is in flight", async () => {
+    // The download is held open so the test controls when it finishes.
+    const { promise: downloadGate, resolve: finishDownload } = Promise.withResolvers<void>()
+    const marketIndex: MarketplaceIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-11-26T00:00:00Z",
+      plugins: [
+        {
+          id: "community.theme.slow",
+          name: "Slow Theme",
+          summary: "Downloads slowly",
+          author: "orahako",
+          categories: ["theme"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v1/slow-1.0.0.zip",
+              sha256: "a".repeat(64),
+              size: 150,
+              publishedAt: "2026-11-26T00:00:00Z",
+            },
+          ],
+        },
+      ],
+      bundles: [],
+    }
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url.endsWith(".zip")) {
+        await downloadGate
+        return new Response("not a real zip", { status: 200 })
+      }
+      return new Response(JSON.stringify(marketIndex), { status: 200 })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-remount",
+        composition: {
+          id: "test.pm.remount",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      await act(async () => {
+        const onClick = node && findReactProps(node).onClick
+        if (typeof onClick === "function") onClick()
+      })
+    }
+    const installDisabled = (container: MiniDomNode): boolean =>
+      findButton(container, "安装")?.attributes.has("disabled") ?? false
+    const mountPage = async (): Promise<ReturnType<typeof mountDom>> => {
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      const dom = mountDom()
+      await dom.render(<ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      await clickNode(marketTab)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      return dom
+    }
+
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const pkgRuntime = host.runtime.context.get("packageRuntime")!
+
+      const first = await mountPage()
+      expect(first.container.textContent).toContain("Slow Theme")
+      expect(installDisabled(first.container)).toBe(false)
+      await clickNode(findButton(first.container, "安装"))
+      // The host now owns an in-flight install; the page reflects it immediately.
+      expect(pkgRuntime.installing!.getSnapshot()).toEqual(["community.theme.slow"])
+      expect(installDisabled(first.container)).toBe(true)
+
+      // Leaving the page unmounts the component (and its `busy` state)…
+      await first.unmount()
+      expect(pkgRuntime.installing!.getSnapshot()).toEqual(["community.theme.slow"])
+
+      // …but the remounted page still sees the host's install and stays locked.
+      const second = await mountPage()
+      expect(installDisabled(second.container)).toBe(true)
+
+      finishDownload()
+      await vi.waitFor(() => expect(pkgRuntime.installing!.getSnapshot()).toEqual([]))
+      await second.unmount()
+    } finally {
+      host.dispose()
+      vi.unstubAllGlobals()
     }
   })
 })

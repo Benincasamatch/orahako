@@ -61,7 +61,7 @@ export interface PluginsPageInject {
   readonly installFromUrl: (
     url: string,
     sha256: string,
-    expected: { id: string; version: string }
+    expected: { id: string; version: string; label?: string }
   ) => Promise<PluginManifest>
   readonly applyPluginBundle: (
     pluginIds: readonly string[],
@@ -86,6 +86,8 @@ export interface PluginsPageInject {
     readonly ui: ObservableSource<PluginUIServiceSnapshot>
     readonly provider: ObservableSource<OptionalProviderSnapshot>
     readonly preference: ObservableSource<PluginHostPreferenceSnapshot>
+    /** Plugin ids with an install in flight, owned by the host so it survives remounts. */
+    readonly installing: ObservableSource<readonly string[]>
   }
 }
 
@@ -212,6 +214,9 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const checkingRef = useRef(false)
   const initialFetchUrlRef = useRef<string | undefined>(undefined)
 
+  const installing = props.useInstalling()
+  // Host-owned installs keep the page locked even after it remounts mid-download.
+  const locked = Boolean(busy) || installing.length > 0
   const platform = getPlatform()
   const isMobile = useIsMobile()
   const currentFormFactor: PluginFormFactor = isMobile ? "mobile" : "desktop"
@@ -309,6 +314,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       await installFromUrl(new URL(release.zipUrl, marketUrl).toString(), release.sha256, {
         id: plugin.id,
         version: release.version,
+        label: plugin.name,
       })
       toast.success(t("installedSuccess", { name: plugin.name }))
     })
@@ -321,7 +327,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         await installFromUrl(
           new URL(update.release.zipUrl, marketUrl).toString(),
           update.release.sha256,
-          { id: update.plugin.id, version: update.release.version }
+          { id: update.plugin.id, version: update.release.version, label: update.plugin.name }
         )
       }
       toast.success(t("updatedAll", { count: updates.length }))
@@ -475,7 +481,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         <Button
           size="sm"
           variant={isCurrent ? "secondary" : "outline"}
-          disabled={isCurrent || Boolean(busy)}
+          disabled={isCurrent || locked}
           data-plugin-apply-shell={qualified}
           onClick={() => {
             if (!isDefault && !askConfirmFormFactor(pluginName, formFactors)) return
@@ -499,7 +505,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         <Button
           size="sm"
           variant={anyActive ? "secondary" : "outline"}
-          disabled={Boolean(busy)}
+          disabled={locked}
           data-plugin-choose-theme={pluginId}
           onClick={() => openThemeSettings?.()}
         >
@@ -522,7 +528,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         <Button
           size="sm"
           variant={isCurrent ? "secondary" : "outline"}
-          disabled={isCurrent || Boolean(busy)}
+          disabled={isCurrent || locked}
           data-plugin-apply-theme={qualified || "default"}
           onClick={() => setActiveTheme?.(qualified || undefined)}
         >
@@ -580,7 +586,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
               {availableUpdates.length > 0 && (
                 <Button
                   size="sm"
-                  disabled={Boolean(busy)}
+                  disabled={locked}
                   onClick={() => void handleUpdateAll(availableUpdates)}
                 >
                   {t("updateAll", { count: availableUpdates.length })}
@@ -604,7 +610,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
               type="file"
               accept=".zip,application/zip"
               className="hidden"
-              disabled={Boolean(busy)}
+              disabled={locked}
               onChange={(event) => {
                 const file = event.target.files?.[0]
                 event.target.value = ""
@@ -675,7 +681,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                               plugin.status === "waiting"
                             }
                             disabled={
-                              Boolean(busy) ||
+                              locked ||
                               !plugin.supported ||
                               plugin.status === "registered" ||
                               plugin.status === "starting"
@@ -698,7 +704,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                               size="sm"
                               variant="ghost"
                               className="text-destructive"
-                              disabled={Boolean(busy)}
+                              disabled={locked}
                               onClick={() => {
                                 if (askConfirmUninstall(plugin.name)) {
                                   void runAction(plugin.id, () => uninstallPlugin(plugin.id))
@@ -752,7 +758,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                   </div>
                   <Button
                     size="sm"
-                    disabled={complete || Boolean(busy)}
+                    disabled={complete || locked}
                     onClick={() => void handleEnableBundle(bundle)}
                   >
                     {busy === bundle.id && <Spinner data-icon="inline-start" />}
@@ -871,7 +877,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                     {appearanceAction ?? (
                       <Button
                         size="sm"
-                        disabled={Boolean(busy) || (Boolean(installed) && !hasUpdate)}
+                        disabled={locked || (Boolean(installed) && !hasUpdate)}
                         onClick={() => void handleInstallRelease(plugin)}
                       >
                         {t(hasUpdate ? "update" : installed ? "installedBadge" : "install")}

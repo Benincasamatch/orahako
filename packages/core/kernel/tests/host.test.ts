@@ -8,6 +8,10 @@ import {
   type CompositionSource,
   type MarketplaceIndex,
   type PluginManifest,
+  type NetworkActivitySnapshot,
+  type NetworkTaskHandle,
+  type PluginHttpActivityService,
+  type PluginHttpService,
   type PluginNativeService,
   type PluginPackageRuntime,
   type PluginPageContribution,
@@ -500,6 +504,137 @@ describe("PluginHost Cordis-native boot, bundles, and recovery", () => {
     expect(host.runtime.get("ext.shadow")?.source).toBe("builtin")
     expect(await store.read("ext.shadow")).toBeUndefined()
     expect(await store.list()).toHaveLength(0)
+    host.dispose()
+  })
+
+  it("reports plugin download progress as an activity task and single-flights the same plugin", async () => {
+    const chunks = [new Uint8Array([1, 2]), new Uint8Array([3, 4])]
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk)
+        controller.close()
+      },
+    })
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body, { status: 200, headers: { "content-length": "4" } }))
+    )
+
+    // Minimal sink shaped like the SDK contract: the kernel depends on that
+    // contract only, never on the HTTP runtime implementation.
+    const tasks: Array<{
+      label: string
+      total: number
+      done: number
+      failed: number
+      bytes?: [number, number | undefined]
+    }> = []
+    const snapshot: NetworkActivitySnapshot = {
+      active: [],
+      history: [],
+      session: null,
+      tasks: [],
+      revision: 0,
+    }
+    const activity: PluginHttpActivityService = {
+      state: { getSnapshot: () => snapshot, subscribe: () => () => {} },
+      getSnapshot: () => snapshot,
+      subscribe: () => () => {},
+      beginRequest: () => () => {},
+      reportTask: () => {},
+      registerLabeler: () => () => {},
+      registerClassifier: () => () => {},
+      beginTask: (spec) => {
+        const record: (typeof tasks)[number] = {
+          label: spec.label,
+          total: spec.total,
+          done: 0,
+          failed: 0,
+        }
+        tasks.push(record)
+        const handle: NetworkTaskHandle = {
+          id: tasks.length,
+          report: (outcome = "ok") => {
+            if (outcome === "ok") record.done += 1
+            else record.failed += 1
+          },
+          reportBytes: (received, total) => void (record.bytes = [received, total]),
+          cancel: () => {},
+        }
+        return handle
+      },
+    }
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-stream",
+        composition: { id: "test.stream", version: 1, defaults: {}, plugins: [] },
+        plugins: [],
+      },
+      {
+        platformModules: {},
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+    host.runtime.context.set("http", { activity } as PluginHttpService)
+    const installSpy = vi
+      .spyOn(host, "install")
+      .mockResolvedValue(makeManifest("ext.stream", { version: "1.0.0" }))
+
+    const expected = { id: "ext.stream", version: "1.0.0", label: "流式插件" }
+    const url = "https://market.example.com/ext.stream.zip"
+    await Promise.all([
+      host.installFromUrl(url, "a".repeat(64), expected),
+      host.installFromUrl(url, "a".repeat(64), expected),
+    ])
+
+    // One flight, one task named after the plugin, bytes observed, settled ok.
+    expect(installSpy).toHaveBeenCalledTimes(1)
+    expect(tasks).toEqual([{ label: "流式插件", total: 1, done: 1, failed: 0, bytes: [4, 4] }])
+    host.dispose()
+  })
+
+  it("settles the download task as failed when the plugin zip is rejected", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array([1]), { status: 200 }))
+    )
+    const tasks: Array<{ label: string; done: number; failed: number }> = []
+    const activity = {
+      beginTask: (spec: { label: string }) => {
+        const record = { label: spec.label, done: 0, failed: 0 }
+        tasks.push(record)
+        return {
+          id: tasks.length,
+          report: (outcome?: string) => void (outcome === "ok" ? record.done++ : record.failed++),
+          reportBytes: () => {},
+        }
+      },
+    }
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-stream-fail",
+        composition: { id: "test.stream-fail", version: 1, defaults: {}, plugins: [] },
+        plugins: [],
+      },
+      {
+        platformModules: {},
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+    host.runtime.context.set("http", { activity } as unknown as PluginHttpService)
+    vi.spyOn(host, "install").mockRejectedValue(new Error("bad zip"))
+
+    await expect(
+      host.installFromUrl("https://market.example.com/bad.zip", "a".repeat(64), {
+        id: "ext.bad",
+        version: "1.0.0",
+      })
+    ).rejects.toThrow("bad zip")
+    // No label given → the plugin id is used; the task settles as failed.
+    expect(tasks).toEqual([{ label: "ext.bad", done: 0, failed: 1 }])
     host.dispose()
   })
 
