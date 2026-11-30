@@ -4,6 +4,7 @@ import {
   getAcademicClock,
   getExamEndTime,
   getExamStartTime,
+  refreshActiveQueries,
 } from "@orahako/academic-kit"
 import { hasSlice, requireSlice, type Exam, type ProviderQueryPolicy } from "@orahako/academic-sdk"
 import {
@@ -355,6 +356,7 @@ export const examsPlugin = definePlugin({
         requiresProvider: true,
         dictionary: examsDictionary,
         store: viewStore,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): ExamsPageInject => ({
           hooks: {
             exams: pageExamsController.source,

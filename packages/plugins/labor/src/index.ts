@@ -1,4 +1,5 @@
 import { Hammer } from "lucide-react"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
   hasSlice,
   requireSlice,
@@ -92,6 +93,7 @@ export const laborPlugin = definePlugin({
         capability: "labor",
         dictionary: laborDictionary,
         store: uiStore,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): LaborPageInject => ({
           hooks: {
             summary: summarySource,

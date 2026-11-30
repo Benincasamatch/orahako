@@ -1,4 +1,5 @@
 import { UserRound } from "lucide-react"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import { hasSlice, requireSlice, type StudentInfo } from "@orahako/academic-sdk"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
 import { studentInfoDictionary, type StudentInfoDictionary } from "./dictionary"
@@ -50,6 +51,7 @@ export const studentInfoPlugin = definePlugin({
         capability: "studentProfile",
         parent: "me",
         dictionary: studentInfoDictionary,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): StudentInfoPageInject => ({
           hooks: {
             student: studentInfoSource,

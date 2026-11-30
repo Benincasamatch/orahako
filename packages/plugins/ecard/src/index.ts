@@ -1,4 +1,5 @@
 import { CreditCard } from "lucide-react"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import { hasSlice, requireSlice, type EcardSessionStatus } from "@orahako/academic-sdk"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
 import { ecardDictionary, type EcardDictionary } from "./dictionary"
@@ -72,6 +73,7 @@ export const ecardPlugin = definePlugin({
         titleKey: "ecard.title",
         capability: "ecard",
         dictionary: ecardDictionary,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): EcardPageInject => ({
           hooks: {
             session: session.state,

@@ -1316,6 +1316,9 @@ importers:
 
   packages/plugins/comprehensive:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk
@@ -1383,6 +1386,9 @@ importers:
 
   packages/plugins/credits:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk
@@ -1505,6 +1511,9 @@ importers:
 
   packages/plugins/ecard:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk
@@ -1575,6 +1584,9 @@ importers:
 
   packages/plugins/epay:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk
@@ -1642,6 +1654,9 @@ importers:
 
   packages/plugins/evaluation:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk
@@ -2515,6 +2530,9 @@ importers:
 
   packages/plugins/student-info:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk
@@ -2582,6 +2600,9 @@ importers:
 
   packages/plugins/training-plan:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk

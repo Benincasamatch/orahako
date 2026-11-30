@@ -7,6 +7,7 @@ import {
   type MakeupExamSignupInput,
 } from "@orahako/academic-sdk"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import { makeupExamsDictionary, type MakeupExamsDictionary } from "./dictionary"
 import { MakeupExamsPage, type MakeupExamsPageInject } from "./page"
 import { createMakeupCourseQueryController, type MakeupCourseFilter } from "./query-source"
@@ -81,6 +82,7 @@ export const makeupExamsPlugin = definePlugin({
         capability: "makeupExams",
         requiresProvider: true,
         dictionary: makeupExamsDictionary,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): MakeupExamsPageInject => ({
           hooks: {
             batches: batchesSource,

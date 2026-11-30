@@ -1,4 +1,5 @@
 import { Lightbulb } from "lucide-react"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
 import {
   createCreditsController,
@@ -90,6 +91,7 @@ export const creditsPlugin = definePlugin({
         capability: "credits",
         dictionary: creditsDictionary,
         store: controller.uiStore,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): CreditsPageInject => ({
           hooks: {
             summary: controller.summarySource,

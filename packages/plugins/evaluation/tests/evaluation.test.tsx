@@ -93,6 +93,7 @@ class MiniDomNode {
   defaultView: unknown = undefined
   activeElement: MiniDomNode | null = null
   nodeValue?: string
+  body: MiniDomNode | null = null
   id = ""
   readonly style: Record<string, unknown> = {
     setProperty(name: string, value: string) {

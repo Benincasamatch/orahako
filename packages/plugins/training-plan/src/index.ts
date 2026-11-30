@@ -1,4 +1,5 @@
 import { BookOpen } from "lucide-react"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
   hasSlice,
   requireSlice,
@@ -113,6 +114,7 @@ export const trainingPlanPlugin = definePlugin({
         titleKey: "pageTitle",
         capability: "trainingPlan",
         dictionary: trainingPlanDictionary,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): TrainingPlanPageInject => ({
           hooks: {
             plans: plansSource,

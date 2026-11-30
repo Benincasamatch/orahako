@@ -1,4 +1,5 @@
 import { ClipboardCheck, ListChecks } from "lucide-react"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
   requireSlice,
   type EvaluationDetail,
@@ -183,6 +184,7 @@ export const evaluationPlugin = definePlugin({
         capability: "evaluation",
         dictionary: evaluationDictionary,
         store: viewStore,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): EvaluationPageInject => ({
           hooks: {
             types: sources.typesSource,

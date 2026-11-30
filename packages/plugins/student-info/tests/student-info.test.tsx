@@ -41,6 +41,7 @@ class MiniDomNode {
   defaultView: unknown = undefined
   activeElement: unknown = null
   nodeValue?: string
+  body: MiniDomNode | null = null
   readonly style: Record<string, unknown> = {
     setProperty(name: string, value: string) {
       this[name] = value
@@ -104,6 +105,9 @@ class MiniDomNode {
 
   addEventListener(): void {}
   removeEventListener(): void {}
+  getBoundingClientRect(): { top: number } {
+    return { top: 0 }
+  }
 
   set textContent(value: string) {
     this.childNodes.length = 0
@@ -128,6 +132,8 @@ function mountMiniDom() {
     event: undefined,
     HTMLIFrameElement: class {},
     location: { pathname: "/", search: "", reload: vi.fn() },
+    addEventListener: () => {},
+    removeEventListener: () => {},
     matchMedia: () => ({
       matches: false,
       addEventListener: () => {},
@@ -158,6 +164,7 @@ function mountMiniDom() {
       return node
     },
   })
+  doc.body = docWithFactories.createElement("body")
 
   globalRecord.IS_REACT_ACT_ENVIRONMENT = true
   globalRecord.window = fakeWin

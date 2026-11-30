@@ -54,6 +54,7 @@ class MiniDomNode {
   defaultView: unknown = undefined
   activeElement: unknown = null
   nodeValue?: string
+  body: MiniDomNode | null = null
   value = ""
   selected = false
   defaultSelected = false
@@ -124,6 +125,9 @@ class MiniDomNode {
 
   addEventListener(): void {}
   removeEventListener(): void {}
+  getBoundingClientRect(): { top: number } {
+    return { top: 0 }
+  }
   closest(): MiniDomNode | null {
     return null
   }
@@ -221,6 +225,7 @@ function mountMiniDom() {
       return node
     },
   })
+  doc.body = docWithFactories.createElement("body")
 
   globalRecord.IS_REACT_ACT_ENVIRONMENT = true
   globalRecord.window = fakeWin

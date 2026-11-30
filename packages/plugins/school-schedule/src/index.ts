@@ -15,7 +15,11 @@ import {
   type SchoolClassQueryOptions,
   type TermCalendar,
 } from "@orahako/academic-sdk"
-import { createMinuteClockSource, createParameterizedQuerySource } from "@orahako/academic-kit"
+import {
+  createMinuteClockSource,
+  createParameterizedQuerySource,
+  refreshActiveQueries,
+} from "@orahako/academic-kit"
 import {
   createObservableSource,
   definePlugin,
@@ -388,6 +392,7 @@ export const schoolSchedulePlugin = definePlugin({
         requiresProvider: true,
         dictionary: schoolScheduleDictionary,
         store: filterStore,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): SchoolSchedulePageInject => ({
           setTab: (tab) => prefsStore.actions.setTab(tab),
           setGrade: (grade) => prefsStore.actions.setGrade(grade),

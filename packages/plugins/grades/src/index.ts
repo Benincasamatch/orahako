@@ -7,6 +7,7 @@ import {
   type Grade,
   type GradeAnalyticsQueryOptions,
 } from "@orahako/academic-sdk"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
   definePlugin,
   PLUGIN_API_VERSION,
@@ -331,6 +332,21 @@ export const gradesPlugin = definePlugin({
         requiresProvider: true,
         dictionary: gradesDictionary,
         store: settingsStore,
+        // Completion haptics come from the host; only the failure signal is page-specific.
+        pullRefresh: {
+          onRefresh: async () => {
+            await refreshActiveQueries(query)
+            const snapshots = [
+              pageGradesController.source.getSnapshot(),
+              gpaSource.getSnapshot(),
+              currentWeekSource.getSnapshot(),
+            ]
+            if (snapshots.some((snapshot) => snapshot.error !== null)) {
+              haptics?.perform("reject")
+              throw new Error("Grade refresh failed")
+            }
+          },
+        },
         inject: (): GradesPageInject => ({
           hooks: {
             session: session.state,

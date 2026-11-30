@@ -1,5 +1,6 @@
 import { Wallet } from "lucide-react"
 import { toast } from "sonner"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
   getSlice,
   hasSlice,
@@ -101,6 +102,7 @@ export const epayPlugin = definePlugin({
         titleKey: "epay.title",
         capability: "epay",
         dictionary: epayDictionary,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): EpayPageInject => ({
           hooks: {
             session: session.state,

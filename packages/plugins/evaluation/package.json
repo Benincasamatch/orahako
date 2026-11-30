@@ -8,6 +8,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@orahako/academic-kit": "workspace:*",
     "@orahako/academic-sdk": "workspace:*",
     "@orahako/sdk": "workspace:*",
     "@orahako/ui-primitives": "workspace:*",

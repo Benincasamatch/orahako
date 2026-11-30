@@ -8,6 +8,7 @@ import {
   type TermCalendar,
 } from "@orahako/academic-sdk"
 import type { PluginProfileService } from "@orahako/ui-profile"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
   definePlugin,
   PLUGIN_API_VERSION,
@@ -160,6 +161,7 @@ export const overviewPlugin = definePlugin({
         dictionary: overviewDictionary,
         children: OVERVIEW_PAGE_CHILDREN,
         store: layoutStore,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): OverviewPageInject => ({
           hooks: {
             layoutHydrated: layoutStore.hydrated,

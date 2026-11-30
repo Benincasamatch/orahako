@@ -1,4 +1,5 @@
 import { Gauge } from "lucide-react"
+import { refreshActiveQueries } from "@orahako/academic-kit"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
 import { comprehensiveDictionary, type ComprehensiveDictionary } from "./dictionary"
 import { ComprehensiveHeaderActions, type ComprehensiveHeaderActionsInject } from "./header-actions"
@@ -87,6 +88,7 @@ export const comprehensivePlugin = definePlugin({
         capability: "comprehensive",
         dictionary: comprehensiveDictionary,
         store: viewStore,
+        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): ComprehensivePageInject => ({
           hooks: {
             terms: sources.termsSource,

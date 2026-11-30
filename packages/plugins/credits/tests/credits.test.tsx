@@ -67,6 +67,7 @@ class MiniDomNode {
   defaultView: unknown = undefined
   activeElement: unknown = null
   nodeValue?: string
+  body: MiniDomNode | null = null
   readonly style: Record<string, unknown> = {
     setProperty(name: string, value: string) {
       ;(this as Record<string, unknown>)[name] = value
@@ -130,6 +131,9 @@ class MiniDomNode {
 
   addEventListener(): void {}
   removeEventListener(): void {}
+  getBoundingClientRect(): { top: number } {
+    return { top: 0 }
+  }
 
   set textContent(value: string) {
     this.childNodes.length = 0
@@ -199,6 +203,7 @@ function mountMiniDom() {
       return node
     },
   })
+  doc.body = docWithFactories.createElement("body")
 
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
   Reflect.set(globalThis, "window", fakeWin)

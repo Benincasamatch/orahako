@@ -110,6 +110,7 @@ export const meterPlugin = definePlugin({
         requiresProvider: false,
         dictionary: meterDictionary,
         store: roomStore,
+        pullRefresh: { onRefresh: () => controller.refresh() },
         inject: (): MeterPageInject => ({
           hooks: {
             storeHydrated: roomStore.hydrated,
