@@ -1214,6 +1214,9 @@ importers:
       react-dom:
         specifier: ^19.0.0
         version: 19.2.6(react@19.2.6)
+      sonner:
+        specifier: ^2.0.7
+        version: 2.0.8(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
     devDependencies:
       '@types/react':
         specifier: ^19.2.15
@@ -2646,6 +2649,9 @@ importers:
 
   packages/plugins/ui-auth:
     dependencies:
+      '@orahako/academic-kit':
+        specifier: workspace:*
+        version: link:../../edu/kit
       '@orahako/academic-sdk':
         specifier: workspace:*
         version: link:../../edu/sdk

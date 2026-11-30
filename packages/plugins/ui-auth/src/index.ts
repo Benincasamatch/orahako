@@ -87,6 +87,7 @@ export {
   type RememberedCredentialsState,
   type ScopedLoginRateLimiter,
 }
+export type { AuthLoginMethodOwner } from "./slots"
 
 function isAuthExpiredError(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false
@@ -431,15 +432,19 @@ export const authUiPlugin = definePlugin({
             session: session.state,
             provider: provider.state,
             rememberHydrated: rememberStore.hydrated,
+            loginMethods: slots.state,
           },
           canRemember: config.canRemember ?? isCapacitor(),
           isTablet: () =>
             typeof window !== "undefined" && Boolean(window.screen) ? isTablet() : false,
           prepareProvider,
-          setCredential: (input, remembered) => {
+          setCredential: (input, remembered, artifacts) => {
             checkedReadyGeneration = -1
             session.setCredential(input)
             applyRememberedCredential(input.schoolId, remembered)
+            for (const [key, value] of Object.entries(artifacts ?? {})) {
+              session.setArtifact(key, value, input.schoolId)
+            }
             ensureProviderInitialized()
           },
           rememberCredential: applyRememberedCredential,

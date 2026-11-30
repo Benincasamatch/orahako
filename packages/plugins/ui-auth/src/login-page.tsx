@@ -1,23 +1,21 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { ArrowLeft, ArrowRight, Eye, EyeOff, RefreshCw, ShieldCheck } from "lucide-react"
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { AuthCredentialFields, AuthSubmitButton, MfaFlow } from "@orahako/academic-kit"
 import {
   getSlice,
   type CredentialInput,
-  type MfaMethod,
   type ProviderRuntimeSnapshot,
   type SchoolProvider,
   type SessionSnapshot,
-  type WechatQrPollResult,
 } from "@orahako/academic-sdk"
 import type {
   DerivedComponentProps,
   ObservableSource,
+  PluginSlotRegistrySnapshot,
   SlotComponent,
-  Translator,
 } from "@orahako/sdk"
-import { blurActiveElement, Button, Checkbox, cn, Input, Spinner } from "@orahako/ui-primitives"
-import "./slots"
+import { blurActiveElement, Checkbox, cn } from "@orahako/ui-primitives"
+import { type AuthLoginMethodOwner } from "./slots"
 import type { AuthUiDictionary } from "./dictionary"
 import {
   formatRateLimitMessage,
@@ -27,12 +25,7 @@ import {
 } from "./stores"
 
 const ONBOARDING_COMPLETING_EVENT = "orahako:onboarding-completing"
-const MFA_COUNTDOWN_SECONDS = 120
-const MFA_WECHAT_MAX_FAILURES = 5
-const MFA_WECHAT_DEFAULT_BACKOFF_MS = 2000
 const LOGIN_SUCCESS_DURATION_MS = 850
-
-type WechatPollUiStatus = "idle" | "initiating" | "waiting" | "scanned" | "confirmed" | "error"
 
 const LOGIN_ANIMATION_STYLE = `
 @keyframes orahako-login-frame {
@@ -265,13 +258,34 @@ const LOGIN_ANIMATION_STYLE = `
 
 export const loginPageChildren = {
   "auth.login.footer": { kind: "list" },
+  "auth.login.methods": { kind: "keyed" },
 } as const
+
+const WEB_LOGIN_METHOD = "web"
+
+function contributedLoginMethods(snapshot: PluginSlotRegistrySnapshot): readonly string[] {
+  return [
+    ...new Set(
+      snapshot.contributions
+        .filter(
+          (contribution) =>
+            contribution.slot === "auth.login.methods" && typeof contribution.key === "string"
+        )
+        .map((contribution) => contribution.key!)
+    ),
+  ]
+}
+
+function loginMethodElementId(method: string, part: "tab" | "panel"): string {
+  return `orahako-login-method-${part}-${encodeURIComponent(method)}`
+}
 
 export interface LoginPageInject {
   readonly hooks: {
     readonly session: ObservableSource<SessionSnapshot>
     readonly provider: ObservableSource<ProviderRuntimeSnapshot>
     readonly rememberHydrated: ObservableSource<boolean>
+    readonly loginMethods: ObservableSource<PluginSlotRegistrySnapshot>
   }
   readonly canRemember: boolean
   readonly isTablet?: () => boolean
@@ -279,7 +293,8 @@ export interface LoginPageInject {
   readonly prepareProvider: () => Promise<SchoolProvider | null>
   readonly setCredential: (
     input: CredentialInput,
-    remembered: RememberedCredentialEntry | null
+    remembered: RememberedCredentialEntry | null,
+    artifacts?: Readonly<Record<string, string>>
   ) => void
   readonly rememberCredential: (
     schoolId: string,
@@ -304,28 +319,6 @@ function isCaptchaError(error: unknown): boolean {
     return error.code === "NEED_CAPTCHA" || error.code === "AUTH_CAPTCHA_REQUIRED"
   }
   return false
-}
-
-function delayWithAbort(ms: number, signal: AbortSignal): Promise<void> {
-  if (ms <= 0 || signal.aborted) return Promise.resolve()
-  return new Promise<void>((resolve) => {
-    const onAbort = () => {
-      clearTimeout(timer)
-      resolve()
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort)
-      resolve()
-    }, ms)
-    signal.addEventListener("abort", onAbort, { once: true })
-  })
-}
-
-function renderMfaMethodLabel(method: MfaMethod, t: Translator<AuthUiDictionary>): string {
-  if (method === "weixin") return t("login.mfaMethodWechat")
-  if (method === "cpdaily") return t("login.mfaMethodCpdaily")
-  if (method === "sms") return t("login.mfaMethodSms")
-  return method
 }
 
 function GeometricBrandMark({ className }: { readonly className?: string }) {
@@ -570,19 +563,25 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
   const session = props.useSession()
   const providerSnap = props.useProvider()
   const rememberHydrated = props.useRememberHydrated()
+  const loginMethodsSnapshot = props.useLoginMethods()
 
   const activeSchoolId = session.activeSchoolId ?? providerSnap.schoolId ?? ""
   const schoolDisplayName = providerSnap.provider?.name ?? ""
+  const loginMethods = useMemo(
+    () => contributedLoginMethods(loginMethodsSnapshot),
+    [loginMethodsSnapshot]
+  )
 
   // Step & transition state
   const [step, setStep] = useState<"credentials" | "mfa">("credentials")
   const [stepDirection, setStepDirection] = useState<"initial" | "forward" | "back">("initial")
   const [handoffTick, setHandoffTick] = useState(0)
+  const [loginMethod, setLoginMethod] = useState<string>(WEB_LOGIN_METHOD)
+  const [methodBusy, setMethodBusy] = useState(false)
 
   // Step 1: Credentials state
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(false)
   const [captcha, setCaptcha] = useState("")
   const [captchaUrl, setCaptchaUrl] = useState<string | null>(null)
@@ -590,60 +589,92 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
   const [loading, setLoading] = useState(false)
   const [loginSucceeded, setLoginSucceeded] = useState(false)
   const [countdown, setCountdown] = useState(0)
-  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Step 2: Inline MFA state
+  // Step 2: Inline MFA coordination
   const [mfaProvider, setMfaProvider] = useState<SchoolProvider | null>(null)
-  const [mfaMethod, setMfaMethod] = useState<MfaMethod>("cpdaily")
-  const [mfaCode, setMfaCode] = useState("")
-  const [mfaMethodCode, setMfaMethodCode] = useState("")
-  const [mfaHint, setMfaHint] = useState("")
-  const [mfaRequesting, setMfaRequesting] = useState(false)
   const [mfaSubmitting, setMfaSubmitting] = useState(false)
-  const [mfaCountdown, setMfaCountdown] = useState(0)
-  const mfaRequestingRef = useRef(false)
-
-  // Step 2: WeChat QR MFA state (tablet)
-  const [wechatStatus, setWechatStatus] = useState<WechatPollUiStatus>("idle")
-  const [wechatError, setWechatError] = useState("")
-  const [qrImageUrl, setQrImageUrl] = useState("")
-  const pollGenRef = useRef(0)
-  const pollAbortRef = useRef<AbortController | null>(null)
 
   const rememberedForSchool = useStore((state) =>
     activeSchoolId ? state.bySchool[activeSchoolId] : undefined
   )
 
-  function stopWechatPolling(): void {
-    pollGenRef.current += 1
-    pollAbortRef.current?.abort()
-    pollAbortRef.current = null
-  }
-
-  useEffect(() => {
-    return () => {
-      stopWechatPolling()
-      if (successTimerRef.current !== null) {
-        clearTimeout(successTimerRef.current)
-        successTimerRef.current = null
-      }
-    }
-  }, [])
-
-  function completeLoginWithTransition() {
+  const completeLoginWithTransition = useCallback(() => {
     if (prefersReducedMotion()) {
       props.redirectAfterLogin()
       return
     }
     setLoginSucceeded(true)
-    if (successTimerRef.current !== null) {
-      clearTimeout(successTimerRef.current)
+  }, [props])
+
+  const selectLoginMethod = useCallback(
+    (method: string): void => {
+      if (method === loginMethod || loading || methodBusy || mfaSubmitting) return
+      setStep("credentials")
+      setStepDirection("initial")
+      setLoginMethod(method)
+    },
+    [loading, loginMethod, methodBusy, mfaSubmitting]
+  )
+
+  const completeContributedLogin = useCallback(
+    (
+      method: string,
+      credential: CredentialInput,
+      artifacts?: Readonly<Record<string, string>>
+    ): void => {
+      if (loginMethod !== method || activeSchoolId !== credential.schoolId) return
+      setMethodBusy(false)
+      props.setCredential(credential, null, artifacts)
+      completeLoginWithTransition()
+    },
+    [activeSchoolId, completeLoginWithTransition, loginMethod, props]
+  )
+
+  const loginMethodOwner = useCallback(
+    (method: string, view: "tab" | "panel"): AuthLoginMethodOwner => ({
+      schoolId: activeSchoolId || null,
+      schoolName: schoolDisplayName,
+      view,
+      active: loginMethod === method,
+      disabled: loading || methodBusy || mfaSubmitting,
+      tabId: loginMethodElementId(method, "tab"),
+      panelId: loginMethodElementId(method, "panel"),
+      select: () => selectLoginMethod(method),
+      setStage: (stage) => setStep(stage === "verification" ? "mfa" : "credentials"),
+      setBusy: setMethodBusy,
+      complete: (credential, artifacts) => completeContributedLogin(method, credential, artifacts),
+    }),
+    [
+      activeSchoolId,
+      completeContributedLogin,
+      loading,
+      loginMethod,
+      methodBusy,
+      mfaSubmitting,
+      schoolDisplayName,
+      selectLoginMethod,
+    ]
+  )
+
+  useEffect(() => {
+    setStep("credentials")
+    setStepDirection("initial")
+    setLoginMethod(WEB_LOGIN_METHOD)
+    setMethodBusy(false)
+  }, [activeSchoolId])
+
+  useEffect(() => {
+    if (loginMethod !== WEB_LOGIN_METHOD && !loginMethods.includes(loginMethod)) {
+      setLoginMethod(WEB_LOGIN_METHOD)
+      setMethodBusy(false)
     }
-    successTimerRef.current = setTimeout(() => {
-      successTimerRef.current = null
-      props.redirectAfterLogin()
-    }, LOGIN_SUCCESS_DURATION_MS)
-  }
+  }, [loginMethod, loginMethods])
+
+  useEffect(() => {
+    if (!loginSucceeded) return
+    const timer = setTimeout(props.redirectAfterLogin, LOGIN_SUCCESS_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [loginSucceeded, props.redirectAfterLogin])
 
   // Synchronized entrance handoff when onboarding finishes
   useEffect(() => {
@@ -680,36 +711,8 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
     return () => clearInterval(timer)
   }, [countdown])
 
-  useEffect(() => {
-    if (mfaCountdown <= 0) return
-    const timer = setInterval(() => {
-      setMfaCountdown((current) => {
-        if (current <= 1) {
-          clearInterval(timer)
-          return 0
-        }
-        return current - 1
-      })
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [mfaCountdown])
-
-  useEffect(() => {
-    if (step !== "mfa" || mfaMethod !== "weixin") {
-      stopWechatPolling()
-    }
-  }, [step, mfaMethod])
-
   const activeMfaProvider = mfaProvider ?? providerSnap.provider
   const activeMfaAuth = getSlice(activeMfaProvider, "auth")
-  const showWechatMfa = Boolean(props.isTablet?.() && activeMfaAuth?.wechatMfa !== undefined)
-
-  const availableMfaMethods = useMemo<readonly MfaMethod[]>(
-    () => (showWechatMfa ? ["weixin", "cpdaily", "sms"] : ["cpdaily", "sms"]),
-    [showWechatMfa]
-  )
-
-  const isWechatMethod = mfaMethod === "weixin"
 
   async function resolveActiveProvider(): Promise<SchoolProvider | null> {
     if (providerSnap.provider) return providerSnap.provider
@@ -749,31 +752,12 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
   }
 
   function enterMfaStep(activeProvider: SchoolProvider) {
-    const auth = getSlice(activeProvider, "auth")
-    const canWechat = Boolean(props.isTablet?.() && auth?.wechatMfa !== undefined)
-    stopWechatPolling()
     setMfaProvider(activeProvider)
-    setMfaMethod(canWechat ? "weixin" : "cpdaily")
-    setMfaCode("")
-    setMfaMethodCode("")
-    setMfaHint("")
-    setMfaCountdown(0)
-    setWechatStatus("idle")
-    setWechatError("")
-    setQrImageUrl("")
     setStepDirection("forward")
     setStep("mfa")
   }
 
   function handleBackToCredentials() {
-    stopWechatPolling()
-    setMfaCode("")
-    setMfaMethodCode("")
-    setMfaHint("")
-    setMfaCountdown(0)
-    setWechatStatus("idle")
-    setWechatError("")
-    setQrImageUrl("")
     setStepDirection("back")
     setStep("credentials")
   }
@@ -869,198 +853,66 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
     await doLogin(false)
   }
 
-  function handleMfaMethodChange(nextMethod: MfaMethod) {
-    if (nextMethod === mfaMethod) return
-    stopWechatPolling()
-    setMfaMethod(nextMethod)
-    setMfaMethodCode("")
-    setMfaHint("")
-    setMfaCountdown(0)
-    setMfaCode("")
-    setWechatStatus("idle")
-    setWechatError("")
-    setQrImageUrl("")
-  }
-
-  async function handleRequestMfaCode() {
-    if (!username || mfaCountdown > 0 || mfaRequestingRef.current) return
+  async function completeMfaLogin(credential: string) {
     const activeProvider = activeMfaProvider ?? (await resolveActiveProvider())
-    const auth = getSlice(activeProvider, "auth")
-    if (!auth?.requestMfaCode) {
-      toast.error(t("login.errorMfaRequestFailed"))
-      return
-    }
-
-    mfaRequestingRef.current = true
-    setMfaRequesting(true)
-    try {
-      const challenge = await auth.requestMfaCode({
-        username,
-        method: mfaMethod,
-      })
-      setMfaHint(challenge.mobileHint)
-      setMfaMethodCode(challenge.methodCode)
-      setMfaCountdown(MFA_COUNTDOWN_SECONDS)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : ""
-      toast.error(message || t("login.errorMfaRequestFailed"))
-    } finally {
-      setMfaRequesting(false)
-      mfaRequestingRef.current = false
-    }
-  }
-
-  async function handleMfaSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!mfaCode || !mfaMethodCode || isWechatMethod || mfaSubmitting) return
-    const activeProvider = activeMfaProvider ?? (await resolveActiveProvider())
-    const auth = getSlice(activeProvider, "auth")
-    if (!activeProvider || !auth?.submitMfaCode) {
-      toast.error(t("login.errorMfaVerifyFailed"))
-      return
-    }
-
-    blurActiveElement()
-    setMfaSubmitting(true)
-    try {
-      const mfaCredential = await auth.submitMfaCode({
-        challenge: {
-          method: mfaMethod,
-          methodCode: mfaMethodCode,
-          mobileHint: mfaHint,
+    if (!activeProvider) throw new Error(t("login.errorProviderUnavailable"))
+    if (credential) {
+      props.setCredential(
+        {
+          schoolId: activeProvider.id,
+          credential,
           username,
         },
-        code: mfaCode,
-      })
-      if (mfaCredential) {
-        props.setCredential(
-          {
-            schoolId: activeProvider.id,
-            credential: mfaCredential,
-            username,
-          },
-          rememberedEntry(username, password)
-        )
-      } else {
-        props.rememberCredential(activeProvider.id, rememberedEntry(username, password))
-      }
-      completeLoginWithTransition()
-    } catch (err) {
-      const message = err instanceof Error ? err.message : ""
-      toast.error(message || t("login.errorMfaVerifyFailed"))
-    } finally {
-      setMfaSubmitting(false)
+        rememberedEntry(username, password)
+      )
+    } else {
+      props.rememberCredential(activeProvider.id, rememberedEntry(username, password))
     }
+    completeLoginWithTransition()
   }
 
-  async function handleWechatOpen() {
-    if (!username) return
-    const activeProvider = activeMfaProvider ?? (await resolveActiveProvider())
-    const wechat = getSlice(activeProvider, "auth")?.wechatMfa
-    if (!activeProvider || !wechat) {
-      setWechatStatus("idle")
-      setMfaMethod("sms")
-      return
-    }
-
-    setWechatStatus("initiating")
-    setWechatError("")
-
-    const gen = ++pollGenRef.current
-    const abort = new AbortController()
-    pollAbortRef.current = abort
-
-    try {
-      const ctx = await wechat.initiateWechatMfa()
-      if (gen !== pollGenRef.current) return
-
-      setQrImageUrl(ctx.qrImageUrl)
-      setWechatStatus("waiting")
-
-      let lastErrcode: number | undefined
-      let consecutiveFailures = 0
-
-      while (gen === pollGenRef.current) {
-        let result: WechatQrPollResult
-        try {
-          result = await wechat.pollWechatMfaQr(ctx.uuid, lastErrcode, abort.signal)
-        } catch {
-          if (gen !== pollGenRef.current || abort.signal.aborted) return
-          consecutiveFailures += 1
-          if (consecutiveFailures >= MFA_WECHAT_MAX_FAILURES) {
-            setWechatStatus("error")
-            setWechatError(t("login.errorMfaWechatFailed"))
-            return
-          }
-          await delayWithAbort(MFA_WECHAT_DEFAULT_BACKOFF_MS, abort.signal)
-          continue
-        }
-
-        if (gen !== pollGenRef.current) return
-        consecutiveFailures = 0
-
-        if (result.status === "confirmed" && result.code) {
-          setWechatStatus("confirmed")
-          stopWechatPolling()
-
-          try {
-            const credential = await wechat.completeWechatMfa(result.code, ctx.state)
-            props.setCredential(
-              {
-                schoolId: activeProvider.id,
-                credential,
-                username,
-              },
-              rememberedEntry(username, password)
-            )
-            completeLoginWithTransition()
-          } catch (error) {
-            const message = error instanceof Error ? error.message : ""
-            setWechatStatus("error")
-            setWechatError(message || t("login.errorMfaWechatFailed"))
-          }
-          return
-        }
-
-        if (result.status === "expired") {
-          setWechatStatus("error")
-          setWechatError(t("login.mfaWechatExpired"))
-          stopWechatPolling()
-          return
-        }
-
-        if (result.status === "scanned") {
-          setWechatStatus("scanned")
-          lastErrcode = result.errcode ?? 404
-        } else {
-          setWechatStatus("waiting")
-          if (result.errcode === 403) {
-            lastErrcode = 403
-          }
-        }
-      }
-    } catch (error) {
-      if (gen !== pollGenRef.current) return
-      const message = error instanceof Error ? error.message : ""
-      setWechatStatus("error")
-      setWechatError(message || t("login.errorMfaWechatFailed"))
-    }
-  }
-
-  function handleWechatRetry() {
-    stopWechatPolling()
-    setWechatStatus("idle")
-    setWechatError("")
-    setQrImageUrl("")
-  }
-
-  const showStatusStage = loginSucceeded || loading || mfaSubmitting
+  const showStatusStage = loginSucceeded || (loginMethod === WEB_LOGIN_METHOD && loading)
   const statusPhase: "loading" | "success" = loginSucceeded ? "success" : "loading"
   const statusLabel = loginSucceeded
     ? t("login.loginSuccess")
     : mfaSubmitting
       ? t("login.mfaVerifying")
       : t("login.loggingIn")
+
+  function renderLoginMethodTabs() {
+    if (loginMethods.length === 0 || step !== "credentials") return null
+    return (
+      <div
+        role="tablist"
+        aria-label={t("login.method")}
+        className="mb-6 grid gap-1 rounded-xl border border-border p-1"
+        style={{ gridTemplateColumns: `repeat(${loginMethods.length + 1}, minmax(0, 1fr))` }}
+      >
+        <button
+          type="button"
+          role="tab"
+          id={loginMethodElementId(WEB_LOGIN_METHOD, "tab")}
+          aria-controls={loginMethodElementId(WEB_LOGIN_METHOD, "panel")}
+          aria-selected={loginMethod === WEB_LOGIN_METHOD}
+          disabled={loading || methodBusy || mfaSubmitting}
+          onClick={() => selectLoginMethod(WEB_LOGIN_METHOD)}
+          className={cn(
+            "h-9 rounded-lg px-2 text-xs font-medium transition-colors disabled:opacity-50",
+            loginMethod === WEB_LOGIN_METHOD
+              ? "bg-foreground text-background"
+              : "bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+          )}
+        >
+          {t("login.methodWeb")}
+        </button>
+        {loginMethods.map((method) => (
+          <div key={method} className="contents">
+            {renderSlot("auth.login.methods", loginMethodOwner(method, "tab"), { key: method })}
+          </div>
+        ))}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -1080,409 +932,138 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
           <AuthenticatingStage phase={statusPhase} label={statusLabel} />
         ) : (
           <>
-            {/* Top bar: brand mark + clean hairline divider */}
-            <div className="mb-8 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <GeometricBrandMark />
-                  <span className="truncate text-sm font-semibold tracking-wide">
-                    {t("login.title")}
-                  </span>
-                </div>
-              </div>
-              <div className="h-px w-full bg-border" aria-hidden="true">
-                {step === "mfa" && (
-                  <div className="h-full w-full bg-foreground transition-all duration-300" />
-                )}
-              </div>
-            </div>
-
-            {/* Main stage */}
-            <div>
-              {step === "credentials" ? (
-                <section
-                  key="credentials"
-                  data-login-step="credentials"
-                  data-login-direction={stepDirection}
-                >
-                  <div className="mb-7">
-                    {schoolDisplayName && (
-                      <p className="mb-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
-                        <span
-                          className="inline-block size-1.5 rounded-full bg-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>{schoolDisplayName}</span>
-                      </p>
-                    )}
-                    <h1 className="text-2xl font-semibold tracking-tight">{t("login.heading")}</h1>
-                    <p className="mt-1.5 text-sm text-muted-foreground">{t("login.subtitle")}</p>
-                  </div>
-
-                  <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
-                    {/* Username */}
-                    <div
-                      data-login-field=""
-                      style={{ animationDelay: "60ms" }}
-                      className="group relative"
-                    >
-                      <label
-                        htmlFor="orahako-login-username"
-                        className="mb-1.5 block text-xs font-medium text-muted-foreground transition-colors group-focus-within:text-foreground"
-                      >
-                        {t("login.usernameLabel")}
-                      </label>
-                      <div className="relative border-b border-border">
-                        <Input
-                          id="orahako-login-username"
-                          value={username}
-                          onChange={(event) => setUsername(event.target.value)}
-                          placeholder={t("login.usernamePlaceholder")}
-                          autoComplete="username"
-                          onBlur={() => void handleCheckCaptcha()}
-                          className="h-10 rounded-none border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute right-0 -bottom-px left-0 h-[1.5px] origin-left scale-x-0 bg-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:scale-x-100"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Password */}
-                    <div
-                      data-login-field=""
-                      style={{ animationDelay: "120ms" }}
-                      className="group relative"
-                    >
-                      <label
-                        htmlFor="orahako-login-password"
-                        className="mb-1.5 block text-xs font-medium text-muted-foreground transition-colors group-focus-within:text-foreground"
-                      >
-                        {t("login.passwordLabel")}
-                      </label>
-                      <div className="relative flex items-center border-b border-border">
-                        <Input
-                          id="orahako-login-password"
-                          type={showPassword ? "text" : "password"}
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                          placeholder={t("login.passwordPlaceholder")}
-                          autoComplete="current-&#112;assword"
-                          className="h-10 flex-1 rounded-none border-0 bg-transparent px-0 pr-9 text-base shadow-none focus-visible:ring-0"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={
-                            showPassword ? t("login.hidePassword") : t("login.showPassword")
-                          }
-                          className="absolute right-0 flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="size-4" />
-                          ) : (
-                            <Eye className="size-4" />
-                          )}
-                        </button>
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute right-0 -bottom-px left-0 h-[1.5px] origin-left scale-x-0 bg-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:scale-x-100"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Captcha (conditional) */}
-                    {needsCaptcha && captchaUrl && (
-                      <div
-                        data-login-field=""
-                        style={{ animationDelay: "160ms" }}
-                        className="group relative"
-                      >
-                        <label
-                          htmlFor="orahako-login-captcha"
-                          className="mb-2 block text-xs font-medium text-muted-foreground transition-colors group-focus-within:text-foreground"
-                        >
-                          {t("login.captchaLabel")}
-                        </label>
-                        <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border p-2.5">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={captchaUrl}
-                            alt={t("login.captchaRefreshHint")}
-                            className="h-10 cursor-pointer rounded-md object-contain transition-opacity hover:opacity-80"
-                            onClick={() => void handleCheckCaptcha()}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => void handleCheckCaptcha()}
-                            aria-label={t("login.captchaRefreshHint")}
-                            className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground"
-                          >
-                            <RefreshCw className="size-4" />
-                          </button>
-                        </div>
-                        <div className="relative border-b border-border">
-                          <Input
-                            id="orahako-login-captcha"
-                            value={captcha}
-                            onChange={(event) => setCaptcha(event.target.value)}
-                            placeholder={t("login.captchaPlaceholder")}
-                            className="h-10 rounded-none border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
-                          />
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute right-0 -bottom-px left-0 h-[1.5px] origin-left scale-x-0 bg-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:scale-x-100"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Remember password */}
-                    {props.canRemember && (
-                      <div
-                        data-login-field=""
-                        style={{ animationDelay: "180ms" }}
-                        className="flex items-center gap-2.5 pt-1"
-                      >
-                        <Checkbox
-                          id="orahako-login-remember"
-                          checked={remember}
-                          onCheckedChange={(checked) => setRemember(checked === true)}
-                        />
-                        <label
-                          htmlFor="orahako-login-remember"
-                          className="cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground"
-                        >
-                          {t("login.remember")}
-                        </label>
-                      </div>
-                    )}
-
-                    {/* Submit button */}
-                    <div data-login-field="" style={{ animationDelay: "220ms" }} className="pt-2">
-                      <Button
-                        type="submit"
-                        disabled={loading || countdown > 0}
-                        className="group h-12 w-full rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
-                      >
-                        {loading && <Spinner data-icon="inline-start" />}
-                        <span>
-                          {loading
-                            ? t("login.loggingIn")
-                            : countdown > 0
-                              ? t("login.retryAfter", { seconds: countdown })
-                              : t("login.submit")}
-                        </span>
-                        {!loading && countdown <= 0 && (
-                          <ArrowRight
-                            data-icon="inline-end"
-                            className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-                          />
-                        )}
-                      </Button>
-                    </div>
-
-                    {renderSlot("auth.login.footer", {
-                      schoolId: activeSchoolId ?? null,
-                      disabled: loading,
-                    })}
-                  </form>
-                </section>
-              ) : (
-                <section key="mfa" data-login-step="mfa">
-                  {/* Back + active account hairline bar */}
-                  <div className="mb-6 flex items-center justify-between gap-2 border-b border-border pb-3">
-                    <button
-                      type="button"
-                      onClick={handleBackToCredentials}
-                      disabled={mfaSubmitting}
-                      className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-                    >
-                      <ArrowLeft className="size-3.5" />
-                      <span>{t("login.mfaBack")}</span>
-                    </button>
-                    <span className="truncate font-mono text-xs text-muted-foreground">
-                      {username}
+            {mfaSubmitting && <AuthenticatingStage phase={statusPhase} label={statusLabel} />}
+            <div className={mfaSubmitting ? "hidden" : undefined}>
+              {/* Top bar: brand mark + clean hairline divider */}
+              <div className="mb-8 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <GeometricBrandMark />
+                    <span className="truncate text-sm font-semibold tracking-wide">
+                      {t("login.title")}
                     </span>
                   </div>
+                </div>
+                <div className="h-px w-full bg-border" aria-hidden="true">
+                  {step === "mfa" && (
+                    <div className="h-full w-full bg-foreground transition-all duration-300" />
+                  )}
+                </div>
+              </div>
 
-                  <div className="mb-6">
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <ShieldCheck className="size-5 text-foreground" />
-                      <h1 className="text-2xl font-semibold tracking-tight">
-                        {t("login.mfaHeading")}
-                      </h1>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{t("login.mfaDescription")}</p>
-                  </div>
+              {renderLoginMethodTabs()}
 
-                  {/* Monochrome rounded segmented MFA method selector */}
-                  <div className="mb-6">
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">
-                      {t("login.mfaMethod")}
-                    </p>
-                    <div
-                      role="radiogroup"
-                      aria-label={t("login.mfaMethod")}
-                      className="grid gap-1 rounded-xl border border-border p-1"
-                      style={{
-                        gridTemplateColumns: `repeat(${availableMfaMethods.length}, minmax(0, 1fr))`,
-                      }}
-                    >
-                      {availableMfaMethods.map((methodItem) => {
-                        const active = mfaMethod === methodItem
-                        return (
-                          <button
-                            key={methodItem}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            onClick={() => handleMfaMethodChange(methodItem)}
-                            className={cn(
-                              "h-9 rounded-lg text-xs font-medium transition-colors",
-                              active
-                                ? "bg-foreground text-background"
-                                : "bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                            )}
-                          >
-                            {renderMfaMethodLabel(methodItem, t)}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  {isWechatMethod ? (
-                    <div className="space-y-4">
-                      {wechatStatus === "idle" && (
-                        <Button
-                          type="button"
-                          onClick={() => void handleWechatOpen()}
-                          className="h-11 w-full rounded-xl bg-foreground text-background hover:bg-foreground/90"
-                        >
-                          {t("login.mfaWechatOpen")}
-                        </Button>
-                      )}
-
-                      {wechatStatus === "initiating" && (
-                        <Button type="button" disabled className="h-11 w-full rounded-xl">
-                          <Spinner data-icon="inline-start" />
-                          {t("login.mfaWechatOpening")}
-                        </Button>
-                      )}
-
-                      {(wechatStatus === "waiting" || wechatStatus === "scanned") && (
-                        <div className="flex flex-col items-center gap-4 rounded-2xl border border-border p-5">
-                          {qrImageUrl && (
-                            <div className="rounded-xl border border-border bg-white p-2.5">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={qrImageUrl}
-                                alt="WeChat QR"
-                                className="size-40 rounded-md"
-                              />
-                            </div>
-                          )}
-                          <p className="text-center text-xs text-muted-foreground">
-                            {wechatStatus === "scanned"
-                              ? t("login.mfaWechatScanned")
-                              : t("login.mfaWechatWaiting")}
-                          </p>
-                        </div>
-                      )}
-
-                      {wechatStatus === "confirmed" && (
-                        <p className="rounded-xl border border-border px-3 py-2.5 text-center text-xs text-foreground">
-                          {t("login.mfaWechatConfirmed")}
+              {/* Main stage */}
+              <div>
+                {loginMethod !== WEB_LOGIN_METHOD ? (
+                  <section
+                    role="tabpanel"
+                    id={loginMethodElementId(loginMethod, "panel")}
+                    aria-labelledby={loginMethodElementId(loginMethod, "tab")}
+                  >
+                    {renderSlot("auth.login.methods", loginMethodOwner(loginMethod, "panel"), {
+                      key: loginMethod,
+                    })}
+                  </section>
+                ) : step === "credentials" ? (
+                  <section
+                    key="credentials"
+                    role="tabpanel"
+                    id={loginMethodElementId(WEB_LOGIN_METHOD, "panel")}
+                    aria-labelledby={
+                      loginMethods.length > 0
+                        ? loginMethodElementId(WEB_LOGIN_METHOD, "tab")
+                        : undefined
+                    }
+                    data-login-step="credentials"
+                    data-login-direction={stepDirection}
+                  >
+                    <div className="mb-7">
+                      {schoolDisplayName && (
+                        <p className="mb-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                          <span
+                            className="inline-block size-1.5 rounded-full bg-foreground"
+                            aria-hidden="true"
+                          />
+                          <span>{schoolDisplayName}</span>
                         </p>
                       )}
+                      <h1 className="text-2xl font-semibold tracking-tight">
+                        {t("login.heading")}
+                      </h1>
+                      <p className="mt-1.5 text-sm text-muted-foreground">{t("login.subtitle")}</p>
+                    </div>
 
-                      {wechatStatus === "error" && (
-                        <div className="space-y-3">
-                          <p className="rounded-xl border border-destructive/40 px-3 py-2 text-xs text-destructive">
-                            {wechatError || t("login.mfaWechatFailed")}
-                          </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleWechatRetry}
-                            className="h-10 w-full rounded-xl"
+                    <form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
+                      <AuthCredentialFields
+                        t={t}
+                        idPrefix="orahako-login"
+                        username={username}
+                        password={password}
+                        captcha={captcha}
+                        needsCaptcha={needsCaptcha}
+                        captchaUrl={captchaUrl}
+                        disabled={loading}
+                        onUsernameChange={setUsername}
+                        onPasswordChange={setPassword}
+                        onCaptchaChange={setCaptcha}
+                        onUsernameBlur={() => void handleCheckCaptcha()}
+                        onCaptchaRefresh={() => void handleCheckCaptcha()}
+                      />
+
+                      {/* Remember password */}
+                      {props.canRemember && (
+                        <div
+                          data-login-field=""
+                          style={{ animationDelay: "180ms" }}
+                          className="flex items-center gap-2.5 pt-1"
+                        >
+                          <Checkbox
+                            id="orahako-login-remember"
+                            checked={remember}
+                            onCheckedChange={(checked) => setRemember(checked === true)}
+                          />
+                          <label
+                            htmlFor="orahako-login-remember"
+                            className="cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground"
                           >
-                            {t("login.mfaWechatRetry")}
-                          </Button>
+                            {t("login.remember")}
+                          </label>
                         </div>
                       )}
-                    </div>
-                  ) : (
-                    <form onSubmit={(event) => void handleMfaSubmit(event)} className="space-y-5">
-                      <div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => void handleRequestMfaCode()}
-                          disabled={mfaRequesting || mfaCountdown > 0}
-                          className="h-10 w-full rounded-xl"
-                        >
-                          {mfaRequesting && <Spinner data-icon="inline-start" />}
-                          {mfaCountdown > 0
-                            ? t("login.mfaResend", { seconds: mfaCountdown })
-                            : mfaRequesting
-                              ? t("login.mfaRequesting")
-                              : t("login.mfaRequest")}
-                        </Button>
-                        {mfaMethodCode && (
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            {t("login.mfaSent")} {mfaHint || t("login.mfaSentCpdailyApp")}
-                          </p>
-                        )}
+
+                      {/* Submit button */}
+                      <div data-login-field="" style={{ animationDelay: "220ms" }} className="pt-2">
+                        <AuthSubmitButton
+                          t={t}
+                          loading={loading}
+                          disabled={loading || countdown > 0}
+                          countdown={countdown}
+                        />
                       </div>
 
-                      <div className="group relative">
-                        <label
-                          htmlFor="orahako-login-mfa-code"
-                          className="mb-1.5 block text-xs font-medium text-muted-foreground transition-colors group-focus-within:text-foreground"
-                        >
-                          {t("login.mfaCodeLabel")}
-                        </label>
-                        <div className="relative border-b border-border">
-                          <Input
-                            id="orahako-login-mfa-code"
-                            value={mfaCode}
-                            onChange={(event) => setMfaCode(event.target.value)}
-                            placeholder={t("login.mfaCodePlaceholder")}
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            autoFocus
-                            className="h-11 rounded-none border-0 bg-transparent px-0 font-mono text-lg tracking-[0.25em] shadow-none focus-visible:ring-0"
-                          />
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute right-0 -bottom-px left-0 h-[1.5px] origin-left scale-x-0 bg-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:scale-x-100"
-                          />
-                        </div>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        disabled={!mfaCode || !mfaMethodCode || mfaSubmitting}
-                        className="group h-12 w-full rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
-                      >
-                        {mfaSubmitting && <Spinner data-icon="inline-start" />}
-                        <span>
-                          {mfaSubmitting ? t("login.mfaVerifying") : t("login.mfaVerify")}
-                        </span>
-                        {!mfaSubmitting && (
-                          <ArrowRight
-                            data-icon="inline-end"
-                            className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-                          />
-                        )}
-                      </Button>
+                      {renderSlot("auth.login.footer", {
+                        schoolId: activeSchoolId ?? null,
+                        disabled: loading,
+                      })}
                     </form>
-                  )}
-                </section>
-              )}
+                  </section>
+                ) : (
+                  <section key="mfa" data-login-step="mfa">
+                    {activeMfaAuth && (
+                      <MfaFlow
+                        auth={activeMfaAuth}
+                        username={username}
+                        isTablet={props.isTablet?.() ?? false}
+                        t={t}
+                        onBack={handleBackToCredentials}
+                        onComplete={completeMfaLogin}
+                        onSubmittingChange={setMfaSubmitting}
+                      />
+                    )}
+                  </section>
+                )}
+              </div>
             </div>
           </>
         )}

@@ -221,6 +221,26 @@ function mountMiniDom() {
   }
 }
 
+function findNodes(root: MiniDomNode, predicate: (node: MiniDomNode) => boolean): MiniDomNode[] {
+  const results: MiniDomNode[] = []
+  const visit = (node: MiniDomNode) => {
+    if (predicate(node)) results.push(node)
+    for (const child of node.childNodes) visit(child)
+  }
+  visit(root)
+  return results
+}
+
+function getReactProps(node: MiniDomNode): Record<string, unknown> {
+  for (const key of Object.keys(node)) {
+    if (key.startsWith("__reactProps$")) {
+      const value: unknown = Reflect.get(node, key)
+      if (typeof value === "object" && value !== null) return value as Record<string, unknown>
+    }
+  }
+  return {}
+}
+
 let activeUnmount: (() => Promise<void>) | undefined
 afterEach(async () => {
   capacitorFlag.native = false
@@ -869,6 +889,7 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
     expect(loginHtml).not.toContain("切换学校")
     expect(loginHtml).toContain("记住密码")
     expect(loginHtml).toContain("orahako-login-password")
+    expect(loginHtml).not.toContain('role="tablist"')
     expect(loginHtml).toContain(`type="${"pass"}word"`)
     expect(loginHtml).toContain(`autoComplete="current-${"pass"}word"`)
 
@@ -905,6 +926,117 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
     env.runtime.dispose()
   })
 
+  it("switches between Web and contributed login methods and completes through the shared session path", async () => {
+    const dom = mountMiniDom()
+    activeUnmount = dom.unmount
+
+    const env = setupAuthRuntime({ initialHref: "/?route=login" })
+    const slots = env.runtime.context.get("slots") as PluginSlotRegistry
+    const ui = env.runtime.context.get("ui")!
+    const i18n = env.runtime.context.get("i18n") as PluginI18nRegistryService
+    const session = env.runtime.context.get("session")!
+    const router = env.runtime.context.get("router") as PluginRouterService
+
+    await vi.waitFor(() => expect(session.getSnapshot().hasHydrated).toBe(true))
+    session.setArtifact(REMEMBERED_PASSWORD_ARTIFACT, "web-password", "demo")
+
+    const disposeMethod = slots.register(
+      { id: "cpdaily", slot: "auth.login.methods", key: "cpdaily" },
+      (props) => {
+        if (props.schoolId !== "demo") return null
+        if (props.view === "tab") {
+          return (
+            <button
+              type="button"
+              role="tab"
+              id={props.tabId}
+              aria-controls={props.panelId}
+              aria-selected={props.active}
+              disabled={props.disabled}
+              onClick={props.select}
+            >
+              cpdaily(实验性)
+            </button>
+          )
+        }
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              props.setBusy(true)
+              props.complete(
+                {
+                  schoolId: "demo",
+                  credential: "cpdaily-cas-credential",
+                  username: "20260001",
+                },
+                { cpdailySession: "session-artifact" }
+              )
+            }}
+          >
+            cpdaily Panel
+          </button>
+        )
+      }
+    )
+
+    const loginPage = ui
+      .getSnapshot()
+      .pages.find((page) => page.pluginId === AUTH_UI_PLUGIN_ID && page.id === "login")!
+    await dom.render(<ContributionOutlet entry={loginPage} slots={slots} i18n={i18n} />)
+
+    const webTab = findNodes(
+      dom.container,
+      (node) => getReactProps(node).id === "orahako-login-method-tab-web"
+    )[0]!
+    const cpdailyTab = findNodes(
+      dom.container,
+      (node) => getReactProps(node).id === "orahako-login-method-tab-cpdaily"
+    )[0]!
+    expect(getReactProps(webTab)["aria-selected"]).toBe(true)
+    expect(getReactProps(cpdailyTab)["aria-selected"]).toBe(false)
+
+    await act(async () => {
+      ;(getReactProps(cpdailyTab).onClick as () => void)()
+    })
+    expect(dom.container.textContent).toContain("cpdaily Panel")
+    expect(
+      findNodes(dom.container, (node) => getReactProps(node).id === "orahako-login-username")
+    ).toHaveLength(0)
+
+    await act(async () => {
+      ;(getReactProps(webTab).onClick as () => void)()
+    })
+    expect(
+      findNodes(dom.container, (node) => getReactProps(node).id === "orahako-login-username")
+    ).toHaveLength(1)
+
+    await act(async () => {
+      ;(getReactProps(cpdailyTab).onClick as () => void)()
+    })
+    const completeButton = findNodes(
+      dom.container,
+      (node) => node.tagName === "BUTTON" && node.textContent === "cpdaily Panel"
+    )[0]!
+    await act(async () => {
+      ;(getReactProps(completeButton).onClick as () => void)()
+    })
+
+    expect(session.getSnapshot().credential).toBe("cpdaily-cas-credential")
+    expect(session.getSnapshot().username).toBe("20260001")
+    expect(session.getArtifact(REMEMBERED_PASSWORD_ARTIFACT, "demo")).toBeNull()
+    expect(session.getArtifact("cpdailySession", "demo")).toBe("session-artifact")
+    expect(dom.container.textContent).toContain("登录成功")
+    await vi.waitFor(() => expect(router.current.getSnapshot().pageId).toBe("overview"), {
+      timeout: 2500,
+    })
+
+    disposeMethod()
+    activeUnmount = undefined
+    await dom.unmount()
+    env.runtime.dispose()
+  })
+
   it("transitions LoginPage inline into step 2 MFA verification and completes login without a modal", async () => {
     const dom = mountMiniDom()
     activeUnmount = dom.unmount
@@ -922,28 +1054,6 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
       .getSnapshot()
       .pages.find((p) => p.pluginId === AUTH_UI_PLUGIN_ID && p.id === "login")!
     await dom.render(<ContributionOutlet entry={loginPage} slots={slots} i18n={i18n} />)
-
-    const findNodes = (
-      root: MiniDomNode,
-      predicate: (node: MiniDomNode) => boolean
-    ): MiniDomNode[] => {
-      const results: MiniDomNode[] = []
-      const visit = (node: MiniDomNode) => {
-        if (predicate(node)) results.push(node)
-        for (const child of node.childNodes) visit(child)
-      }
-      visit(root)
-      return results
-    }
-    const getReactProps = (node: MiniDomNode): Record<string, unknown> => {
-      for (const key of Object.keys(node)) {
-        if (key.startsWith("__reactProps$")) {
-          const val: unknown = Reflect.get(node, key)
-          if (typeof val === "object" && val !== null) return val as Record<string, unknown>
-        }
-      }
-      return {}
-    }
 
     const usernameInput = findNodes(
       dom.container,
