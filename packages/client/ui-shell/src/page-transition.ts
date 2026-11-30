@@ -1,11 +1,15 @@
 export type PageOutletTransitionMode = "none" | "enter" | "glass"
 
+// Fixed overlays (dialogs, drawers, sheets) render inside the outlet's DOM subtree but
+// are not page content; their `.bg-card` faces must never receive the page fade.
+const NOT_IN_OVERLAY = ':not(:where([role="dialog"], [role="dialog"] *))'
+
 const GLASS_FADE_TARGETS = `
-:where([data-shell-page-outlet][data-shell-transition="glass"] .bg-card:not(.bg-card .bg-card)),
+:where([data-shell-page-outlet][data-shell-transition="glass"] .bg-card:not(.bg-card .bg-card))${NOT_IN_OVERLAY},
 :where(
   [data-shell-page-outlet][data-shell-transition="glass"],
   [data-shell-page-outlet][data-shell-transition="glass"] :has(.bg-card):not(.bg-card):not(.bg-card *)
-) > :where(:not(.bg-card):not(:has(.bg-card)))
+) > :where(:not(.bg-card):not(:has(.bg-card)))${NOT_IN_OVERLAY}
 `.trim()
 
 /**
@@ -19,7 +23,9 @@ const GLASS_FADE_TARGETS = `
  *   zero Backdrop Roots block live `backdrop-filter`) while fading each
  *   top-level `.bg-card` and each non-card branch directly at zero specificity
  *   (`:where(...)`), so element-level animations like `animate-pulse` /
- *   `animate-spin` remain untouched.
+ *   `animate-spin` remain untouched. Overlays rendered inline in the outlet
+ *   (`role="dialog"`, e.g. the grade gacha) are excluded: fading a card face
+ *   that must stay hidden until flipped leaks the grade before the reveal.
  */
 export const PAGE_TRANSITION_STYLE = `
 @keyframes orahako-shell-page-enter {

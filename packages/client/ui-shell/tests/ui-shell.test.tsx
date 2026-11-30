@@ -859,6 +859,9 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     expect(PAGE_TRANSITION_STYLE).not.toMatch(/\bfilter\s*:/)
     expect(PAGE_TRANSITION_STYLE).not.toContain("view-transition")
 
+    // Overlays inline in the outlet (grade gacha) must not receive the page fade: the
+    // selector would otherwise fade the hidden card back and leak the grade.
+    expect(PAGE_TRANSITION_STYLE).toContain(':not(:where([role="dialog"], [role="dialog"] *))')
     expect(
       resolvePageOutletTransitionMode({
         fullscreen: false,
