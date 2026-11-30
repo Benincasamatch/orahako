@@ -35,9 +35,15 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  GroupedList,
+  SettingsSection,
   Skeleton,
   Spinner,
   Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   useIsMobile,
 } from "@orahako/ui-primitives"
 import { groupByPluginCategory, pluginCategory, type PluginCategory } from "./categories"
@@ -83,6 +89,7 @@ export interface PluginsPageInject {
   readonly isSafeMode: () => boolean
   readonly getPlatform: () => PluginPlatform
   readonly confirmUninstall?: (message: string) => boolean
+  readonly registerPullRefresh?: (handler: (() => Promise<void>) | undefined) => void
   readonly hooks: {
     readonly states: ObservableSource<readonly PluginManagerState[]>
     readonly ui: ObservableSource<PluginUIServiceSnapshot>
@@ -187,6 +194,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     isSafeMode,
     getPlatform,
     confirmUninstall,
+    registerPullRefresh,
     useStates,
     useUi,
     useProvider,
@@ -274,6 +282,19 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       void refreshMarket()
     }
   }, [autoCheckUpdates, lastUpdateCheck, marketUrl, refreshMarket, refreshPackages])
+
+  useEffect(() => {
+    if (!registerPullRefresh) return
+    registerPullRefresh(async () => {
+      await Promise.all([
+        refreshPackages().catch((error) => {
+          toast.error(error instanceof Error ? error.message : String(error))
+        }),
+        marketUrl ? refreshMarket() : Promise.resolve(),
+      ])
+    })
+    return () => registerPullRefresh(undefined)
+  }, [marketUrl, refreshMarket, refreshPackages, registerPullRefresh])
 
   const askConfirmFormFactor = (
     name: string,
@@ -626,44 +647,53 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
           </Empty>
         ) : (
           installedGroups.map((group) => (
-            <div key={group.id} className="flex flex-col gap-3" data-plugin-group={group.id}>
-              <h3 className="text-xs font-medium text-muted-foreground">
-                {t(CATEGORY_LABEL_KEYS[group.id])}
-              </h3>
-              {group.plugins.map((plugin) => {
-                const statusKey = STATUS_KEYS[plugin.status] ?? "disabled"
-                const appearanceAction = renderAppearanceAction(
-                  plugin.id,
-                  plugin.status,
-                  plugin.name,
-                  plugin.formFactors
-                )
-                const exclusive = exclusiveFormFactor(plugin.formFactors)
-                return (
-                  <Card key={plugin.id} className="py-0">
-                    <CardContent className="flex flex-col gap-3 p-4">
-                      <div className="flex min-w-0 items-center gap-2">
+            <SettingsSection
+              key={group.id}
+              title={t(CATEGORY_LABEL_KEYS[group.id])}
+              data-plugin-group={group.id}
+            >
+              <GroupedList inset="edge">
+                {group.plugins.map((plugin) => {
+                  const statusKey = STATUS_KEYS[plugin.status] ?? "disabled"
+                  const appearanceAction = renderAppearanceAction(
+                    plugin.id,
+                    plugin.status,
+                    plugin.name,
+                    plugin.formFactors
+                  )
+                  const exclusive = exclusiveFormFactor(plugin.formFactors)
+                  return (
+                    <div key={plugin.id} className="flex flex-col gap-2.5 px-4 py-3.5">
+                      <div className="flex min-w-0 items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-medium">{plugin.name}</div>
-                          <div className="truncate font-mono text-xs text-muted-foreground">
-                            {plugin.id} · v{plugin.version}
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-[15px] font-medium text-foreground">
+                              {plugin.name}
+                            </span>
+                            {exclusive && (
+                              <Badge
+                                variant="secondary"
+                                className="h-4.5 shrink-0 rounded-full px-1.5 text-[10px] font-normal"
+                              >
+                                {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            <span className="truncate font-mono">v{plugin.version}</span>
+                            <span>·</span>
+                            <span>{t(plugin.source)}</span>
+                            <span>·</span>
+                            <span
+                              className={
+                                plugin.status === "failed" ? "font-medium text-destructive" : ""
+                              }
+                            >
+                              {t(statusKey)}
+                            </span>
                           </div>
                         </div>
-                        {exclusive && (
-                          <Badge variant="outline">
-                            {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
-                          </Badge>
-                        )}
-                        <Badge variant="outline">{t(plugin.source)}</Badge>
-                        <Badge variant={plugin.status === "failed" ? "destructive" : "secondary"}>
-                          {t(statusKey)}
-                        </Badge>
-                      </div>
-                      {plugin.error && (
-                        <p className="text-xs break-words text-destructive">{plugin.error}</p>
-                      )}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        {!plugin.protected ? (
+                        {!plugin.protected && (
                           <Switch
                             checked={
                               plugin.status === "active" ||
@@ -684,16 +714,19 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                             }
                             aria-label={t("toggle", { name: plugin.name })}
                           />
-                        ) : (
-                          <span />
                         )}
-                        <div className="flex items-center gap-2">
+                      </div>
+                      {plugin.error && (
+                        <p className="text-xs break-words text-destructive">{plugin.error}</p>
+                      )}
+                      {(appearanceAction || plugin.source === "external") && (
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           {appearanceAction}
                           {plugin.source === "external" && (
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-destructive"
+                              className="h-7 rounded-lg px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                               disabled={locked}
                               onClick={() => {
                                 if (askConfirmUninstall(plugin.name)) {
@@ -701,17 +734,17 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                                 }
                               }}
                             >
-                              <Trash2 />
+                              <Trash2 className="size-3.5" />
                               {t("uninstall")}
                             </Button>
                           )}
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </GroupedList>
+            </SettingsSection>
           ))
         )}
       </section>
@@ -721,30 +754,26 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const marketSection = marketUrl ? (
     <div className="flex flex-col gap-6">
       {recommendedBundles.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <Package className="size-4" />
-            {t("recommendedBundles")}
-          </h2>
-          {recommendedBundles.map((bundle) => {
-            const complete = bundle.pluginIds.every((id) => {
-              const row = rows.find((item) => item.id === id)
-              return row?.status === "active" || row?.status === "starting"
-            })
-            const names = bundle.pluginIds
-              .map(
-                (id) =>
-                  rows.find((row) => row.id === id)?.name ??
-                  market?.index.plugins.find((plugin) => plugin.id === id)?.name ??
-                  id
-              )
-              .join(" · ")
-            return (
-              <Card key={bundle.id} className="py-0">
-                <CardContent className="flex items-center gap-3 p-4">
+        <SettingsSection title={t("recommendedBundles")}>
+          <GroupedList inset="edge">
+            {recommendedBundles.map((bundle) => {
+              const complete = bundle.pluginIds.every((id) => {
+                const row = rows.find((item) => item.id === id)
+                return row?.status === "active" || row?.status === "starting"
+              })
+              const names = bundle.pluginIds
+                .map(
+                  (id) =>
+                    rows.find((row) => row.id === id)?.name ??
+                    market?.index.plugins.find((plugin) => plugin.id === id)?.name ??
+                    id
+                )
+                .join(" · ")
+              return (
+                <div key={bundle.id} className="flex items-center gap-3 px-4 py-3.5">
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{bundle.name}</div>
-                    <p className="mt-1 text-xs break-words text-muted-foreground">{names}</p>
+                    <div className="text-[15px] font-medium text-foreground">{bundle.name}</div>
+                    <p className="mt-0.5 text-xs break-words text-muted-foreground">{names}</p>
                   </div>
                   <Button
                     size="sm"
@@ -760,15 +789,15 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                           : "enableBundle"
                     )}
                   </Button>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </section>
+                </div>
+              )
+            })}
+          </GroupedList>
+        </SettingsSection>
       )}
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
+      <section className="flex flex-col gap-4">
+        <div className="flex items-center justify-between px-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <Store className="size-4" />
             {t("market")}
@@ -782,7 +811,11 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
             <RefreshCw className={checking ? "animate-spin" : undefined} />
           </Button>
         </div>
-        {marketOffline && <p className="text-xs text-amber-600">{t("staleMarket")}</p>}
+        {marketOffline && (
+          <p className="rounded-xl bg-amber-500/12 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+            {t("staleMarket")}
+          </p>
+        )}
         {marketError && <p className="text-sm text-destructive">{marketError}</p>}
         {!market && !marketError && <Skeleton className="h-28 w-full" />}
         {market && compatibleMarketPlugins.length === 0 && (
@@ -797,45 +830,54 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
           </Empty>
         )}
         {marketGroups.map((group) => (
-          <div key={group.id} className="flex flex-col gap-3" data-market-group={group.id}>
-            <h3 className="text-xs font-medium text-muted-foreground">
-              {t(CATEGORY_LABEL_KEYS[group.id])}
-            </h3>
-            {group.plugins.map((plugin) => {
-              const release = selectCompatibleRelease(
-                plugin,
-                appVersion,
-                platform,
-                nativeCapabilities
-              )
-              if (!release) return null
-              const installed = rows.find((row) => row.id === plugin.id)
-              const hasUpdate = Boolean(installed && semver.gt(release.version, installed.version))
-              const appearanceAction =
-                installed && !hasUpdate
-                  ? renderAppearanceAction(
-                      plugin.id,
-                      installed.status,
-                      plugin.name,
-                      release.formFactors ?? installed.formFactors
-                    )
-                  : null
-              const exclusive = exclusiveFormFactor(release.formFactors)
-              const isPluginInstalling = installing.includes(plugin.id) || busyId === plugin.id
-              return (
-                <Card key={plugin.id} className="py-0">
-                  <CardContent className="flex items-center gap-3 p-4">
+          <SettingsSection
+            key={group.id}
+            title={t(CATEGORY_LABEL_KEYS[group.id])}
+            data-market-group={group.id}
+          >
+            <GroupedList inset="edge">
+              {group.plugins.map((plugin) => {
+                const release = selectCompatibleRelease(
+                  plugin,
+                  appVersion,
+                  platform,
+                  nativeCapabilities
+                )
+                if (!release) return null
+                const installed = rows.find((row) => row.id === plugin.id)
+                const hasUpdate = Boolean(
+                  installed && semver.gt(release.version, installed.version)
+                )
+                const appearanceAction =
+                  installed && !hasUpdate
+                    ? renderAppearanceAction(
+                        plugin.id,
+                        installed.status,
+                        plugin.name,
+                        release.formFactors ?? installed.formFactors
+                      )
+                    : null
+                const exclusive = exclusiveFormFactor(release.formFactors)
+                const isPluginInstalling = installing.includes(plugin.id) || busyId === plugin.id
+                return (
+                  <div key={plugin.id} className="flex items-center gap-3 px-4 py-3.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-medium">{plugin.name}</span>
+                        <span className="text-[15px] font-medium text-foreground">
+                          {plugin.name}
+                        </span>
                         {plugin.trust === "official" && (
-                          <Badge variant="secondary">{t("official")}</Badge>
+                          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                            {t("official")}
+                          </Badge>
                         )}
                         {plugin.trust === "community" && (
-                          <Badge variant="outline">{t("community")}</Badge>
+                          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                            {t("community")}
+                          </Badge>
                         )}
                         {exclusive && (
-                          <Badge variant="outline">
+                          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
                             {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
                           </Badge>
                         )}
@@ -843,7 +885,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         {plugin.summary}
                       </p>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-muted-foreground">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-muted-foreground">
                         <span>
                           {plugin.author} ·{" "}
                           {hasUpdate && installed
@@ -885,11 +927,11 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                         )}
                       </Button>
                     )}
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
+                  </div>
+                )
+              })}
+            </GroupedList>
+          </SettingsSection>
         ))}
       </section>
     </div>
@@ -898,55 +940,37 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   return (
     <div className="flex flex-col gap-6">
       {safeMode && (
-        <Card className="border-amber-500/50 bg-amber-500/5 py-0">
-          <CardContent className="p-4 text-sm">{t("safeMode")}</CardContent>
-        </Card>
+        <div className="rounded-2xl bg-amber-500/14 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+          {t("safeMode")}
+        </div>
       )}
 
       {marketUrl ? (
-        <div className="flex flex-col gap-6">
-          <div
-            role="tablist"
-            className="grid w-full grid-cols-2 rounded-lg bg-muted p-[3px] text-muted-foreground"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "installed"}
-              data-plugin-tab="installed"
-              data-state={activeTab === "installed" ? "active" : "inactive"}
-              onClick={() => setActiveTab("installed")}
-              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium transition-all ${
-                activeTab === "installed"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "hover:text-foreground"
-              }`}
-            >
+        <Tabs
+          value={activeTab}
+          onValueChange={(next) => setActiveTab(next === "market" ? "market" : "installed")}
+          className="gap-5"
+        >
+          <TabsList className="w-full">
+            <TabsTrigger value="installed" data-plugin-tab="installed">
               {t("tabInstalled")}
               {availableUpdates.length > 0 && (
-                <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                <Badge variant="secondary" className="h-5 rounded-full px-1.5 text-[10px]">
                   {availableUpdates.length}
                 </Badge>
               )}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "market"}
-              data-plugin-tab="market"
-              data-state={activeTab === "market" ? "active" : "inactive"}
-              onClick={() => setActiveTab("market")}
-              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium transition-all ${
-                activeTab === "market"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "hover:text-foreground"
-              }`}
-            >
+            </TabsTrigger>
+            <TabsTrigger value="market" data-plugin-tab="market">
               {t("tabMarket")}
-            </button>
-          </div>
-          <div role="tabpanel">{activeTab === "installed" ? installedSection : marketSection}</div>
-        </div>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="installed" forceMount hidden={activeTab !== "installed"}>
+            {activeTab === "installed" ? installedSection : null}
+          </TabsContent>
+          <TabsContent value="market" forceMount hidden={activeTab !== "market"}>
+            {activeTab === "market" ? marketSection : null}
+          </TabsContent>
+        </Tabs>
       ) : (
         installedSection
       )}

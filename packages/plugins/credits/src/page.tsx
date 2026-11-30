@@ -21,13 +21,11 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   EmptyState,
   FilterChips,
   FilterDrawer,
   FilterOptionList,
+  GroupedList,
   Input,
   LoadingCards,
   Skeleton,
@@ -81,84 +79,95 @@ function DeclarationsPanel({
   }
 
   return (
-    <ValidatingList validating={query.isRefreshing} className="flex flex-col gap-4">
-      {declarations.map((decl, idx) => (
-        <Card key={`${decl.itemName}-${idx}`}>
-          <CardHeader>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <CardTitle className="text-base">{decl.itemName}</CardTitle>
-                <CardDescription>
-                  {[decl.categoryMajor, decl.categoryMinor].filter(Boolean).join(" · ")}
-                </CardDescription>
+    <ValidatingList validating={query.isRefreshing}>
+      <GroupedList inset="edge">
+        {declarations.map((decl, idx) => {
+          const category = [decl.categoryMajor, decl.categoryMinor].filter(Boolean).join(" · ")
+          const meta = [
+            decl.awardLevel ? `${t("credits.awardLevel")}: ${decl.awardLevel}` : "",
+            decl.batch ? `${t("credits.batch")}: ${decl.batch}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")
+          return (
+            <div key={`${decl.itemName}-${idx}`} className="flex flex-col gap-1 px-4 py-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] leading-snug font-semibold text-foreground">
+                    {decl.itemName}
+                  </div>
+                  {category && (
+                    <div className="mt-0.5 text-xs text-muted-foreground">{category}</div>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {decl.score !== undefined && (
+                    <span className="text-base leading-none font-bold text-foreground tabular-nums">
+                      {decl.score}
+                    </span>
+                  )}
+                  {decl.status && (
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                      {decl.status}
+                    </Badge>
+                  )}
+                </div>
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                {decl.score !== undefined && (
-                  <span className="text-lg font-semibold tabular-nums">{decl.score}</span>
-                )}
-                {decl.status && <Badge variant="secondary">{decl.status}</Badge>}
-              </div>
+              {meta && <div className="text-xs text-muted-foreground">{meta}</div>}
             </div>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {decl.awardLevel && (
-              <span>
-                {t("credits.awardLevel")}: {decl.awardLevel}
-              </span>
-            )}
-            {decl.batch && (
-              <span>
-                {t("credits.batch")}: {decl.batch}
-              </span>
-            )}
-          </CardContent>
-        </Card>
-      ))}
+          )
+        })}
+      </GroupedList>
     </ValidatingList>
   )
 }
 
-function RecordCard({
+function RecordRow({
   record,
   t,
 }: {
   readonly record: CreditRecord
   readonly t: Translator<CreditsDictionary>
 }): ReactNode {
+  const category = [record.categoryMajor, record.categoryMinor].filter(Boolean).join(" · ")
+  const meta = [
+    record.year ? `${t("credits.year")}: ${record.year}` : "",
+    record.batch ? `${t("credits.batch")}: ${record.batch}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <CardTitle className="text-base">{record.itemName}</CardTitle>
-            <CardDescription>
-              {[record.categoryMajor, record.categoryMinor].filter(Boolean).join(" · ")}
-            </CardDescription>
+    <div className="flex flex-col gap-1 px-4 py-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] leading-snug font-semibold text-foreground">
+            {record.itemName}
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            {record.actualScore !== undefined && (
-              <span className="text-lg font-semibold tabular-nums">{record.actualScore}</span>
+          {category && <div className="mt-0.5 text-xs text-muted-foreground">{category}</div>}
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {record.actualScore !== undefined && (
+            <span className="text-base leading-none font-bold text-foreground tabular-nums">
+              {record.actualScore}
+            </span>
+          )}
+          <div className="flex gap-1">
+            {record.grade && (
+              <Badge variant="default" className="h-5 px-1.5 text-[10px]">
+                {record.grade}
+              </Badge>
             )}
-            <div className="flex gap-1">
-              {record.grade && <Badge variant="default">{record.grade}</Badge>}
-              {record.status && <Badge variant="secondary">{record.status}</Badge>}
-            </div>
+            {record.status && (
+              <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                {record.status}
+              </Badge>
+            )}
           </div>
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        {record.year && (
-          <span>
-            {t("credits.year")}: {record.year}
-          </span>
-        )}
-        {record.batch && (
-          <span>
-            {t("credits.batch")}: {record.batch}
-          </span>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+      {meta && <div className="text-xs text-muted-foreground">{meta}</div>}
+    </div>
   )
 }
 
@@ -187,14 +196,14 @@ function RecordGroup({
           <ChevronRight className="size-4 shrink-0" />
         )}
         <span className="flex-1 truncate text-left">{title}</span>
-        <Badge variant="outline">{records.length}</Badge>
+        <Badge variant="secondary">{records.length}</Badge>
       </button>
       {open && (
-        <div className="flex flex-col gap-4">
+        <GroupedList inset="edge">
           {records.map((record, idx) => (
-            <RecordCard key={`${record.itemName}-${idx}`} record={record} t={t} />
+            <RecordRow key={`${record.itemName}-${idx}`} record={record} t={t} />
           ))}
-        </div>
+        </GroupedList>
       )}
     </section>
   )
@@ -260,34 +269,38 @@ function RecordsPanel({
         <EmptyState title={t("credits.noRecords")} />
       ) : (
         <ValidatingList validating={recordsQuery.isRefreshing} className="flex flex-col gap-4">
-          {batch === "all"
-            ? Object.entries(
-                records.reduce<Record<string, CreditRecord[]>>((groups, record) => {
-                  const key = record.batch || t("credits.unknownBatch")
-                  const bucket = groups[key]
-                  if (bucket) {
-                    bucket.push(record)
-                  } else {
-                    groups[key] = [record]
-                  }
-                  return groups
-                }, {})
-              ).map(([batchName, list], gi) => (
-                <RecordGroup
-                  key={batchName}
-                  title={batchName}
-                  records={list}
-                  defaultOpen={gi === 0}
-                  t={t}
-                />
-              ))
-            : records.map((record, idx) => (
-                <RecordCard
+          {batch === "all" ? (
+            Object.entries(
+              records.reduce<Record<string, CreditRecord[]>>((groups, record) => {
+                const key = record.batch || t("credits.unknownBatch")
+                const bucket = groups[key]
+                if (bucket) {
+                  bucket.push(record)
+                } else {
+                  groups[key] = [record]
+                }
+                return groups
+              }, {})
+            ).map(([batchName, list], gi) => (
+              <RecordGroup
+                key={batchName}
+                title={batchName}
+                records={list}
+                defaultOpen={gi === 0}
+                t={t}
+              />
+            ))
+          ) : (
+            <GroupedList inset="edge">
+              {records.map((record, idx) => (
+                <RecordRow
                   key={`${record.itemName}-${record.batch ?? ""}-${idx}`}
                   record={record}
                   t={t}
                 />
               ))}
+            </GroupedList>
+          )}
         </ValidatingList>
       )}
     </div>
@@ -356,19 +369,25 @@ function CatalogPanel<T>({
         <EmptyState title={emptyTitle} />
       ) : (
         <>
-          <div className="flex flex-col gap-4">
+          <GroupedList inset="edge">
             {items.map((item) => (
-              <Card key={item.key}>
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base">{item.title}</CardTitle>
-                    {item.badge && <Badge variant="secondary">{item.badge}</Badge>}
-                  </div>
-                  <CardDescription>{item.subtitle}</CardDescription>
-                </CardHeader>
-              </Card>
+              <div key={item.key} className="flex flex-col gap-1 px-4 py-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[15px] leading-snug font-semibold text-foreground">
+                    {item.title}
+                  </span>
+                  {item.badge && (
+                    <Badge variant="secondary" className="shrink-0">
+                      {item.badge}
+                    </Badge>
+                  )}
+                </div>
+                {item.subtitle && (
+                  <span className="text-xs text-muted-foreground">{item.subtitle}</span>
+                )}
+              </div>
             ))}
-          </div>
+          </GroupedList>
           {totalPages > 1 && (
             <div className="flex items-center justify-between">
               <Button

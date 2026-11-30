@@ -175,7 +175,13 @@ export function ResponsiveModalFooter({
   const isMobile = useResponsiveModalIsMobile()
   if (isMobile) {
     return (
-      <DrawerFooter className={cn(drawerClassName)} {...props}>
+      <DrawerFooter
+        className={cn(
+          "flex-row gap-2.5 pt-3 [&>button]:h-10 [&>button]:flex-1 [&>button]:rounded-xl",
+          drawerClassName
+        )}
+        {...props}
+      >
         {children}
       </DrawerFooter>
     )
@@ -206,7 +212,11 @@ export function ResponsiveModalBody({
   if (isMobile) {
     return (
       <div
-        className={cn("min-h-0 flex-1 overflow-y-auto px-4 pb-2", className, drawerClassName)}
+        className={cn(
+          "min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-4 pt-1 pb-3 [&::-webkit-scrollbar]:hidden",
+          className,
+          drawerClassName
+        )}
         {...props}
       >
         {children}
@@ -214,7 +224,13 @@ export function ResponsiveModalBody({
     )
   }
   return (
-    <div className={className} {...props}>
+    <div
+      className={cn(
+        "-mx-4 [scrollbar-width:none] px-4 py-0.5 [&::-webkit-scrollbar]:hidden",
+        className
+      )}
+      {...props}
+    >
       {children}
     </div>
   )

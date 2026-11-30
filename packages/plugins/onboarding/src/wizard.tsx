@@ -1037,10 +1037,10 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                         <span className="flex items-center gap-2">
                           {isOnlineMissing && (
                             <Badge
-                              variant="outline"
+                              variant="secondary"
                               className={cn(
                                 "text-[10px]",
-                                isSelected && "border-background/40 text-background"
+                                isSelected && "bg-background/20 text-background"
                               )}
                             >
                               {t("online")}
@@ -1073,7 +1073,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                   <div
                     role="alert"
                     data-onboarding-notice=""
-                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-destructive/40 px-3.5 py-2.5 text-xs text-destructive"
+                    className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
                   >
                     <span>{t("discoveryFailed")}</span>
                     <Button

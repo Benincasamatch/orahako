@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react"
 import { Code, ExternalLink, Sparkles } from "lucide-react"
-import { Separator } from "@orahako/ui-primitives"
+import { GroupedList, GroupedListIcon } from "@orahako/ui-primitives"
 import type { DerivedComponentProps, PluginLocale, SlotComponent } from "@orahako/sdk"
 import "../slots-declare"
 import type { ProfileDictionary } from "../dictionary"
@@ -88,27 +88,26 @@ export const AboutPage: SlotComponent<AboutPageProps> = (props) => {
             </div>
           </div>
 
-          <div className="flex flex-col">
+          <GroupedList inset="icon">
             {props.repoUrl && (
               <a
                 href={props.repoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60"
+                className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-muted/60"
               >
-                <Code className="size-5 shrink-0 text-muted-foreground" />
-                <span className="flex-1 text-sm">{props.repoLabel}</span>
-                <ExternalLink className="size-4 shrink-0 text-muted-foreground" />
+                <GroupedListIcon>
+                  <Code className="size-4" />
+                </GroupedListIcon>
+                <span className="flex-1 text-[15px] font-medium text-foreground">
+                  {props.repoLabel}
+                </span>
+                <ExternalLink className="size-4 shrink-0 text-muted-foreground/60" />
               </a>
             )}
 
-            {extraNode !== null && (
-              <>
-                <Separator />
-                <div className="flex flex-col">{extraNode}</div>
-              </>
-            )}
-          </div>
+            {extraNode !== null && extraNode}
+          </GroupedList>
         </div>
 
         <div className="flex-1" />

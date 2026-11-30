@@ -142,7 +142,7 @@ function ThemePreview({
   return (
     <iframe
       data-theme-preview={index}
-      className="block h-40 w-full rounded-lg border bg-background"
+      className="block h-40 w-full rounded-xl bg-background ring-1 ring-foreground/[0.08]"
       title={theme.name}
       tabIndex={-1}
       sandbox=""
@@ -169,12 +169,14 @@ export const ThemePage: SlotComponent<ThemePageProps> = (props) => {
   return (
     <div className="flex flex-col gap-6" data-page="theme">
       <div className="flex items-start gap-3">
-        <div className="rounded-lg bg-primary/10 p-2 text-primary">
+        <div className="hidden rounded-lg bg-primary/10 p-2 text-primary md:block">
           <Palette className="size-5" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold">{t("theme.title")}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{t("theme.description")}</p>
+          <h1 className="hidden text-lg font-semibold md:block">{t("theme.title")}</h1>
+          <p className="text-xs text-muted-foreground md:mt-0.5 md:text-sm">
+            {t("theme.description")}
+          </p>
         </div>
       </div>
 

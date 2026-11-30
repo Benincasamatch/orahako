@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type Ref,
 } from "react"
 import { ArrowLeft, GraduationCap, Moon, Settings, Sun } from "lucide-react"
 import {
@@ -287,6 +288,73 @@ function BackgroundLayer({
   )
 }
 
+function ProgressiveScrim({
+  direction,
+  hasBackground,
+  className,
+  dataSlot,
+  containerRef,
+}: {
+  readonly direction: "top" | "bottom"
+  readonly hasBackground: boolean
+  readonly className?: string
+  readonly dataSlot: "header" | "bottom"
+  readonly containerRef?: Ref<HTMLDivElement>
+}) {
+  const gradDir = direction === "top" ? "to bottom" : "to top"
+  const tintTop = hasBackground ? "48%" : "68%"
+  const tintMid = hasBackground ? "30%" : "46%"
+
+  const layer1Style = useMemo<CSSProperties>(
+    () => ({
+      opacity: "var(--scrim-opacity, 1)",
+      backdropFilter: "blur(4px)",
+      WebkitBackdropFilter: "blur(4px)",
+      maskImage: `linear-gradient(${gradDir}, black 0%, black 60%, transparent 100%)`,
+      WebkitMaskImage: `linear-gradient(${gradDir}, black 0%, black 60%, transparent 100%)`,
+    }),
+    [gradDir]
+  )
+
+  const layer2Style = useMemo<CSSProperties>(
+    () => ({
+      opacity: "var(--scrim-opacity, 1)",
+      backdropFilter: "blur(12px)",
+      WebkitBackdropFilter: "blur(12px)",
+      maskImage: `linear-gradient(${gradDir}, black 0%, black 42%, transparent 86%)`,
+      WebkitMaskImage: `linear-gradient(${gradDir}, black 0%, black 42%, transparent 86%)`,
+    }),
+    [gradDir]
+  )
+
+  const layer3Style = useMemo<CSSProperties>(
+    () => ({
+      opacity: "var(--scrim-opacity, 1)",
+      backgroundImage: `linear-gradient(${gradDir}, color-mix(in oklch, var(--background) ${tintTop}, transparent) 0%, color-mix(in oklch, var(--background) ${tintMid}, transparent) 55%, transparent 100%)`,
+      backdropFilter: "blur(24px) saturate(1.2)",
+      WebkitBackdropFilter: "blur(24px) saturate(1.2)",
+      maskImage: `linear-gradient(${gradDir}, black 0%, black 30%, transparent 74%)`,
+      WebkitMaskImage: `linear-gradient(${gradDir}, black 0%, black 30%, transparent 74%)`,
+    }),
+    [gradDir, tintMid, tintTop]
+  )
+
+  return (
+    <div
+      ref={containerRef}
+      aria-hidden="true"
+      {...(dataSlot === "header"
+        ? { "data-shell-header-scrim": "" }
+        : { "data-shell-bottom-scrim": "" })}
+      className={cn("pointer-events-none absolute -z-10", className)}
+    >
+      <div className="absolute inset-0" style={layer1Style} />
+      <div className="absolute inset-0" style={layer2Style} />
+      <div className="absolute inset-0" style={layer3Style} />
+    </div>
+  )
+}
+
 function MobileBottomNav({
   tabs,
   hasBackground,
@@ -330,15 +398,16 @@ function MobileBottomNav({
     <nav
       ref={navRef}
       data-shell-bottom-nav=""
-      className={cn(
-        "fixed inset-x-0 bottom-0 z-40 grid border-t border-border pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))] backdrop-blur md:hidden",
-        hasBackground
-          ? "bg-background/60 supports-[backdrop-filter]:bg-background/40"
-          : "bg-background/95 supports-[backdrop-filter]:bg-background/80"
-      )}
+      className="fixed inset-x-0 bottom-0 z-40 grid px-2 pt-2 pb-[calc(0.375rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] md:hidden"
       style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
       aria-label={ariaLabel}
     >
+      <ProgressiveScrim
+        direction="bottom"
+        dataSlot="bottom"
+        hasBackground={hasBackground}
+        className="inset-x-0 -top-3 bottom-0"
+      />
       {tabs.map((tab) => {
         const Icon = tab.icon
         const BadgeComponent = tab.badge
@@ -351,16 +420,25 @@ function MobileBottomNav({
               handleSpaClick(event, tab.onNavigate)
             }}
             className={cn(
-              "flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
-              tab.isActive ? "text-primary" : "text-muted-foreground"
+              "group flex flex-col items-center justify-center gap-0.5 py-0.5 text-[11px] transition-colors",
+              tab.isActive ? "font-semibold text-foreground" : "font-medium text-muted-foreground"
             )}
             aria-current={tab.isActive ? "page" : undefined}
           >
-            <span className="relative">
-              <Icon className="size-5" />
+            <span
+              className={cn(
+                "relative flex h-7 w-13 items-center justify-center rounded-full transition-colors duration-200",
+                tab.isActive
+                  ? "bg-foreground/[0.08] text-foreground dark:bg-foreground/14"
+                  : "group-active:bg-foreground/[0.05]"
+              )}
+            >
+              <Icon
+                className={cn("size-[19px]", tab.isActive ? "stroke-[2.2]" : "stroke-[1.85]")}
+              />
               {BadgeComponent ? <BadgeComponent /> : null}
             </span>
-            <span>{tab.label}</span>
+            <span className="leading-tight">{tab.label}</span>
           </a>
         )
       })}
@@ -442,6 +520,50 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   }, [locale, location, navRevision, props, startupPage, uiSnapshot])
 
   const mainRef = useRef<HTMLElement>(null)
+  const headerScrimRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const [mobileScrolled, setMobileScrolled] = useState(false)
+  const [titleDissolve, setTitleDissolve] = useState<{
+    readonly current: string
+    readonly previous: string | null
+    readonly revision: number
+  }>(() => ({
+    current: chrome.pageTitle,
+    previous: null,
+    revision: 0,
+  }))
+
+  if (titleDissolve.current !== chrome.pageTitle) {
+    setTitleDissolve((prev) => ({
+      current: chrome.pageTitle,
+      previous: prev.current || null,
+      revision: prev.revision + 1,
+    }))
+  }
+
+  useEffect(() => {
+    if (titleDissolve.previous === null) return
+    const timer = setTimeout(() => {
+      setTitleDissolve((prev) => (prev.previous === null ? prev : { ...prev, previous: null }))
+    }, 140)
+    return () => clearTimeout(timer)
+  }, [titleDissolve.previous, titleDissolve.revision])
+
+  const hideChromeShell = chrome.fullscreen && chrome.activePage?.root === true
+  const useLargeMobileTitle =
+    !hideChromeShell &&
+    !chrome.fullscreen &&
+    !chrome.showBack &&
+    chrome.activePage?.mobileHeader !== "compact"
+  const isCompactMobileTitle = !useLargeMobileTitle || mobileScrolled
+
+  useEffect(() => {
+    const el = titleRef.current
+    if (!el || typeof el.offsetWidth !== "number") return
+    const trim = isCompactMobileTitle ? -Math.round(el.offsetWidth * 0.385) : 0
+    el.style.setProperty("--title-scale-trim", `${trim}px`)
+  }, [chrome.pageTitle, isCompactMobileTitle])
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.scrollTo?.(0, 0)
@@ -449,7 +571,28 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     if (mainRef.current) {
       mainRef.current.scrollTop = 0
     }
-  }, [chrome.routeKey])
+    setMobileScrolled(false)
+    if (headerScrimRef.current) {
+      headerScrimRef.current.style.setProperty("--scrim-opacity", useLargeMobileTitle ? "0" : "1")
+    }
+  }, [chrome.routeKey, useLargeMobileTitle])
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return
+    const syncScroll = () => {
+      const y = window.scrollY
+      setMobileScrolled(y > 24)
+      if (headerScrimRef.current) {
+        headerScrimRef.current.style.setProperty(
+          "--scrim-opacity",
+          useLargeMobileTitle ? String(Math.min(1, Math.max(0, y / 24))) : "1"
+        )
+      }
+    }
+    syncScroll()
+    window.addEventListener("scroll", syncScroll, { passive: true })
+    return () => window.removeEventListener("scroll", syncScroll)
+  }, [useLargeMobileTitle])
 
   const hasBackground = Boolean(backgroundImage || backgroundUrl)
   const outletTransitionMode = resolvePageOutletTransitionMode({
@@ -468,8 +611,6 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   const sidebarStyle: CSSCustomProperties = {
     "--sidebar-width": `${sidebarWidth}px`,
   }
-
-  const hideChromeShell = chrome.fullscreen && chrome.activePage?.root === true
 
   const shellBody = (
     <SidebarProvider defaultOpen={defaultSidebarOpen} style={sidebarStyle}>
@@ -576,7 +717,9 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
             ? "h-dvh min-h-0 overflow-hidden pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))] md:h-auto"
             : chrome.fullscreen
               ? "h-dvh min-h-0 overflow-hidden pt-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))] pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))] md:h-auto"
-              : "pt-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))] pb-[var(--mobile-bottom-nav-height,calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))))]"
+              : useLargeMobileTitle
+                ? "pt-[calc(3.75rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))] pb-[var(--mobile-bottom-nav-height,calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))))]"
+                : "pt-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))] pb-[var(--mobile-bottom-nav-height,calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))))]"
         )}
       >
         <div
@@ -590,55 +733,87 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
         {!hideChromeShell && (
           <header
             data-shell-header=""
+            data-mobile-header={useLargeMobileTitle ? "large" : "compact"}
             className={cn(
               "fixed inset-x-0 top-0 z-30 flex w-full items-center justify-between gap-3 px-4",
-              "h-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]",
-              "pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] backdrop-blur",
-              "md:relative md:inset-auto md:z-auto md:h-auto md:border-b md:bg-transparent",
-              "md:px-6 md:pt-4 md:pb-4 md:backdrop-blur-none",
-              hasBackground
-                ? cn(
-                    "bg-background/60 supports-[backdrop-filter]:bg-background/40",
-                    "md:supports-[backdrop-filter]:bg-transparent"
-                  )
-                : cn(
-                    "bg-background/95 supports-[backdrop-filter]:bg-background/80",
-                    "md:supports-[backdrop-filter]:bg-transparent"
-                  )
+              "transition-[height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              !isCompactMobileTitle
+                ? "h-[calc(3.75rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]"
+                : "h-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]",
+              "pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))]",
+              "md:relative md:inset-auto md:z-auto md:h-auto md:border-b md:border-border md:bg-transparent",
+              "md:px-6 md:pt-4 md:pb-4"
             )}
           >
-            <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-              {chrome.showBack && (
-                <div className="md:hidden">
-                  <button
-                    type="button"
-                    data-shell-back=""
-                    onClick={() => props.handleBack(chrome.activePage)}
-                    className={cn(
-                      "-ml-1 flex size-8 shrink-0 items-center justify-center rounded-full",
-                      "text-foreground transition-colors active:bg-muted"
-                    )}
-                    aria-label={t("shell.back")}
-                  >
-                    <ArrowLeft className="size-5" />
-                  </button>
-                </div>
+            <ProgressiveScrim
+              containerRef={headerScrimRef}
+              direction="top"
+              dataSlot="header"
+              hasBackground={hasBackground}
+              className={cn(
+                "inset-x-0 top-0 md:hidden",
+                useLargeMobileTitle ? "-bottom-3" : "-bottom-2"
               )}
+            />
+            <div className="relative flex min-w-0 flex-1 items-center gap-2 md:gap-3">
+              <button
+                type="button"
+                data-shell-back={chrome.showBack ? "" : undefined}
+                aria-hidden={!chrome.showBack}
+                tabIndex={chrome.showBack ? 0 : -1}
+                onClick={() => {
+                  if (chrome.showBack) props.handleBack(chrome.activePage)
+                }}
+                className={cn(
+                  "absolute top-1/2 -left-1 flex size-8 shrink-0 -translate-y-1/2 items-center justify-center rounded-full md:hidden",
+                  "text-foreground transition-[opacity,translate,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:bg-muted",
+                  chrome.showBack
+                    ? "translate-x-0 scale-100 opacity-100"
+                    : "pointer-events-none -translate-x-2 scale-90 opacity-0"
+                )}
+                aria-label={t("shell.back")}
+              >
+                <ArrowLeft className="size-5" />
+              </button>
               <div className="hidden md:block">
                 <SidebarTrigger
                   aria-label={t("shell.toggleSidebar")}
                   title={t("shell.toggleSidebar")}
                 />
               </div>
-              <h1
+              <div
                 className={cn(
-                  "truncate text-base font-semibold",
-                  "md:animate-in md:text-lg md:duration-300 md:fade-in md:slide-in-from-left-2"
+                  "flex min-w-0 flex-1 items-center gap-2 transition-[translate] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:translate-x-0 md:gap-3",
+                  chrome.showBack ? "translate-x-9 pr-9 md:pr-0" : "translate-x-0"
                 )}
               >
-                {chrome.pageTitle}
-              </h1>
-              {activityNode}
+                <h1
+                  ref={titleRef}
+                  className={cn(
+                    "relative mr-[var(--title-scale-trim,0px)] min-w-0 origin-left text-[26px] leading-tight font-bold tracking-tight transition-[scale,margin-right] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:mr-0 md:scale-100 md:text-lg md:font-semibold md:tracking-normal",
+                    isCompactMobileTitle ? "scale-[0.615]" : "scale-100"
+                  )}
+                >
+                  {titleDissolve.previous && (
+                    <span
+                      key={`out-${titleDissolve.revision}`}
+                      aria-hidden="true"
+                      data-shell-header-title="out"
+                      className="pointer-events-none absolute top-0 left-0 whitespace-nowrap select-none"
+                    >
+                      {titleDissolve.previous}
+                    </span>
+                  )}
+                  <span
+                    key={`in-${titleDissolve.revision}`}
+                    data-shell-header-title={titleDissolve.revision > 0 ? "in" : undefined}
+                    className="block truncate"
+                  >
+                    {chrome.pageTitle}
+                  </span>
+                </h1>
+                {activityNode}
+              </div>
             </div>
             <div className="flex shrink-0 items-center gap-1 md:gap-2">
               {headerActionsNode}
@@ -682,7 +857,11 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
           data-shell-transition={outletTransitionMode === "none" ? undefined : outletTransitionMode}
           className={cn(
             "flex flex-1 flex-col",
-            chrome.fullscreen ? "min-h-0 overflow-hidden" : "p-4 md:p-8"
+            chrome.fullscreen
+              ? "min-h-0 overflow-hidden"
+              : useLargeMobileTitle
+                ? "px-4 pt-2 pb-6 md:p-8"
+                : "p-4 md:p-8"
           )}
         >
           {props.children}

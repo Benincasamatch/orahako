@@ -18,8 +18,8 @@ import {
   Button,
   cn,
   Field,
-  FieldGroup,
   FieldLabel,
+  GroupedList,
   Input,
   ResponsiveModal,
   ResponsiveModalBody,
@@ -29,7 +29,6 @@ import {
   ResponsiveModalHeader,
   ResponsiveModalTitle,
   Switch,
-  Textarea,
   ToggleGroup,
   ToggleGroupItem,
 } from "@orahako/ui-primitives"
@@ -505,73 +504,86 @@ function ScheduleItemFormContent({
         {isOverride && editScope === "once" && singleOccurrence ? (
           <SchedulePatchFormBody form={singleForm} showSource={false} allowClear t={t} />
         ) : (
-          <FieldGroup className="gap-4">
-            <Field>
-              <FieldLabel htmlFor="schedule-custom-title">
-                {t("scheduleCustom.titleLabel")}
-              </FieldLabel>
-              <Input
-                id="schedule-custom-title"
-                value={title}
-                maxLength={80}
-                placeholder={
-                  kind === "course"
-                    ? t("scheduleCustom.titleCoursePlaceholder")
-                    : t("scheduleCustom.titleEventPlaceholder")
-                }
-                onChange={(event) => setTitle(event.target.value)}
-              />
-            </Field>
-
-            <Field>
-              <FieldLabel>{t("scheduleCustom.deliveryLabel")}</FieldLabel>
-              <ToggleGroup
-                type="single"
-                value={deliveryMode}
-                onValueChange={(value) => {
-                  if (value === "in_person" || value === "online") setDeliveryMode(value)
-                }}
-                variant="outline"
-                size="sm"
-              >
-                <ToggleGroupItem value="in_person">
-                  {t("schedule.deliveryInPerson")}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="online">{t("schedule.deliveryOnline")}</ToggleGroupItem>
-              </ToggleGroup>
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="schedule-custom-location">
-                {t("scheduleCustom.locationLabel")}
-              </FieldLabel>
-              <Input
-                id="schedule-custom-location"
-                value={location}
-                maxLength={100}
-                placeholder={
-                  deliveryMode === "online"
-                    ? t("scheduleCustom.locationOnlinePlaceholder")
-                    : t("scheduleCustom.locationPlaceholder")
-                }
-                onChange={(event) => setLocation(event.target.value)}
-              />
-            </Field>
-
-            {kind === "course" && (
-              <Field>
-                <FieldLabel htmlFor="schedule-custom-teacher">
-                  {t("scheduleCustom.teacherLabel")}
-                </FieldLabel>
-                <Input
-                  id="schedule-custom-teacher"
-                  value={teacher}
-                  maxLength={60}
-                  placeholder={t("scheduleCustom.teacherPlaceholder")}
-                  onChange={(event) => setTeacher(event.target.value)}
+          <div className="flex flex-col gap-3.5">
+            {/* Hero Title + Delivery + Location/Teacher */}
+            <GroupedList inset="edge">
+              <div className="px-4 py-3.5">
+                <label htmlFor="schedule-custom-title" className="sr-only">
+                  {t("scheduleCustom.titleLabel")}
+                </label>
+                <input
+                  id="schedule-custom-title"
+                  value={title}
+                  maxLength={80}
+                  placeholder={
+                    kind === "course"
+                      ? t("scheduleCustom.titleCoursePlaceholder")
+                      : t("scheduleCustom.titleEventPlaceholder")
+                  }
+                  onChange={(event) => setTitle(event.target.value)}
+                  className="w-full bg-transparent text-base font-medium text-foreground outline-none placeholder:text-muted-foreground/70"
                 />
-              </Field>
-            )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-sm text-muted-foreground">
+                  {t("scheduleCustom.deliveryLabel")}
+                </span>
+                <ToggleGroup
+                  type="single"
+                  value={deliveryMode}
+                  onValueChange={(value) => {
+                    if (value === "in_person" || value === "online") setDeliveryMode(value)
+                  }}
+                  size="sm"
+                >
+                  <ToggleGroupItem value="in_person">
+                    {t("schedule.deliveryInPerson")}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="online">{t("schedule.deliveryOnline")}</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-3">
+                <label
+                  htmlFor="schedule-custom-location"
+                  className="shrink-0 text-sm text-muted-foreground"
+                >
+                  {t("scheduleCustom.locationLabel")}
+                </label>
+                <input
+                  id="schedule-custom-location"
+                  value={location}
+                  maxLength={100}
+                  placeholder={
+                    deliveryMode === "online"
+                      ? t("scheduleCustom.locationOnlinePlaceholder")
+                      : t("scheduleCustom.locationPlaceholder")
+                  }
+                  onChange={(event) => setLocation(event.target.value)}
+                  className="min-w-0 flex-1 bg-transparent text-right text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
+                />
+              </div>
+
+              {kind === "course" && (
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <label
+                    htmlFor="schedule-custom-teacher"
+                    className="shrink-0 text-sm text-muted-foreground"
+                  >
+                    {t("scheduleCustom.teacherLabel")}
+                  </label>
+                  <input
+                    id="schedule-custom-teacher"
+                    value={teacher}
+                    maxLength={60}
+                    placeholder={t("scheduleCustom.teacherPlaceholder")}
+                    onChange={(event) => setTeacher(event.target.value)}
+                    className="min-w-0 flex-1 bg-transparent text-right text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
+                  />
+                </div>
+              )}
+            </GroupedList>
 
             {kind === "course" ? (
               <>
@@ -725,16 +737,50 @@ function ScheduleItemFormContent({
                 )}
               </>
             ) : (
-              <>
-                <Field>
-                  <FieldLabel>{t("scheduleCustom.recurrenceLabel")}</FieldLabel>
+              <GroupedList inset="edge">
+                <div className="grid grid-cols-2 divide-x divide-border/50">
+                  <div className="flex flex-col gap-1 px-4 py-3">
+                    <label
+                      htmlFor="schedule-custom-start-time"
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("scheduleCustom.startTimeLabel")}
+                    </label>
+                    <input
+                      id="schedule-custom-start-time"
+                      type="time"
+                      value={startTime}
+                      onChange={(event) => setStartTime(event.target.value)}
+                      className="w-full bg-transparent text-lg font-bold text-foreground tabular-nums outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1 px-4 py-3">
+                    <label
+                      htmlFor="schedule-custom-end-time"
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("scheduleCustom.endTimeLabel")}
+                    </label>
+                    <input
+                      id="schedule-custom-end-time"
+                      type="time"
+                      value={endTime}
+                      onChange={(event) => setEndTime(event.target.value)}
+                      className="w-full bg-transparent text-lg font-bold text-foreground tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="text-sm text-muted-foreground">
+                    {t("scheduleCustom.recurrenceLabel")}
+                  </span>
                   <ToggleGroup
                     type="single"
                     value={recurrence === "once" ? "once" : "weekly"}
                     onValueChange={(value) => {
                       if (value === "once" || value === "weekly") setRecurrence(value)
                     }}
-                    variant="outline"
                     size="sm"
                   >
                     <ToggleGroupItem value="once">
@@ -744,23 +790,29 @@ function ScheduleItemFormContent({
                       {t("scheduleCustom.recurrenceWeekly")}
                     </ToggleGroupItem>
                   </ToggleGroup>
-                </Field>
+                </div>
 
                 {recurrence === "once" ? (
-                  <Field>
-                    <FieldLabel htmlFor="schedule-custom-date">
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
+                    <label
+                      htmlFor="schedule-custom-date"
+                      className="shrink-0 text-sm text-muted-foreground"
+                    >
                       {t("scheduleCustom.dateLabel")}
-                    </FieldLabel>
-                    <Input
+                    </label>
+                    <input
                       id="schedule-custom-date"
                       type="date"
                       value={date}
                       onChange={(event) => setDate(event.target.value)}
+                      className="bg-transparent text-right text-sm font-medium text-foreground tabular-nums outline-none"
                     />
-                  </Field>
+                  </div>
                 ) : (
-                  <Field>
-                    <FieldLabel>{t("scheduleCustom.weekdayLabel")}</FieldLabel>
+                  <div className="flex flex-col gap-2 px-4 py-3">
+                    <span className="text-xs text-muted-foreground">
+                      {t("scheduleCustom.weekdayLabel")}
+                    </span>
                     <div className="grid grid-cols-7 gap-1">
                       {weekdayLabels.map((label, idx) => {
                         const day = idx + 1
@@ -770,7 +822,7 @@ function ScheduleItemFormContent({
                             key={day}
                             type="button"
                             size="sm"
-                            variant={active ? "default" : "outline"}
+                            variant={active ? "default" : "secondary"}
                             className="h-8 px-1 text-xs"
                             onClick={() => setWeekDay(day)}
                           >
@@ -779,93 +831,80 @@ function ScheduleItemFormContent({
                         )
                       })}
                     </div>
-                  </Field>
+                  </div>
                 )}
+              </GroupedList>
+            )}
 
-                <div className="grid grid-cols-2 gap-3">
-                  <Field>
-                    <FieldLabel htmlFor="schedule-custom-start-time">
-                      {t("scheduleCustom.startTimeLabel")}
-                    </FieldLabel>
-                    <Input
-                      id="schedule-custom-start-time"
-                      type="time"
-                      value={startTime}
-                      onChange={(event) => setStartTime(event.target.value)}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="schedule-custom-end-time">
-                      {t("scheduleCustom.endTimeLabel")}
-                    </FieldLabel>
-                    <Input
-                      id="schedule-custom-end-time"
-                      type="time"
-                      value={endTime}
-                      onChange={(event) => setEndTime(event.target.value)}
-                    />
-                  </Field>
+            <GroupedList inset="edge">
+              {!isOverride && (
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="text-sm font-medium">{t("scheduleCustom.remindLabel")}</span>
+                  <Switch checked={remindable} onCheckedChange={setRemindable} />
                 </div>
-              </>
-            )}
-
-            <Field>
-              <FieldLabel htmlFor="schedule-custom-note">
-                {t("scheduleCustom.noteLabel")}
-              </FieldLabel>
-              <Textarea
-                id="schedule-custom-note"
-                rows={2}
-                maxLength={300}
-                value={note}
-                placeholder={t("scheduleCustom.notePlaceholder")}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </Field>
-
-            {!isOverride && (
-              <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2.5">
-                <span className="text-sm">{t("scheduleCustom.remindLabel")}</span>
-                <Switch checked={remindable} onCheckedChange={setRemindable} />
+              )}
+              <div className="px-4 py-3">
+                <label htmlFor="schedule-custom-note" className="sr-only">
+                  {t("scheduleCustom.noteLabel")}
+                </label>
+                <textarea
+                  id="schedule-custom-note"
+                  rows={2}
+                  maxLength={300}
+                  value={note}
+                  placeholder={t("scheduleCustom.notePlaceholder")}
+                  onChange={(event) => setNote(event.target.value)}
+                  className="w-full resize-none bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
+                />
               </div>
-            )}
-          </FieldGroup>
+            </GroupedList>
+          </div>
         )}
       </ResponsiveModalBody>
-      <ResponsiveModalFooter className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {isOverride && editScope === "whole" && target.existingOverride && onRestoreOverride && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onRestoreOverride(target.courseKey, target.rawCourse.name)
-                onClose()
-              }}
-            >
-              <RotateCcw data-icon="inline-start" />
-              {t("scheduleCustom.restoreCourse")}
-            </Button>
-          )}
-          {isEditCustom && onDeleteCustom && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              onClick={() => {
-                onDeleteCustom(target.item.id, target.item.title)
-                onClose()
-              }}
-            >
-              <Trash2 data-icon="inline-start" />
-              {t("scheduleCustom.delete")}
-            </Button>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
+      <ResponsiveModalFooter
+        className="flex flex-wrap items-center justify-between gap-2"
+        drawerClassName="flex-col gap-2 [&>div]:w-full"
+      >
+        {(isOverride && editScope === "whole" && target.existingOverride && onRestoreOverride) ||
+        (isEditCustom && onDeleteCustom) ? (
+          <div className="flex items-center gap-2 [&>button]:flex-1 md:[&>button]:flex-none">
+            {isOverride &&
+              editScope === "whole" &&
+              target.existingOverride &&
+              onRestoreOverride && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onRestoreOverride(target.courseKey, target.rawCourse.name)
+                    onClose()
+                  }}
+                >
+                  <RotateCcw data-icon="inline-start" />
+                  {t("scheduleCustom.restoreCourse")}
+                </Button>
+              )}
+            {isEditCustom && onDeleteCustom && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  onDeleteCustom(target.item.id, target.item.title)
+                  onClose()
+                }}
+              >
+                <Trash2 data-icon="inline-start" />
+                {t("scheduleCustom.delete")}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="hidden md:block" />
+        )}
+        <div className="flex items-center gap-2 [&>button]:h-10 [&>button]:flex-1 [&>button]:rounded-xl md:[&>button]:h-9 md:[&>button]:flex-none">
+          <Button type="button" variant="secondary" onClick={onClose}>
             {t("scheduleEditor.cancel")}
           </Button>
           {isOverride && editScope === "once" ? (
@@ -925,7 +964,7 @@ export function ScheduleEntryDetailDialog({
                   className={cn(
                     "h-5 px-1.5 text-[10px]",
                     entry.category === "exam" &&
-                      "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                   )}
                 >
                   {entry.badge || t("schedule.examTag")}
@@ -933,15 +972,15 @@ export function ScheduleEntryDetailDialog({
               )}
               {entry.deliveryMode === "online" && (
                 <Badge
-                  variant="outline"
-                  className="h-5 border-sky-500/40 bg-sky-500/15 px-1.5 text-[10px] text-sky-700 dark:text-sky-300"
+                  variant="secondary"
+                  className="h-5 bg-sky-500/15 px-1.5 text-[10px] text-sky-700 dark:text-sky-300"
                 >
                   <Globe className="mr-0.5 size-3" />
                   {t("schedule.deliveryOnline")}
                 </Badge>
               )}
               {entry.subtitle && (
-                <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
                   {entry.subtitle}
                 </Badge>
               )}
@@ -950,61 +989,63 @@ export function ScheduleEntryDetailDialog({
         </ResponsiveModalHeader>
         <ResponsiveModalBody className="flex flex-col gap-3">
           {entry && (
-            <div className="flex flex-col gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs">
-              {entry.date && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <Calendar className="size-3.5" />
-                    {t("scheduleCustom.dateLabel")}
-                  </span>
-                  <span>{entry.date}</span>
-                </div>
-              )}
-              {timeText && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <Clock className="size-3.5" />
-                    {t("schedule.examTime")}
-                  </span>
-                  <span>{timeText}</span>
-                </div>
-              )}
-              {entry.sections && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">{t("schedule.sections")}</span>
-                  <span>
-                    {t("scheduleEditor.sectionRange", {
-                      start: entry.sections.startSection,
-                      end: entry.sections.endSection,
-                    })}
-                  </span>
-                </div>
-              )}
-              {entry.location && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <MapPin className="size-3.5" />
-                    {t("schedule.location")}
-                  </span>
-                  <span className="text-right">{entry.location}</span>
-                </div>
-              )}
-              {seatNumber && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">{t("schedule.examSeat")}</span>
-                  <span>{seatNumber}</span>
-                </div>
-              )}
-              {entry.note && (
-                <div className="flex flex-col gap-1 border-t border-border/50 pt-2">
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <StickyNote className="size-3.5" />
-                    {t("schedule.note")}
-                  </span>
-                  <p className="whitespace-pre-wrap text-foreground">{entry.note}</p>
-                </div>
-              )}
-            </div>
+            <GroupedList inset="edge">
+              <div className="flex flex-col gap-2.5 px-4 py-3 text-xs">
+                {entry.date && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <Calendar className="size-3.5" />
+                      {t("scheduleCustom.dateLabel")}
+                    </span>
+                    <span>{entry.date}</span>
+                  </div>
+                )}
+                {timeText && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <Clock className="size-3.5" />
+                      {t("schedule.examTime")}
+                    </span>
+                    <span>{timeText}</span>
+                  </div>
+                )}
+                {entry.sections && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{t("schedule.sections")}</span>
+                    <span>
+                      {t("scheduleEditor.sectionRange", {
+                        start: entry.sections.startSection,
+                        end: entry.sections.endSection,
+                      })}
+                    </span>
+                  </div>
+                )}
+                {entry.location && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <MapPin className="size-3.5" />
+                      {t("schedule.location")}
+                    </span>
+                    <span className="text-right">{entry.location}</span>
+                  </div>
+                )}
+                {seatNumber && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{t("schedule.examSeat")}</span>
+                    <span>{seatNumber}</span>
+                  </div>
+                )}
+                {entry.note && (
+                  <div className="flex flex-col gap-1 border-t border-border/50 pt-2">
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <StickyNote className="size-3.5" />
+                      {t("schedule.note")}
+                    </span>
+                    <p className="whitespace-pre-wrap text-foreground">{entry.note}</p>
+                  </div>
+                )}
+              </div>
+            </GroupedList>
           )}
 
           {extraDetailNode}

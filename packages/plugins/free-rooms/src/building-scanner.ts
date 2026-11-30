@@ -14,8 +14,8 @@ export type BuildingScanStatus = "idle" | "scanning" | "ready" | "error"
 
 /** Mirrors a scan onto something that tracks progress; all hooks are optional. */
 export interface ScanActivity {
-  /** Called once the fetch plan is known; `toFetch` may be 0 when fully cached. */
-  planned(toFetch: number): void
+  /** Called once the fetch plan is known; `total` is total rooms and `initialDone` is already-cached/unscheduled rooms. */
+  planned(total: number, initialDone?: number): void
   settled(outcome: "ok" | "error"): void
   /** The scan was superseded, reset or disposed before completing. */
   abandoned(): void
@@ -162,10 +162,29 @@ export class BuildingScheduleScanner {
     readonly forceRefresh?: boolean
     readonly concurrency?: number
   }): Promise<void> {
+    const { scopeKey, rooms, fetchRoomSchedule, forceRefresh = false } = options
+    const current = this.stateSource.getSnapshot()
+    if (!forceRefresh && current.scopeKey === scopeKey && current.total === rooms.length) {
+      if (current.status === "scanning") {
+        // Keep the in-flight scan running when re-entering the page.
+        return
+      }
+      if (
+        current.status === "ready" &&
+        current.failed === 0 &&
+        current.updatedAt !== null &&
+        Date.now() - current.updatedAt <= CACHE_TTL_MS &&
+        rooms.every(
+          (room) => room.isScheduled === false || current.schedulesByRoom[room.code] !== undefined
+        )
+      ) {
+        return
+      }
+    }
+
     this.abandonCurrent()
     const activity = options.activity ?? null
     const currentGen = ++this.generation
-    const { scopeKey, rooms, fetchRoomSchedule, forceRefresh = false } = options
     const concurrency = Math.max(1, options.concurrency ?? SCAN_CONCURRENCY)
 
     if (rooms.length === 0) {
@@ -253,7 +272,7 @@ export class BuildingScheduleScanner {
     }
 
     publish("scanning", cached?.updatedAt ?? null, null)
-    activity?.planned(toFetch.length)
+    activity?.planned(rooms.length, loaded)
     // Only a scan that actually plans fetches is live; a fully cached scan
     // returns above without ever registering and never reports `abandoned`.
     this.activity = activity ?? null

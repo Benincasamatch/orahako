@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react"
-import { ChevronDown, ChevronUp, Eye, EyeOff } from "lucide-react"
+import { ChevronDown, Eye, EyeOff } from "lucide-react"
 import type { GPAStats, ProviderGPAScale } from "@orahako/academic-sdk"
 import type { Translator } from "@orahako/sdk"
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@orahako/ui-primitives"
+import { Badge, Button, Card, CardContent } from "@orahako/ui-primitives"
 import type { GradesDictionary } from "./dictionary"
 import { gpaBandIndex } from "./gpa-band"
 import { resolvePrimaryGpa, type GpaDisplayMode } from "./store"
@@ -38,17 +38,17 @@ function GpaBandRuler({
   return (
     <div data-gpa-band-ruler="" className="flex flex-col gap-1.5">
       <div className="relative">
-        <div className="flex h-2 w-full gap-px overflow-hidden rounded-full">
+        <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
           {segments.map((seg) => (
             <div
               key={seg.letter}
-              className={seg.current ? "bg-primary" : "bg-muted"}
+              className={seg.current ? "bg-primary transition-colors" : "bg-muted/80"}
               style={{ width: `${seg.widthPct}%` }}
             />
           ))}
         </div>
         <div
-          className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-foreground"
+          className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-card transition-[left] duration-300"
           style={{ left: `${pct}%` }}
         />
       </div>
@@ -71,9 +71,9 @@ function GpaBandRuler({
 
 function StatRow({ label, value }: { readonly label: string; readonly value?: string }): ReactNode {
   return (
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-base font-semibold tabular-nums">{value || "-"}</span>
+    <div className="flex items-baseline justify-between gap-2 py-2">
+      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <span className="text-sm font-semibold text-foreground tabular-nums">{value || "-"}</span>
     </div>
   )
 }
@@ -125,159 +125,191 @@ export function GpaSummary({
   const gpaValue = primaryGpa.numeric
   const band =
     gpaValue === null || !gpaScale ? null : gpaScale.bands[gpaBandIndex(gpaValue, gpaScale.bands)]!
-  const encourageKey = !band
-    ? null
-    : band.letter.startsWith("A")
-      ? "gpa.encourageA"
-      : band.letter.startsWith("B")
-        ? "gpa.encourageB"
-        : band.letter.startsWith("C")
-          ? "gpa.encourageC"
-          : "gpa.encourageLow"
+
+  const toggleExpanded = () => {
+    if (!expanded) onSetGpaVisible(true)
+    setExpanded((prev) => !prev)
+  }
 
   return (
-    <Card data-gpa-summary="">
-      <CardHeader className="pb-0">
+    <Card data-gpa-summary="" className="gap-0 py-0">
+      <CardContent className="flex flex-col px-5 py-4">
+        {/* Header row */}
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-sm md:text-base">{t("grades.gpaTitle")}</CardTitle>
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (!expanded) onSetGpaVisible(true)
-              setExpanded((prev) => !prev)
-            }}
+            onClick={toggleExpanded}
+            aria-expanded={expanded}
+            className="flex min-w-0 flex-1 items-center text-left text-xs font-medium tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground md:text-sm md:normal-case"
           >
-            {expanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 pt-3">
-        <div className="flex items-end justify-between gap-2">
-          <div className="flex items-end gap-2">
-            <span className="text-5xl leading-none font-semibold tabular-nums">
-              {gpaVisible && gpaValue !== null ? gpaValue.toFixed(2) : "***"}
-            </span>
-            <button
+            {t("grades.gpaTitle")}
+          </button>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               onClick={() => onSetGpaVisible(!gpaVisible)}
               aria-label={t("gpa.toggleVisibility")}
-              className="mb-1 text-muted-foreground transition-colors hover:text-foreground"
+              className="size-7 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground"
             >
-              {gpaVisible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
+              {gpaVisible ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-expanded={expanded}
+              className="size-7 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              onClick={toggleExpanded}
+            >
+              <ChevronDown
+                className={`size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  expanded ? "rotate-180" : ""
+                }`}
+              />
+            </Button>
           </div>
+        </div>
+
+        {/* Hero GPA number + band badge */}
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          className="mt-2.5 flex w-full items-baseline justify-between gap-2 text-left"
+        >
+          <span className="text-4xl leading-none font-bold tracking-tight text-foreground tabular-nums sm:text-5xl">
+            {gpaVisible && gpaValue !== null ? gpaValue.toFixed(2) : "***"}
+          </span>
           {gpaVisible && band && (
-            <Badge variant="secondary" className="mb-1">
+            <Badge variant="secondary" className="rounded-full px-2.5 py-0.5 text-xs font-semibold">
               {band.letter}
             </Badge>
           )}
-        </div>
+        </button>
 
+        {/* Band ruler */}
         {gpaVisible && gpaValue !== null && gpaScale && (
-          <GpaBandRuler value={gpaValue} scale={gpaScale} t={t} />
+          <div className="mt-3.5">
+            <GpaBandRuler value={gpaValue} scale={gpaScale} t={t} />
+          </div>
         )}
 
-        {gpaVisible && encourageKey && (
-          <p className="text-sm text-muted-foreground">{t(encourageKey)}</p>
-        )}
-
+        {/* Failed credits warning */}
         {failedCredits > 0 && (
-          <p className="text-sm text-destructive">
+          <div className="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
             {t("gpa.requiredFailed")} {failedCredits}
-          </p>
+          </div>
         )}
 
-        {expanded && (
-          <>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-sm text-muted-foreground">
-              <span>
-                {t("grades.weightedAvg")}{" "}
-                <span className="font-semibold text-foreground tabular-nums">
-                  {gpa?.weightedAvg || "-"}
-                </span>
-              </span>
-              <span>
-                {t("grades.arithmeticAvg")}{" "}
-                <span className="font-semibold text-foreground tabular-nums">
-                  {gpa?.arithmeticAvg || "-"}
-                </span>
-              </span>
-              {termWeightedGpa !== null && (
-                <span>
-                  {t("grades.termWeightedGpa")}{" "}
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {termWeightedGpa}
-                  </span>
-                </span>
-              )}
-            </div>
-
-            {totalCredits > 0 && (
-              <div className="flex flex-col gap-2">
-                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
-                  {credits.map((segment) => (
-                    <div
-                      key={segment.label}
-                      className={segment.className}
-                      style={{ width: `${(segment.value / totalCredits) * 100}%` }}
-                    />
-                  ))}
+        {/* Smoothly animated expandable details */}
+        <div
+          aria-hidden={!expanded}
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div className="mt-4 flex flex-col gap-3.5 border-t border-border/50 pt-4">
+              {/* Highlighted averages */}
+              <div
+                className={`grid gap-2 ${termWeightedGpa !== null ? "grid-cols-3" : "grid-cols-2"}`}
+              >
+                <div className="rounded-xl bg-muted/55 px-3 py-2.5">
+                  <div className="truncate text-[11px] text-muted-foreground">
+                    {t("grades.weightedAvg")}
+                  </div>
+                  <div className="mt-0.5 text-base font-bold text-foreground tabular-nums">
+                    {gpa?.weightedAvg || "-"}
+                  </div>
                 </div>
-                <span className="text-xs text-muted-foreground">
-                  {t("gpa.totalEarned")}{" "}
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {totalCredits.toFixed(1)}
-                  </span>
-                </span>
+                <div className="rounded-xl bg-muted/55 px-3 py-2.5">
+                  <div className="truncate text-[11px] text-muted-foreground">
+                    {t("grades.arithmeticAvg")}
+                  </div>
+                  <div className="mt-0.5 text-base font-bold text-foreground tabular-nums">
+                    {gpa?.arithmeticAvg || "-"}
+                  </div>
+                </div>
+                {termWeightedGpa !== null && (
+                  <div className="rounded-xl bg-muted/55 px-3 py-2.5">
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {t("grades.termWeightedGpa")}
+                    </div>
+                    <div className="mt-0.5 text-base font-bold text-foreground tabular-nums">
+                      {termWeightedGpa}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
 
-            <div className="flex flex-col divide-y divide-border">
-              <div className="py-1.5">
+              {/* Credit progress bar */}
+              {totalCredits > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted/80">
+                    {credits.map((segment) => (
+                      <div
+                        key={segment.label}
+                        className={`${segment.className} first:rounded-l-full last:rounded-r-full`}
+                        style={{ width: `${(segment.value / totalCredits) * 100}%` }}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>
+                      {t("gpa.totalEarned")}{" "}
+                      <span className="font-semibold text-foreground tabular-nums">
+                        {totalCredits.toFixed(1)}
+                      </span>
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      {credits.map((segment) => (
+                        <span key={segment.label} className="flex items-center gap-1 text-[11px]">
+                          <span className={`size-1.5 rounded-full ${segment.className}`} />
+                          <span className="tabular-nums">{segment.value}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Detailed breakdown */}
+              <div className="flex flex-col divide-y divide-border/50">
                 {primaryGpa.mode === "highest" ? (
                   <StatRow label={t("grades.gpaInitial")} value={gpa?.gpaInitial} />
                 ) : (
                   <StatRow label={t("grades.gpaHighest")} value={gpa?.gpaHighest} />
                 )}
-              </div>
-              <div className="py-1.5">
                 <StatRow label={t("grades.requiredGpaHighest")} value={gpa?.requiredGpaHighest} />
-              </div>
-              <div className="py-1.5">
                 <StatRow label={t("grades.degreeGpaInitial")} value={gpa?.degreeGpaInitial} />
-              </div>
-              <div className="py-1.5">
                 <StatRow label={t("gpa.degreeGpaHighest")} value={gpa?.degreeGpaHighest} />
-              </div>
-              <div className="py-1.5">
                 <StatRow label={t("grades.degreeWeightedAvg")} value={gpa?.degreeWeightedAvg} />
-              </div>
-              <div className="py-1.5">
                 <StatRow label={t("gpa.degreeEarned")} value={gpa?.degreeCreditEarned} />
+                {credits.map((segment) => (
+                  <div
+                    key={segment.label}
+                    className="flex items-baseline justify-between gap-2 py-2"
+                  >
+                    <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                      <span className={`size-2 rounded-full ${segment.className}`} />
+                      {segment.label}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground tabular-nums">
+                      {segment.value}
+                    </span>
+                  </div>
+                ))}
               </div>
-              {credits.map((segment) => (
-                <div
-                  key={segment.label}
-                  className="flex items-baseline justify-between gap-2 py-1.5"
-                >
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className={`size-2 rounded-full ${segment.className}`} />
-                    {segment.label}
-                  </span>
-                  <span className="text-base font-semibold tabular-nums">{segment.value}</span>
-                </div>
-              ))}
-            </div>
 
-            {gpa?.planName && (
-              <p className="text-xs text-muted-foreground">
-                {[gpa.planName, gpa.studyType].filter(Boolean).join(" · ")}
-              </p>
-            )}
-          </>
-        )}
+              {gpa?.planName && (
+                <p className="text-[11px] text-muted-foreground/80">
+                  {[gpa.planName, gpa.studyType].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
   )

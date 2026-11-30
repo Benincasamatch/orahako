@@ -398,7 +398,7 @@ describe("@orahako/ui-updater", () => {
         <ContributionOutlet entry={aboutEntry} slots={slots} i18n={i18n} />
       )
       expect(aboutHtml).toContain("检查更新")
-      expect(aboutHtml).toContain("1.0.0")
+      expect(aboutHtml).toContain("稳定版")
 
       // Trigger PWA banner state on runtime store and verify banner renders cleanly
       const rtStore = overlayEntry.store as ReturnType<typeof updaterRuntimeStore.create>

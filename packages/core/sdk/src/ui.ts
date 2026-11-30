@@ -22,6 +22,12 @@ export interface PageSpec<
   readonly primary?: boolean
   /** Allows the active shell to provide an edge-to-edge mobile presentation. */
   readonly fullscreen?: boolean
+  /**
+   * Mobile header presentation for primary pages without back navigation.
+   * "large" uses an inline large title that collapses on scroll (default);
+   * "compact" keeps a single-row bar for dense views such as timetables.
+   */
+  readonly mobileHeader?: "large" | "compact"
   readonly parent?: string
   readonly root?: boolean
   readonly dictionary?: Dict
@@ -57,6 +63,7 @@ export interface PluginPageContribution {
   readonly requiresProvider?: boolean
   readonly primary?: boolean
   readonly fullscreen?: boolean
+  readonly mobileHeader?: "large" | "compact"
   readonly parent?: string
   readonly root?: boolean
   readonly dictionary?: unknown

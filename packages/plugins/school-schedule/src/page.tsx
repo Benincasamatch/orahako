@@ -38,6 +38,7 @@ import {
   EmptyState,
   Field,
   FieldLabel,
+  GroupedList,
   Input,
   LoadingCards,
   ResponsiveModal,
@@ -104,12 +105,14 @@ export type SchoolSchedulePageProps = DerivedComponentProps<
 function ClassRow({
   cls,
   isFavorite,
+  grouped = false,
   t,
   onSelect,
   onToggleFavorite,
 }: {
   readonly cls: SchoolClassInfo
   readonly isFavorite: boolean
+  readonly grouped?: boolean
   readonly t: Translator<SchoolScheduleDictionary>
   readonly onSelect: (selected: SelectedSchoolClass) => void
   readonly onToggleFavorite: (selected: SelectedSchoolClass) => void
@@ -128,7 +131,10 @@ function ClassRow({
     <div
       data-school-class-id={cls.classId}
       className={cn(
-        "flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-card/60 px-3 py-2.5 transition-colors hover:bg-accent/35",
+        "flex items-center justify-between gap-2 transition-colors",
+        grouped
+          ? "px-4 py-3 active:bg-muted/60"
+          : "rounded-2xl bg-card px-3.5 py-3 shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] hover:bg-accent/35 dark:shadow-none dark:ring-foreground/10",
         unscheduled && "opacity-60"
       )}
     >
@@ -170,12 +176,14 @@ function ClassRow({
 function RoomRow({
   room,
   isFavorite,
+  grouped = false,
   t,
   onSelect,
   onToggleFavorite,
 }: {
   readonly room: ClassroomInfo
   readonly isFavorite: boolean
+  readonly grouped?: boolean
   readonly t: Translator<SchoolScheduleDictionary>
   readonly onSelect: (selected: SelectedClassroom) => void
   readonly onToggleFavorite: (selected: SelectedClassroom) => void
@@ -194,7 +202,10 @@ function RoomRow({
     <div
       data-school-room-code={room.code}
       className={cn(
-        "flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-card/60 px-3 py-2.5 transition-colors hover:bg-accent/35",
+        "flex items-center justify-between gap-2 transition-colors",
+        grouped
+          ? "px-4 py-3 active:bg-muted/60"
+          : "rounded-2xl bg-card px-3.5 py-3 shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] hover:bg-accent/35 dark:shadow-none dark:ring-foreground/10",
         unscheduled && "opacity-60"
       )}
     >
@@ -518,6 +529,7 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
   )
 
   const normalizedClassKeyword = classKeyword.trim().toLowerCase()
+  const isMobile = useIsMobile()
   const filteredClasses = useMemo(
     () =>
       normalizedClassKeyword
@@ -530,42 +542,61 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
     [classes, normalizedClassKeyword]
   )
 
+  const [classReturnedFromDetail, setClassReturnedFromDetail] = useState(false)
+  const [roomReturnedFromDetail, setRoomReturnedFromDetail] = useState(false)
+
   return (
     <div className="flex flex-col gap-4" data-page="school-schedule">
       <Tabs
         value={prefs.tab}
+        swipeable={selectedClass === null && selectedRoom === null}
         onValueChange={(value) => props.setTab(value === "room" ? "room" : "class")}
+        className="gap-4"
       >
         <TabsList className="w-full">
           <TabsTrigger value="class">{t("classTab")}</TabsTrigger>
           <TabsTrigger value="room">{t("roomTab")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="class" className="mt-4">
+        <TabsContent value="class">
           {selectedClass ? (
-            <CourseScheduleView
-              title={selectedClass.className}
-              subtitle={selectedClass.subtitle}
-              courses={classScheduleQuery.data ?? []}
-              isLoading={classScheduleQuery.isLoading}
-              isFavorite={favoriteClassIds.has(selectedClass.classId)}
-              onToggleFavorite={() => props.toggleFavoriteClass(selectedClass)}
-              snapshot={currentWeekQuery.data ?? null}
-              calendar={termCalendarQuery.data}
-              rawPeriods={periodsQuery.data ?? []}
-              clockTick={clockTick}
-              scheduleRules={scheduleRules}
-              weekOverride={weekOverride}
-              onWeekOverrideChange={actions.setWeekOverride}
-              onBack={() => actions.selectClass(null)}
-              t={t}
-              labels={labels}
-            />
+            <div
+              key={`class-detail:${selectedClass.classId}`}
+              className="animate-in duration-250 ease-out fade-in-0 slide-in-from-right-4"
+            >
+              <CourseScheduleView
+                title={selectedClass.className}
+                subtitle={selectedClass.subtitle}
+                courses={classScheduleQuery.data ?? []}
+                isLoading={classScheduleQuery.isLoading}
+                isFavorite={favoriteClassIds.has(selectedClass.classId)}
+                onToggleFavorite={() => props.toggleFavoriteClass(selectedClass)}
+                snapshot={currentWeekQuery.data ?? null}
+                calendar={termCalendarQuery.data}
+                rawPeriods={periodsQuery.data ?? []}
+                clockTick={clockTick}
+                scheduleRules={scheduleRules}
+                weekOverride={weekOverride}
+                onWeekOverrideChange={actions.setWeekOverride}
+                onBack={() => {
+                  setClassReturnedFromDetail(true)
+                  actions.selectClass(null)
+                }}
+                t={t}
+                labels={labels}
+              />
+            </div>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div
+              className={cn(
+                "flex flex-col gap-4",
+                classReturnedFromDetail &&
+                  "animate-in duration-200 ease-out fade-in-0 slide-in-from-left-3"
+              )}
+            >
               {prefs.favoriteClasses.length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <span className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
                     <Star className="size-3.5 fill-amber-400 text-amber-400" />
                     {t("favoritesClasses")}
                   </span>
@@ -574,9 +605,9 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
                       <Button
                         key={fav.classId}
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
-                        className="h-7 rounded-full px-3 text-xs"
+                        className="h-7 rounded-full bg-card px-3 text-xs shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10"
                         onClick={() => actions.selectClass(fav)}
                       >
                         {fav.className}
@@ -586,65 +617,119 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
                 </div>
               )}
 
-              <Card>
-                <CardContent className="flex flex-col gap-3 pt-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <Field>
-                      <FieldLabel>{t("grade")}</FieldLabel>
-                      <ResponsiveSelect
-                        value={prefs.grade}
-                        onValueChange={props.setGrade}
-                        title={t("grade")}
-                        items={[
-                          { value: FILTER_ALL, label: t("all") },
-                          ...gradeYears.map((item) => ({ value: item.id, label: item.name })),
-                        ]}
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel>{t("department")}</FieldLabel>
-                      <ResponsiveSelect
-                        value={prefs.department}
-                        onValueChange={props.setDepartment}
-                        title={t("department")}
-                        items={[
-                          { value: FILTER_ALL, label: t("all") },
-                          ...departments.map((item) => ({ value: item.id, label: item.name })),
-                        ]}
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel>{t("major")}</FieldLabel>
-                      <ResponsiveSelect
-                        value={prefs.major}
-                        onValueChange={props.setMajor}
-                        title={t("major")}
-                        items={[
-                          { value: FILTER_ALL, label: t("all") },
-                          ...majors.map((item) => ({ value: item.id, label: item.name })),
-                        ]}
-                      />
-                    </Field>
+              {isMobile ? (
+                <div className="flex flex-col gap-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <ResponsiveSelect
+                      value={prefs.grade}
+                      onValueChange={props.setGrade}
+                      title={t("grade")}
+                      placeholder={t("grade")}
+                      items={[
+                        { value: FILTER_ALL, label: t("grade") },
+                        ...gradeYears.map((item) => ({ value: item.id, label: item.name })),
+                      ]}
+                    />
+                    <ResponsiveSelect
+                      value={prefs.department}
+                      onValueChange={props.setDepartment}
+                      title={t("department")}
+                      placeholder={t("department")}
+                      items={[
+                        { value: FILTER_ALL, label: t("department") },
+                        ...departments.map((item) => ({ value: item.id, label: item.name })),
+                      ]}
+                    />
+                    <ResponsiveSelect
+                      value={prefs.major}
+                      onValueChange={props.setMajor}
+                      title={t("major")}
+                      placeholder={t("major")}
+                      items={[
+                        { value: FILTER_ALL, label: t("major") },
+                        ...majors.map((item) => ({ value: item.id, label: item.name })),
+                      ]}
+                    />
                   </div>
 
                   {hasClassFilter && classes.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="relative min-w-44 flex-1 sm:max-w-72">
-                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <div className="flex items-center gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
                         <Input
                           value={classKeyword}
                           onChange={(event) => actions.setClassKeyword(event.target.value)}
                           placeholder={t("classKeywordPlaceholder")}
-                          className="h-8 pl-8 text-xs"
+                          className="h-9 pl-8 text-xs"
                         />
                       </div>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="secondary" className="shrink-0 rounded-full text-xs">
                         {t("resultCount", { count: filteredClasses.length })}
                       </Badge>
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              ) : (
+                <Card>
+                  <CardContent className="flex flex-col gap-3 pt-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <Field>
+                        <FieldLabel>{t("grade")}</FieldLabel>
+                        <ResponsiveSelect
+                          value={prefs.grade}
+                          onValueChange={props.setGrade}
+                          title={t("grade")}
+                          items={[
+                            { value: FILTER_ALL, label: t("all") },
+                            ...gradeYears.map((item) => ({ value: item.id, label: item.name })),
+                          ]}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel>{t("department")}</FieldLabel>
+                        <ResponsiveSelect
+                          value={prefs.department}
+                          onValueChange={props.setDepartment}
+                          title={t("department")}
+                          items={[
+                            { value: FILTER_ALL, label: t("all") },
+                            ...departments.map((item) => ({ value: item.id, label: item.name })),
+                          ]}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel>{t("major")}</FieldLabel>
+                        <ResponsiveSelect
+                          value={prefs.major}
+                          onValueChange={props.setMajor}
+                          title={t("major")}
+                          items={[
+                            { value: FILTER_ALL, label: t("all") },
+                            ...majors.map((item) => ({ value: item.id, label: item.name })),
+                          ]}
+                        />
+                      </Field>
+                    </div>
+
+                    {hasClassFilter && classes.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="relative min-w-44 flex-1 sm:max-w-72">
+                          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            value={classKeyword}
+                            onChange={(event) => actions.setClassKeyword(event.target.value)}
+                            placeholder={t("classKeywordPlaceholder")}
+                            className="h-8 pl-8 text-xs"
+                          />
+                        </div>
+                        <Badge variant="secondary" className="text-xs">
+                          {t("resultCount", { count: filteredClasses.length })}
+                        </Badge>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
 
               {!hasClassFilter ? (
                 <EmptyState title={t("selectClassHint")} />
@@ -652,6 +737,22 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
                 <LoadingCards />
               ) : filteredClasses.length === 0 ? (
                 <EmptyState title={t("noClasses")} />
+              ) : isMobile ? (
+                <ValidatingList validating={classesQuery.isRefreshing}>
+                  <GroupedList inset="edge">
+                    {filteredClasses.map((cls) => (
+                      <ClassRow
+                        key={cls.classId}
+                        cls={cls}
+                        grouped
+                        isFavorite={favoriteClassIds.has(cls.classId)}
+                        t={t}
+                        onSelect={actions.selectClass}
+                        onToggleFavorite={props.toggleFavoriteClass}
+                      />
+                    ))}
+                  </GroupedList>
+                </ValidatingList>
               ) : (
                 <ValidatingList
                   validating={classesQuery.isRefreshing}
@@ -673,31 +774,45 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
           )}
         </TabsContent>
 
-        <TabsContent value="room" className="mt-4">
+        <TabsContent value="room">
           {selectedRoom ? (
-            <CourseScheduleView
-              title={selectedRoom.name}
-              subtitle={selectedRoom.subtitle}
-              courses={roomScheduleQuery.data ?? []}
-              isLoading={roomScheduleQuery.isLoading}
-              isFavorite={favoriteRoomCodes.has(selectedRoom.code)}
-              onToggleFavorite={() => props.toggleFavoriteRoom(selectedRoom)}
-              snapshot={currentWeekQuery.data ?? null}
-              calendar={termCalendarQuery.data}
-              rawPeriods={periodsQuery.data ?? []}
-              clockTick={clockTick}
-              scheduleRules={scheduleRules}
-              weekOverride={weekOverride}
-              onWeekOverrideChange={actions.setWeekOverride}
-              onBack={() => actions.selectRoom(null)}
-              t={t}
-              labels={labels}
-            />
+            <div
+              key={`room-detail:${selectedRoom.code}`}
+              className="animate-in duration-250 ease-out fade-in-0 slide-in-from-right-4"
+            >
+              <CourseScheduleView
+                title={selectedRoom.name}
+                subtitle={selectedRoom.subtitle}
+                courses={roomScheduleQuery.data ?? []}
+                isLoading={roomScheduleQuery.isLoading}
+                isFavorite={favoriteRoomCodes.has(selectedRoom.code)}
+                onToggleFavorite={() => props.toggleFavoriteRoom(selectedRoom)}
+                snapshot={currentWeekQuery.data ?? null}
+                calendar={termCalendarQuery.data}
+                rawPeriods={periodsQuery.data ?? []}
+                clockTick={clockTick}
+                scheduleRules={scheduleRules}
+                weekOverride={weekOverride}
+                onWeekOverrideChange={actions.setWeekOverride}
+                onBack={() => {
+                  setRoomReturnedFromDetail(true)
+                  actions.selectRoom(null)
+                }}
+                t={t}
+                labels={labels}
+              />
+            </div>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div
+              className={cn(
+                "flex flex-col gap-4",
+                roomReturnedFromDetail &&
+                  "animate-in duration-200 ease-out fade-in-0 slide-in-from-left-3"
+              )}
+            >
               {prefs.favoriteRooms.length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <span className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
                     <Star className="size-3.5 fill-amber-400 text-amber-400" />
                     {t("favoritesRooms")}
                   </span>
@@ -706,9 +821,9 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
                       <Button
                         key={fav.code}
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
-                        className="h-7 rounded-full px-3 text-xs"
+                        className="h-7 rounded-full bg-card px-3 text-xs shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10"
                         onClick={() => actions.selectRoom(fav)}
                       >
                         {fav.name}
@@ -718,54 +833,105 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
                 </div>
               )}
 
-              <Card>
-                <CardContent className="flex flex-col gap-3 pt-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field>
-                      <FieldLabel>{t("campus")}</FieldLabel>
-                      <ResponsiveSelect
-                        value={prefs.campus}
-                        onValueChange={props.setCampus}
-                        title={t("campus")}
-                        items={[
-                          { value: FILTER_ALL, label: t("all") },
-                          ...campuses.map((item) => ({ value: item.id, label: item.name })),
-                        ]}
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel>{t("building")}</FieldLabel>
-                      <ResponsiveSelect
-                        value={prefs.building}
-                        onValueChange={props.setBuilding}
-                        title={t("building")}
-                        items={[
-                          { value: FILTER_ALL, label: t("all") },
-                          ...buildings.map((item) => ({ value: item.id, label: item.name })),
-                        ]}
-                      />
-                    </Field>
-                  </div>
-
+              {isMobile ? (
+                <div className="flex flex-col gap-2.5">
                   <div className="flex gap-2">
-                    <Input
-                      id="school-schedule-room-name"
-                      value={roomNameInput}
-                      onChange={(event) => actions.setRoomNameInput(event.target.value)}
-                      placeholder={t("roomNamePlaceholder")}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          actions.submitRoomSearch()
-                        }
-                      }}
-                    />
-                    <Button type="button" onClick={() => actions.submitRoomSearch()}>
-                      <Search data-icon="inline-start" />
+                    <div className="relative min-w-0 flex-1">
+                      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="school-schedule-room-name"
+                        value={roomNameInput}
+                        onChange={(event) => actions.setRoomNameInput(event.target.value)}
+                        placeholder={t("roomNamePlaceholder")}
+                        className="h-10 pl-9 text-sm"
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            actions.submitRoomSearch()
+                          }
+                        }}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      className="h-10 shrink-0 rounded-xl px-4"
+                      onClick={() => actions.submitRoomSearch()}
+                    >
                       {t("searchRoom")}
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
+                  <div className="grid grid-cols-2 gap-2">
+                    <ResponsiveSelect
+                      value={prefs.campus}
+                      onValueChange={props.setCampus}
+                      title={t("campus")}
+                      placeholder={t("campus")}
+                      items={[
+                        { value: FILTER_ALL, label: t("campus") },
+                        ...campuses.map((item) => ({ value: item.id, label: item.name })),
+                      ]}
+                    />
+                    <ResponsiveSelect
+                      value={prefs.building}
+                      onValueChange={props.setBuilding}
+                      title={t("building")}
+                      placeholder={t("building")}
+                      items={[
+                        { value: FILTER_ALL, label: t("building") },
+                        ...buildings.map((item) => ({ value: item.id, label: item.name })),
+                      ]}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <Card>
+                  <CardContent className="flex flex-col gap-3 pt-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel>{t("campus")}</FieldLabel>
+                        <ResponsiveSelect
+                          value={prefs.campus}
+                          onValueChange={props.setCampus}
+                          title={t("campus")}
+                          items={[
+                            { value: FILTER_ALL, label: t("all") },
+                            ...campuses.map((item) => ({ value: item.id, label: item.name })),
+                          ]}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel>{t("building")}</FieldLabel>
+                        <ResponsiveSelect
+                          value={prefs.building}
+                          onValueChange={props.setBuilding}
+                          title={t("building")}
+                          items={[
+                            { value: FILTER_ALL, label: t("all") },
+                            ...buildings.map((item) => ({ value: item.id, label: item.name })),
+                          ]}
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <Input
+                        id="school-schedule-room-name"
+                        value={roomNameInput}
+                        onChange={(event) => actions.setRoomNameInput(event.target.value)}
+                        placeholder={t("roomNamePlaceholder")}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            actions.submitRoomSearch()
+                          }
+                        }}
+                      />
+                      <Button type="button" onClick={() => actions.submitRoomSearch()}>
+                        <Search data-icon="inline-start" />
+                        {t("searchRoom")}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {!hasRoomFilter ? (
                 <EmptyState title={t("selectRoomHint")} />
@@ -773,6 +939,22 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
                 <LoadingCards />
               ) : rooms.length === 0 ? (
                 <EmptyState title={t("noRooms")} />
+              ) : isMobile ? (
+                <ValidatingList validating={roomsQuery.isRefreshing}>
+                  <GroupedList inset="edge">
+                    {rooms.map((room) => (
+                      <RoomRow
+                        key={room.code}
+                        room={room}
+                        grouped
+                        isFavorite={favoriteRoomCodes.has(room.code)}
+                        t={t}
+                        onSelect={actions.selectRoom}
+                        onToggleFavorite={props.toggleFavoriteRoom}
+                      />
+                    ))}
+                  </GroupedList>
+                </ValidatingList>
               ) : (
                 <ValidatingList
                   validating={roomsQuery.isRefreshing}

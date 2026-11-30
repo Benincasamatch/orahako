@@ -32,7 +32,13 @@ import {
   type BuildingScanStatus,
 } from "./building-scanner"
 import { freeRoomsDictionary, type FreeRoomsDictionary } from "./dictionary"
-import { FreeRoomsPage, type FreeRoomsPageInject, type FreeRoomsPageProps } from "./page"
+import {
+  FreeRoomsHeaderActions,
+  FreeRoomsPage,
+  type FreeRoomsHeaderActionsInject,
+  type FreeRoomsPageInject,
+  type FreeRoomsPageProps,
+} from "./page"
 import {
   FILTER_ALL,
   freeRoomsPrefsStore,
@@ -80,6 +86,7 @@ export type {
 
 const FREE_ROOMS_INJECT = [
   "ui",
+  "slots",
   "router",
   "i18n",
   "storage",
@@ -104,7 +111,7 @@ export const freeRoomsPlugin = definePlugin({
   manifest: freeRoomsManifest,
   inject: FREE_ROOMS_INJECT,
   apply(ctx) {
-    const { ui, router, i18n, storage, provider, session, query, http } = ctx
+    const { ui, slots, router, i18n, storage, provider, session, query, http } = ctx
     i18n.register(freeRoomsDictionary)
     for (const [feature, policy] of Object.entries(FREE_ROOMS_QUERY_POLICIES)) {
       query.registerPolicy(feature, policy)
@@ -260,19 +267,23 @@ export const freeRoomsPlugin = definePlugin({
           return requireSlice(activeProvider, "schoolSchedule").getSchoolClassroomSchedule(code)
         },
         // One scan is N classroom requests; surfaced as a single task so it
-        // survives leaving the page and shows done/total in the top bar.
+        // survives leaving the page and shows done/total in the top bar matching
+        // the in-page progress bar.
         activity: (() => {
           let task: NetworkTaskHandle | undefined
           return {
-            planned: (toFetch) => {
+            planned: (total, initialDone = 0) => {
               task = http.activity.beginTask({
                 label: i18n.translate(
                   FREE_ROOMS_PLUGIN_ID,
                   "scanningTask",
                   i18n.locale.getSnapshot()
                 ),
-                total: toFetch,
+                total,
               })
+              for (let i = 0; i < initialDone; i += 1) {
+                task.report("ok")
+              }
             },
             settled: (outcome) => task?.report(outcome),
             abandoned: () => {
@@ -296,6 +307,44 @@ export const freeRoomsPlugin = definePlugin({
       }
       return true
     })
+
+    const refreshCurrentBuilding = (): void => {
+      const prefs = prefsStore.source.getSnapshot()
+      const rooms = roomsSource.getSnapshot().data ?? []
+      if (prefs.building === FILTER_ALL || rooms.length === 0) return
+      const schoolId = provider.state.getSnapshot().schoolId ?? "unknown"
+      const semester =
+        currentWeekSource.getSnapshot().data?.semester ??
+        termCalendarSource.getSnapshot().data?.semester ??
+        "current"
+      triggerBuildingScan({
+        scopeKey: `${schoolId}:${semester}:${prefs.building}`,
+        rooms,
+        forceRefresh: true,
+      })
+    }
+
+    slots.inject("shell.header.actions", () =>
+      slots.register(
+        {
+          id: "free-rooms-header-actions",
+          slot: "shell.header.actions",
+          dictionary: freeRoomsDictionary,
+          store: viewStore,
+          inject: (): FreeRoomsHeaderActionsInject => ({
+            hooks: {
+              location: router.current,
+              prefs: prefsStore.source,
+              scan: scanner.state,
+              rooms: roomsSource,
+            },
+            pluginId: FREE_ROOMS_PLUGIN_ID,
+            refreshBuilding: refreshCurrentBuilding,
+          }),
+        },
+        FreeRoomsHeaderActions
+      )
+    )
 
     ui.registerPage(
       {

@@ -547,7 +547,7 @@ describe("BuildingScheduleScanner concurrency, caching & cancellation", () => {
     const storage = createMemoryStorage()
     const events: string[] = []
     const activity = {
-      planned: (toFetch: number) => events.push(`planned:${toFetch}`),
+      planned: (total: number, initialDone = 0) => events.push(`planned:${initialDone}/${total}`),
       settled: (outcome: "ok" | "error") => events.push(`settled:${outcome}`),
       abandoned: () => events.push("abandoned"),
     }
@@ -564,8 +564,8 @@ describe("BuildingScheduleScanner concurrency, caching & cancellation", () => {
       concurrency: 1,
       activity,
     })
-    // Planned for the two fetchable rooms; one ok, one error; nothing abandoned.
-    expect(events.filter((e) => !e.startsWith("settled")).sort()).toEqual(["planned:2"])
+    // Planned with total=3, initialDone=1 (RM-305 unscheduled); two fetched (1 ok, 1 error).
+    expect(events.filter((e) => !e.startsWith("settled")).sort()).toEqual(["planned:1/3"])
     expect(events.filter((e) => e.startsWith("settled")).sort()).toEqual([
       "settled:error",
       "settled:ok",
@@ -580,7 +580,7 @@ describe("BuildingScheduleScanner concurrency, caching & cancellation", () => {
       fetchRoomSchedule: async () => [],
       activity,
     })
-    expect(events.filter((e) => e.startsWith("planned"))).toEqual(["planned:1"])
+    expect(events.filter((e) => e.startsWith("planned"))).toEqual(["planned:2/3"])
     events.length = 0
     await scanner.scanBuilding({
       scopeKey: "ysu:2026-2027-1:act",
@@ -613,7 +613,7 @@ describe("BuildingScheduleScanner concurrency, caching & cancellation", () => {
     await first
     // The first scan yields at hydration before planning, so the second simply
     // replaces it: one plan, two settled requests, nothing ever abandoned.
-    expect(events).toEqual(["planned:2", "settled:ok", "settled:ok"])
+    expect(events).toEqual(["planned:1/3", "settled:ok", "settled:ok"])
 
     // A scan that already planned and is then reset (user leaves the page)
     // reports `abandoned` exactly once.
@@ -629,12 +629,12 @@ describe("BuildingScheduleScanner concurrency, caching & cancellation", () => {
       concurrency: 1,
       activity,
     })
-    await vi.waitFor(() => expect(events).toEqual(["planned:2"]))
+    await vi.waitFor(() => expect(events).toEqual(["planned:1/3"]))
     scanner.reset()
-    expect(events).toEqual(["planned:2", "abandoned"])
+    expect(events).toEqual(["planned:1/3", "abandoned"])
     letGo()
     await pending
-    expect(events).toEqual(["planned:2", "abandoned"])
+    expect(events).toEqual(["planned:1/3", "abandoned"])
     scanner.dispose()
   })
 })

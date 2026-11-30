@@ -23,8 +23,6 @@ import type {
 } from "@orahako/sdk"
 import {
   Button,
-  Card,
-  CardContent,
   cn,
   type CSSCustomProperties,
   Empty,
@@ -155,19 +153,37 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
 
   const showFallback = profileId === null && summary.length === 0 && content.length === 0
 
+  const singleInlineSummary = summary.length === 1 && profileId !== null
+
   const inlineSummaries =
     summary.length > 0 ? (
-      <CardContent
-        data-overview-inline=""
-        className={cn("grid gap-x-3 gap-y-4", profileId !== null && "border-t pt-3")}
-        style={{ gridTemplateColumns: `repeat(${Math.min(3, summary.length)}, minmax(0, 1fr))` }}
-      >
-        {summary.map(({ id, node }) => (
-          <div key={id} data-overview-widget={id} className="min-w-0">
-            {node}
+      singleInlineSummary ? (
+        <div data-overview-inline="pill" className="shrink-0 pr-2.5 text-right">
+          <div
+            key={summary[0].id}
+            data-overview-widget={summary[0].id}
+            className="min-w-0 [&_[data-overview-summary-item]]:items-end"
+          >
+            {summary[0].node}
           </div>
-        ))}
-      </CardContent>
+        </div>
+      ) : (
+        <div
+          data-overview-inline=""
+          className="grid divide-x divide-border/60 py-1"
+          style={{ gridTemplateColumns: `repeat(${Math.min(3, summary.length)}, minmax(0, 1fr))` }}
+        >
+          {summary.map(({ id, node }, index) => (
+            <div
+              key={id}
+              data-overview-widget={id}
+              className={cn("min-w-0 px-3", index === 0 && "pl-0")}
+            >
+              {node}
+            </div>
+          ))}
+        </div>
+      )
     ) : null
 
   const profileNode = profileId
@@ -186,16 +202,16 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
   }
 
   return (
-    <div data-overview-root="" className="flex min-w-0 flex-col gap-4">
+    <div data-overview-root="" className="flex min-w-0 flex-col gap-5 md:gap-4">
       {compact ? (
-        <>
+        <div className="flex min-w-0 flex-col gap-3">
           {profileNode && (
             <div data-overview-widget={profileNode.id} className="min-w-0">
               {profileNode.node}
             </div>
           )}
-          {!profileNode && inlineSummaries && <Card>{inlineSummaries}</Card>}
-        </>
+          {!profileNode && inlineSummaries}
+        </div>
       ) : (
         (profileNode !== null || summary.length > 0) && (
           <div
@@ -251,7 +267,7 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
 
       {showFallback && (
         <div data-overview-fallback="">
-          <Empty className="border py-12">
+          <Empty className="py-12">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <LayoutDashboard />

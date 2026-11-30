@@ -19,14 +19,13 @@ import {
   Badge,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   EmptyState,
   FilterChips,
   FilterDrawer,
   FilterOptionList,
+  GroupedList,
   LoadingCards,
+  SettingsSection,
   Skeleton,
   Tabs,
   TabsContent,
@@ -120,47 +119,45 @@ function ResultPanel({
       </Card>
 
       {indicators.length > 0 && (
-        <>
-          <h3 className="text-sm font-medium text-muted-foreground">
-            {t("comprehensive.indicatorsTitle")}
-          </h3>
-          {indicators.map((ind, idx) => {
-            const rank = result.indicators.find((item) => item.name === ind.name)?.rank
-            return (
-              <Card key={`${ind.name}-${idx}`}>
-                <CardHeader>
+        <SettingsSection title={t("comprehensive.indicatorsTitle")}>
+          <GroupedList inset="edge">
+            {indicators.map((ind, idx) => {
+              const rank = result.indicators.find((item) => item.name === ind.name)?.rank
+              const meta = [
+                rank ? `${t("comprehensive.rank")}: ${rank}` : "",
+                ind.maxScore ? `${t("comprehensive.maxScore")}: ${ind.maxScore}` : "",
+                ind.proportion ? `${t("comprehensive.proportion")}: ${ind.proportion}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
+              return (
+                <div key={`${ind.name}-${idx}`} className="flex flex-col gap-1 px-4 py-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <CardTitle className="text-base">{ind.name}</CardTitle>
-                      <CardDescription>
-                        {[
-                          rank ? `${t("comprehensive.rank")}: ${rank}` : "",
-                          ind.maxScore ? `${t("comprehensive.maxScore")}: ${ind.maxScore}` : "",
-                          ind.proportion
-                            ? `${t("comprehensive.proportion")}: ${ind.proportion}`
-                            : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </CardDescription>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] leading-snug font-semibold text-foreground">
+                        {ind.name}
+                      </div>
+                      {meta && <div className="mt-0.5 text-xs text-muted-foreground">{meta}</div>}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="text-lg font-semibold tabular-nums">{ind.score || "-"}</span>
+                      <span className="text-base leading-none font-bold text-foreground tabular-nums">
+                        {ind.score || "-"}
+                      </span>
                       {ind.categoryDisplay && (
-                        <Badge variant="outline">{ind.categoryDisplay}</Badge>
+                        <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                          {ind.categoryDisplay}
+                        </Badge>
                       )}
                     </div>
                   </div>
-                </CardHeader>
-                {ind.description && (
-                  <CardContent className="text-sm text-muted-foreground">
-                    {ind.description}
-                  </CardContent>
-                )}
-              </Card>
-            )
-          })}
-        </>
+                  {ind.description && (
+                    <p className="text-xs text-muted-foreground">{ind.description}</p>
+                  )}
+                </div>
+              )
+            })}
+          </GroupedList>
+        </SettingsSection>
       )}
     </div>
   )

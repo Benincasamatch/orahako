@@ -12,11 +12,6 @@ import type { DerivedComponentProps, ObservableSource, SlotComponent } from "@or
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -25,10 +20,12 @@ import {
   DialogTitle,
   EmptyState,
   FilterChips,
+  GroupedList,
   LoadingCards,
   Skeleton,
   Spinner,
   Tabs,
+  TabsContent,
   TabsList,
   TabsTrigger,
   useErrorToast,
@@ -168,90 +165,100 @@ export const MakeupExamsPage: SlotComponent<MakeupExamsPageProps> = (props) => {
               setTab(val)
             }
           }}
+          className="gap-4"
         >
           <TabsList className="w-full">
             <TabsTrigger value="available">{t("makeupExams.availableTab")}</TabsTrigger>
             <TabsTrigger value="registered">{t("makeupExams.registeredTab")}</TabsTrigger>
           </TabsList>
+
+          <TabsContent value={tab} className="mt-0">
+            {loading && courses.length === 0 ? (
+              <LoadingCards className="h-28" />
+            ) : courses.length === 0 ? (
+              <EmptyState
+                title={
+                  tab === "available" ? t("makeupExams.noAvailable") : t("makeupExams.noRegistered")
+                }
+              />
+            ) : (
+              <ValidatingList validating={coursesQuery.isRefreshing}>
+                <GroupedList inset="edge">
+                  {courses.map((course, idx) => {
+                    const meta = [course.code, course.examSeq].filter(Boolean).join(" · ")
+                    const metrics = [
+                      course.credit ? `${t("makeupExams.credit")}: ${course.credit}` : "",
+                      course.hours ? `${t("makeupExams.hours")}: ${course.hours}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                    return (
+                      <div
+                        key={`${course.taskId || course.code || course.name}-${idx}`}
+                        data-makeup-course={course.name}
+                        className="flex flex-col gap-1.5 px-4 py-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[15px] leading-snug font-semibold text-foreground">
+                              {course.name}
+                            </div>
+                            {meta && (
+                              <div className="mt-0.5 text-xs text-muted-foreground">{meta}</div>
+                            )}
+                          </div>
+                          {course.status && (
+                            <Badge
+                              variant={tab === "registered" ? "default" : "secondary"}
+                              className="shrink-0"
+                            >
+                              {course.status}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                          {metrics && <span>{metrics}</span>}
+                          {course.department && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <School className="size-3.5 shrink-0" />
+                              {course.department}
+                            </span>
+                          )}
+                          {(course.signupStart || course.signupEnd) && (
+                            <span className="inline-flex items-center gap-1.5 tabular-nums">
+                              <Clock className="size-3.5 shrink-0" />
+                              {formatTimeRange(course.signupStart, course.signupEnd)}
+                            </span>
+                          )}
+                          {course.note && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <FilePenLine className="size-3.5 shrink-0" />
+                              {course.note}
+                            </span>
+                          )}
+                        </div>
+                        {tab === "available" &&
+                          course.taskId &&
+                          (course.batchId || effectiveBatchId) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              data-makeup-signup-trigger={course.taskId}
+                              className="mt-1 self-start"
+                              onClick={() => setSignupTarget(course)}
+                            >
+                              {t("makeupExams.signup")}
+                            </Button>
+                          )}
+                      </div>
+                    )
+                  })}
+                </GroupedList>
+              </ValidatingList>
+            )}
+          </TabsContent>
         </Tabs>
       )}
-
-      {batches.length > 0 &&
-        (loading && courses.length === 0 ? (
-          <LoadingCards className="h-28" />
-        ) : courses.length === 0 ? (
-          <EmptyState
-            title={
-              tab === "available" ? t("makeupExams.noAvailable") : t("makeupExams.noRegistered")
-            }
-          />
-        ) : (
-          <ValidatingList validating={coursesQuery.isRefreshing} className="flex flex-col gap-4">
-            {courses.map((course, idx) => (
-              <Card
-                key={`${course.taskId || course.code || course.name}-${idx}`}
-                data-makeup-course={course.name}
-              >
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base">{course.name}</CardTitle>
-                    {course.status && (
-                      <Badge variant={tab === "registered" ? "default" : "secondary"}>
-                        {course.status}
-                      </Badge>
-                    )}
-                  </div>
-                  <CardDescription>
-                    {[course.code, course.examSeq].filter(Boolean).join(" · ")}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
-                    {course.credit && (
-                      <span>
-                        {t("makeupExams.credit")}: {course.credit}
-                      </span>
-                    )}
-                    {course.hours && (
-                      <span>
-                        {t("makeupExams.hours")}: {course.hours}
-                      </span>
-                    )}
-                  </div>
-                  {course.department && (
-                    <div className="flex items-center gap-2">
-                      <School className="size-4 shrink-0 text-muted-foreground" />
-                      <span>{course.department}</span>
-                    </div>
-                  )}
-                  {(course.signupStart || course.signupEnd) && (
-                    <div className="flex items-center gap-2">
-                      <Clock className="size-4 shrink-0 text-muted-foreground" />
-                      <span>{formatTimeRange(course.signupStart, course.signupEnd)}</span>
-                    </div>
-                  )}
-                  {course.note && (
-                    <div className="flex items-center gap-2">
-                      <FilePenLine className="size-4 shrink-0 text-muted-foreground" />
-                      <span>{course.note}</span>
-                    </div>
-                  )}
-                  {tab === "available" && course.taskId && (course.batchId || effectiveBatchId) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      data-makeup-signup-trigger={course.taskId}
-                      className="mt-1 self-start"
-                      onClick={() => setSignupTarget(course)}
-                    >
-                      {t("makeupExams.signup")}
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </ValidatingList>
-        ))}
 
       <Dialog
         open={signupTarget !== null}

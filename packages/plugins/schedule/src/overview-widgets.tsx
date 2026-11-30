@@ -39,7 +39,9 @@ import {
   CardTitle,
   cn,
   Progress,
+  SectionCard,
   Skeleton,
+  useIsMobile,
 } from "@orahako/ui-primitives"
 import type { ScheduleDictionary } from "./dictionary"
 import { CourseActivityModal, CourseSigninModal, type MobileLessonBridge } from "./modals"
@@ -366,10 +368,17 @@ export const CourseProgressWidget: SlotComponent<CourseProgressWidgetProps> = (p
     !activeItem
 
   return (
-    <Card data-overview-wide="" data-overview-course-progress="">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2">
-          <Clock className="size-4 text-primary" />
+    <Card data-overview-wide="" data-overview-course-progress="" className="gap-3 py-4">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-5">
+        <CardTitle className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {activeItem?.ongoing ? (
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60 opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-primary" />
+            </span>
+          ) : (
+            <Clock className="size-3.5 text-muted-foreground" />
+          )}
           {t(
             activeItem?.ongoing
               ? activeItem.isEvent
@@ -379,7 +388,10 @@ export const CourseProgressWidget: SlotComponent<CourseProgressWidgetProps> = (p
           )}
         </CardTitle>
         {activeItem && (
-          <Badge variant={activeItem.ongoing ? "default" : "secondary"}>
+          <Badge
+            variant={activeItem.ongoing ? "default" : "secondary"}
+            className="rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums"
+          >
             {t(activeItem.ongoing ? "overview.remaining" : "overview.startsIn", {
               time: formatCountdown(
                 activeItem.ongoing
@@ -390,7 +402,7 @@ export const CourseProgressWidget: SlotComponent<CourseProgressWidgetProps> = (p
           </Badge>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-5">
         <OverviewScheduleQueryState queries={queries} t={t}>
           {noLiveWeek && (
             <p className="text-sm text-muted-foreground">
@@ -398,17 +410,19 @@ export const CourseProgressWidget: SlotComponent<CourseProgressWidgetProps> = (p
             </p>
           )}
           {activeItem && (
-            <div className="flex flex-col gap-2">
-              <a
-                href={props.scheduleHref}
-                onClick={(event) => handleSpaClick(event, props.openSchedule)}
-                className="rounded-sm text-lg font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {activeItem.title}
-              </a>
-              {activeItem.detail && (
-                <p className="text-sm text-muted-foreground">{activeItem.detail}</p>
-              )}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
+                <a
+                  href={props.scheduleHref}
+                  onClick={(event) => handleSpaClick(event, props.openSchedule)}
+                  className="rounded-sm text-xl leading-snug font-bold tracking-tight outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {activeItem.title}
+                </a>
+                {activeItem.detail && (
+                  <p className="text-sm text-muted-foreground">{activeItem.detail}</p>
+                )}
+              </div>
               {activeItem.ongoing && (
                 <Progress
                   aria-label={t("overview.ongoingNow")}
@@ -421,11 +435,11 @@ export const CourseProgressWidget: SlotComponent<CourseProgressWidgetProps> = (p
                         100
                     )
                   )}
-                  className="h-1.5"
+                  className="h-2"
                 />
               )}
-              <p className="text-xs text-muted-foreground">
-                {formatMinutesClock(activeItem.range[0])} -{" "}
+              <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                {formatMinutesClock(activeItem.range[0])} –{" "}
                 {formatMinutesClock(activeItem.range[1])}
               </p>
             </div>
@@ -458,6 +472,7 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
   const termCalendarQuery = props.useTermCalendar()
   const periodsQuery = props.usePeriods()
   const patchesState = useStore()
+  const compact = useIsMobile()
   const timeZone = providerSnap.provider?.slices.timetable?.scheduleRules?.timeZone
 
   const [activityCourse, setActivityCourse] = useState<Course | null>(null)
@@ -599,133 +614,156 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
     setActivityOpen(true)
   }
 
+  const listContent = (
+    <OverviewScheduleQueryState queries={[scheduleQuery, currentWeekQuery]} t={t}>
+      {noLiveWeek ? (
+        <p className="text-sm text-muted-foreground">{t("overview.queryState.unavailableShort")}</p>
+      ) : unifiedTodayItems.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("overview.noCoursesToday")}</p>
+      ) : (
+        <div className="flex flex-col divide-y divide-border/60">
+          {unifiedTodayItems.map((item) => {
+            if (item.kind === "course") {
+              const { course, range } = item
+              const isCurrent = course === overview.currentCourse
+              const isPast =
+                !isCurrent && isCoursePast(course, overview.nowMinutes, overview.timeMap)
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => openCourse(course)}
+                  className={cn(
+                    "flex w-full cursor-pointer items-center gap-3.5 px-0 py-3.5 text-left transition-colors outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring",
+                    isPast && "opacity-55"
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "w-1 shrink-0 self-stretch rounded-full",
+                      isCurrent ? "bg-primary" : isPast ? "bg-border/70" : "bg-foreground/20"
+                    )}
+                  />
+                  {range && (
+                    <span className="flex w-11 shrink-0 flex-col gap-0.5 font-mono text-xs leading-tight text-muted-foreground tabular-nums">
+                      <span className="font-medium text-foreground">
+                        {formatMinutesClock(range[0])}
+                      </span>
+                      <span>{formatMinutesClock(range[1])}</span>
+                    </span>
+                  )}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-center gap-1.5 truncate text-sm font-medium">
+                      {course.deliveryMode === "online" && (
+                        <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                          {t("schedule.onlineTag")}
+                        </Badge>
+                      )}
+                      <span className="truncate">{course.name}</span>
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {[course.teacher, course.classroom].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <Badge
+                    variant="ghost"
+                    className={cn(
+                      "shrink-0 px-0 text-xs font-normal text-muted-foreground hover:bg-transparent",
+                      isCurrent && "font-semibold text-primary"
+                    )}
+                  >
+                    {isCurrent
+                      ? t("overview.ongoingNow")
+                      : t("overview.sectionRange", {
+                          start: courseStartSection(course),
+                          end: courseEndSection(course),
+                        })}
+                  </Badge>
+                </button>
+              )
+            }
+
+            const { entry, range } = item
+            const isCurrent =
+              range !== null && overview.nowMinutes >= range[0] && overview.nowMinutes < range[1]
+            const isPast = range !== null && !isCurrent && overview.nowMinutes >= range[1]
+            return (
+              <a
+                key={item.key}
+                href={props.scheduleHref}
+                onClick={(event) => handleSpaClick(event, props.openSchedule)}
+                className={cn(
+                  "flex w-full items-center gap-3.5 px-0 py-3.5 text-left transition-colors outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring",
+                  isPast && "opacity-55"
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "w-1 shrink-0 self-stretch rounded-full",
+                    isCurrent ? "bg-primary" : isPast ? "bg-border/70" : "bg-foreground/20"
+                  )}
+                />
+                {range && (
+                  <span className="flex w-11 shrink-0 flex-col gap-0.5 font-mono text-xs leading-tight text-muted-foreground tabular-nums">
+                    <span className="font-medium text-foreground">
+                      {formatMinutesClock(range[0])}
+                    </span>
+                    <span>{formatMinutesClock(range[1])}</span>
+                  </span>
+                )}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-sm font-medium">{entry.title}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {[entry.subtitle, entry.location].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <Badge
+                  variant="ghost"
+                  className={cn(
+                    "shrink-0 px-0 text-xs font-normal text-muted-foreground hover:bg-transparent",
+                    isCurrent && "font-semibold text-primary"
+                  )}
+                >
+                  {isCurrent
+                    ? t("overview.ongoingEventNow")
+                    : entry.badge || t("schedule.personalTag")}
+                </Badge>
+              </a>
+            )
+          })}
+        </div>
+      )}
+    </OverviewScheduleQueryState>
+  )
+
   return (
     <>
-      <Card data-overview-today-courses="">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium">
-            <BookOpen className="size-4 text-muted-foreground" />
-            {t("overview.todayCourses.title")}
-          </CardTitle>
+      <SectionCard
+        data-overview-today-courses=""
+        compact={compact}
+        title={t("overview.todayCourses.title")}
+        icon={<BookOpen className="size-4 text-muted-foreground" />}
+        action={
           <a
             href={props.scheduleHref}
             aria-label={t("navTitle")}
             onClick={(event) => handleSpaClick(event, props.openSchedule)}
-            className="rounded-sm p-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronRight className="size-4" />
-          </a>
-        </CardHeader>
-        <CardContent className="px-5">
-          <OverviewScheduleQueryState queries={[scheduleQuery, currentWeekQuery]} t={t}>
-            {noLiveWeek ? (
-              <p className="text-sm text-muted-foreground">
-                {t("overview.queryState.unavailableShort")}
-              </p>
-            ) : unifiedTodayItems.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("overview.noCoursesToday")}</p>
-            ) : (
-              <div className="flex flex-col divide-y divide-border/70">
-                {unifiedTodayItems.map((item) => {
-                  if (item.kind === "course") {
-                    const { course, range } = item
-                    const isCurrent = course === overview.currentCourse
-                    const isPast =
-                      !isCurrent && isCoursePast(course, overview.nowMinutes, overview.timeMap)
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => openCourse(course)}
-                        className={cn(
-                          "flex w-full cursor-pointer items-center gap-4 px-0 py-4 text-left transition-colors outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring",
-                          isPast && "text-muted-foreground"
-                        )}
-                      >
-                        {range && (
-                          <span className="flex w-12 shrink-0 flex-col gap-1 font-mono text-xs leading-tight text-muted-foreground tabular-nums">
-                            <span className="text-foreground">{formatMinutesClock(range[0])}</span>
-                            <span>{formatMinutesClock(range[1])}</span>
-                          </span>
-                        )}
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="flex items-center gap-1.5 truncate text-sm font-medium">
-                            {course.deliveryMode === "online" && (
-                              <Badge variant="outline" className="h-4 px-1 text-[10px]">
-                                {t("schedule.onlineTag")}
-                              </Badge>
-                            )}
-                            <span className="truncate">{course.name}</span>
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {[course.teacher, course.classroom].filter(Boolean).join(" · ")}
-                          </span>
-                        </span>
-                        <Badge
-                          variant="ghost"
-                          className={cn(
-                            "shrink-0 px-0 font-normal text-muted-foreground hover:bg-transparent",
-                            isCurrent && "font-medium text-primary"
-                          )}
-                        >
-                          {isCurrent
-                            ? t("overview.ongoingNow")
-                            : t("overview.sectionRange", {
-                                start: courseStartSection(course),
-                                end: courseEndSection(course),
-                              })}
-                        </Badge>
-                      </button>
-                    )
-                  }
-
-                  const { entry, range } = item
-                  const isCurrent =
-                    range !== null &&
-                    overview.nowMinutes >= range[0] &&
-                    overview.nowMinutes < range[1]
-                  const isPast = range !== null && !isCurrent && overview.nowMinutes >= range[1]
-                  return (
-                    <a
-                      key={item.key}
-                      href={props.scheduleHref}
-                      onClick={(event) => handleSpaClick(event, props.openSchedule)}
-                      className={cn(
-                        "flex w-full items-center gap-4 px-0 py-4 text-left transition-colors outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring",
-                        isPast && "text-muted-foreground"
-                      )}
-                    >
-                      {range && (
-                        <span className="flex w-12 shrink-0 flex-col gap-1 font-mono text-xs leading-tight text-muted-foreground tabular-nums">
-                          <span className="text-foreground">{formatMinutesClock(range[0])}</span>
-                          <span>{formatMinutesClock(range[1])}</span>
-                        </span>
-                      )}
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate text-sm font-medium">{entry.title}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {[entry.subtitle, entry.location].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                      <Badge
-                        variant="ghost"
-                        className={cn(
-                          "shrink-0 px-0 font-normal text-muted-foreground hover:bg-transparent",
-                          isCurrent && "font-medium text-primary"
-                        )}
-                      >
-                        {isCurrent
-                          ? t("overview.ongoingEventNow")
-                          : entry.badge || t("schedule.personalTag")}
-                      </Badge>
-                    </a>
-                  )
-                })}
-              </div>
+            className={cn(
+              "flex items-center gap-0.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              compact
+                ? "text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                : "p-2 hover:bg-muted"
             )}
-          </OverviewScheduleQueryState>
-        </CardContent>
-      </Card>
+          >
+            {compact && <span>{t("navTitle")}</span>}
+            <ChevronRight className={compact ? "size-3.5" : "size-4"} />
+          </a>
+        }
+      >
+        {listContent}
+      </SectionCard>
 
       <CourseActivityModal
         course={activityCourse}

@@ -83,14 +83,20 @@ import {
   CardHeader,
   CardTitle,
   cn,
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  FilterDrawer,
   FilterTrigger,
+  GroupedList,
+  GroupedListItem,
   Input,
   ResponsiveModal,
   ResponsiveModalBody,
@@ -99,9 +105,12 @@ import {
   ResponsiveModalFooter,
   ResponsiveModalHeader,
   ResponsiveModalTitle,
+  SettingsSection,
   Skeleton,
   Spinner,
   Switch,
+  ToggleGroup,
+  ToggleGroupItem,
   useBackHandler,
   useIsMobile,
 } from "@orahako/ui-primitives"
@@ -1414,11 +1423,19 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                   </AlertDescription>
                 </Alert>
               )}
-              {editing && (
-                <p className="shrink-0 border-b border-border/60 bg-muted/40 px-3 py-1.5 text-center text-xs text-muted-foreground">
-                  {t("scheduleEditor.dragHint")}
-                </p>
-              )}
+              <div
+                aria-hidden={!editing}
+                className={cn(
+                  "grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  editing ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                )}
+              >
+                <div className="overflow-hidden">
+                  <p className="border-b border-border/50 bg-muted/45 px-3 py-1.5 text-center text-xs text-muted-foreground">
+                    {t("scheduleEditor.dragHint")}
+                  </p>
+                </div>
+              </div>
               <ScheduleMobile
                 courses={courses}
                 overlayEntries={overlayEntries}
@@ -1449,11 +1466,19 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
           ) : (
             <Card>
               <CardContent className="pt-6">
-                {editing && (
-                  <p className="mb-3 rounded-md bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
-                    {t("scheduleEditor.dragHint")}
-                  </p>
-                )}
+                <div
+                  aria-hidden={!editing}
+                  className={cn(
+                    "grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    editing ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <p className="mb-3 rounded-xl bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
+                      {t("scheduleEditor.dragHint")}
+                    </p>
+                  </div>
+                </div>
                 <ScheduleTablet
                   courses={filteredCourses}
                   overlayEntries={overlayEntries}
@@ -1611,7 +1636,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
           <ResponsiveModalHeader>
             <ResponsiveModalTitle>{t("schedule.weekPickerTitle")}</ResponsiveModalTitle>
           </ResponsiveModalHeader>
-          <ResponsiveModalBody className="flex min-w-0 flex-col gap-4">
+          <ResponsiveModalBody className="flex min-w-0 flex-col gap-4" drawerClassName="pt-2 pb-6">
             {isStandalone ? (
               <div className="flex items-center justify-center gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => shiftWeek(-1)}>
@@ -1681,7 +1706,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
             )}
 
             {hasAcademicTimetable && (
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <div className="flex flex-col gap-2 border-t border-border/60 pt-4">
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("schedule.termLabel")}
                 </span>
@@ -1712,182 +1737,171 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
         </ResponsiveModalContent>
       </ResponsiveModal>
 
-      <FilterDrawer
-        open={menuOpen}
-        onOpenChange={actions.setMenuOpen}
-        title={t("schedule.moreMenu")}
-      >
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border bg-card">
-            <button
-              type="button"
-              onClick={() => {
-                actions.setMenuOpen(false)
-                actions.setWeekPickerOpen(true)
-              }}
-              className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted"
-            >
-              <Calendar className="size-4 text-muted-foreground" />
-              <span className="flex-1">{t("schedule.weekPickerTitle")}</span>
-              <span className="text-xs text-muted-foreground">
-                {isStandalone
-                  ? t("schedule.today")
-                  : t("schedule.weekShort", { week: selectedWeek || 1 })}
-              </span>
-              <ChevronRight className="size-4 text-muted-foreground/70" />
-            </button>
-            {hasAcademicTimetable && (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void handleRefreshSchedule()}
-                className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={cn("size-4 text-muted-foreground", loading && "animate-spin")}
-                />
-                <span className="flex-1">{t("schedule.refreshSchedule")}</span>
-                {semester && <span className="text-xs text-muted-foreground">{semester}</span>}
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="px-1 text-xs font-medium text-muted-foreground">
-              {t("schedule.manageSectionView")}
-            </span>
-            <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border bg-card">
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <span className="flex items-center gap-3 text-sm">
-                  {settings.compactMode ? (
-                    <Grid3x3 className="size-4 text-muted-foreground" />
-                  ) : (
-                    <Grid3x2 className="size-4 text-muted-foreground" />
-                  )}
-                  {t("schedule.compactHint")}
-                </span>
-                <Switch
-                  aria-label={t("schedule.compactHint")}
-                  checked={settings.compactMode}
-                  onCheckedChange={(checked) => props.setCompactMode(checked)}
-                />
-              </div>
-              {hasAcademicTimetable && (
-                <button
-                  type="button"
-                  disabled={!canEdit}
-                  onClick={() => {
-                    actions.setMenuOpen(false)
-                    enterEditor()
-                  }}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted disabled:opacity-40"
-                >
-                  <Pencil className="size-4 text-muted-foreground" />
-                  <span className="flex-1">{t("schedule.manageDragAdjust")}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={!activeScope}
+      <Drawer open={menuOpen} onOpenChange={actions.setMenuOpen}>
+        <DrawerContent>
+          <DrawerHeader className="pb-2.5">
+            <DrawerTitle>{t("schedule.moreMenu")}</DrawerTitle>
+            <DrawerDescription className="sr-only">{t("schedule.moreMenu")}</DrawerDescription>
+          </DrawerHeader>
+          <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-1 pb-6">
+            <GroupedList inset="icon">
+              <GroupedListItem
+                icon={<Calendar className="size-4" />}
+                title={t("schedule.weekPickerTitle")}
+                trailing={
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {isStandalone
+                      ? t("schedule.today")
+                      : t("schedule.weekShort", { week: selectedWeek || 1 })}
+                  </span>
+                }
+                chevron
                 onClick={() => {
                   actions.setMenuOpen(false)
-                  openManager()
+                  actions.setWeekPickerOpen(true)
                 }}
-                className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted disabled:opacity-40"
-              >
-                <History className="size-4 text-muted-foreground" />
-                <span className="flex-1">{t("schedule.manageRecords")}</span>
-                {totalCustomizationCount > 0 && (
-                  <Badge variant="secondary">{totalCustomizationCount}</Badge>
+              />
+              {hasAcademicTimetable && (
+                <GroupedListItem
+                  icon={<RefreshCw className={cn("size-4", loading && "animate-spin")} />}
+                  title={t("schedule.refreshSchedule")}
+                  trailing={
+                    semester ? (
+                      <span className="text-xs text-muted-foreground tabular-nums">{semester}</span>
+                    ) : undefined
+                  }
+                  disabled={loading}
+                  onClick={() => void handleRefreshSchedule()}
+                />
+              )}
+            </GroupedList>
+
+            <SettingsSection title={t("schedule.manageSectionView")}>
+              <GroupedList inset="icon">
+                <GroupedListItem
+                  icon={
+                    settings.compactMode ? (
+                      <Grid3x3 className="size-4" />
+                    ) : (
+                      <Grid3x2 className="size-4" />
+                    )
+                  }
+                  title={t("schedule.compactHint")}
+                  trailing={
+                    <Switch
+                      aria-label={t("schedule.compactHint")}
+                      checked={settings.compactMode}
+                      onCheckedChange={(checked) => props.setCompactMode(checked)}
+                    />
+                  }
+                />
+                {hasAcademicTimetable && (
+                  <GroupedListItem
+                    icon={<Pencil className="size-4" />}
+                    title={t("schedule.manageDragAdjust")}
+                    disabled={!canEdit}
+                    chevron
+                    onClick={() => {
+                      actions.setMenuOpen(false)
+                      enterEditor()
+                    }}
+                  />
                 )}
-              </button>
-              {hasAcademicTimetable && (
-                <button
-                  type="button"
-                  disabled={!effective.ready}
+                <GroupedListItem
+                  icon={<History className="size-4" />}
+                  title={t("schedule.manageRecords")}
+                  trailing={
+                    totalCustomizationCount > 0 ? (
+                      <Badge variant="secondary" className="rounded-full">
+                        {totalCustomizationCount}
+                      </Badge>
+                    ) : undefined
+                  }
+                  disabled={!activeScope}
+                  chevron
                   onClick={() => {
                     actions.setMenuOpen(false)
-                    actions.setShowOriginal(true)
+                    openManager()
                   }}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted disabled:opacity-40"
-                >
-                  <Eye className="size-4 text-muted-foreground" />
-                  <span className="flex-1">{t("scheduleEditor.showOriginal")}</span>
-                </button>
-              )}
-            </div>
-          </div>
+                />
+                {hasAcademicTimetable && (
+                  <GroupedListItem
+                    icon={<Eye className="size-4" />}
+                    title={t("scheduleEditor.showOriginal")}
+                    disabled={!effective.ready}
+                    chevron
+                    onClick={() => {
+                      actions.setMenuOpen(false)
+                      actions.setShowOriginal(true)
+                    }}
+                  />
+                )}
+              </GroupedList>
+            </SettingsSection>
 
-          <div className="flex flex-col gap-1">
-            <span className="px-1 text-xs font-medium text-muted-foreground">
-              {t("schedule.manageSectionSync")}
-            </span>
-            <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border bg-card">
-              {props.isNative() && props.toggleCalendarSync && (
-                <button
-                  type="button"
+            <SettingsSection title={t("schedule.manageSectionSync")}>
+              <GroupedList inset="icon">
+                {props.isNative() && props.toggleCalendarSync && (
+                  <GroupedListItem
+                    icon={<CalendarSync className="size-4" />}
+                    title={t("schedule.syncSystemCalendar")}
+                    trailing={
+                      settings.calendarSyncEnabled ? (
+                        <Badge variant="secondary" className="rounded-full text-[10px]">
+                          ON
+                        </Badge>
+                      ) : undefined
+                    }
+                    chevron
+                    onClick={() => {
+                      actions.setMenuOpen(false)
+                      setCalendarSyncOpen(true)
+                    }}
+                  />
+                )}
+                {props.publishWebcalFeed && (
+                  <GroupedListItem
+                    icon={<Link2 className="size-4" />}
+                    title={t("schedule.webcalSubscribe")}
+                    trailing={
+                      settings.webcalEnabled ? (
+                        <Badge variant="secondary" className="rounded-full text-[10px]">
+                          ON
+                        </Badge>
+                      ) : undefined
+                    }
+                    chevron
+                    onClick={() => {
+                      actions.setMenuOpen(false)
+                      setWebcalOpen(true)
+                    }}
+                  />
+                )}
+                <GroupedListItem
+                  icon={<Download className="size-4" />}
+                  title={t("schedule.exportIcs")}
+                  disabled={courses.length === 0 && overlayEntries.length === 0}
                   onClick={() => {
                     actions.setMenuOpen(false)
-                    setCalendarSyncOpen(true)
+                    void handleExportIcs()
                   }}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted"
-                >
-                  <CalendarSync className="size-4 text-muted-foreground" />
-                  <span className="flex-1">{t("schedule.syncSystemCalendar")}</span>
-                  {settings.calendarSyncEnabled && (
-                    <Badge variant="secondary" className="text-[10px]">
-                      ON
-                    </Badge>
-                  )}
-                </button>
-              )}
-              {props.publishWebcalFeed && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    actions.setMenuOpen(false)
-                    setWebcalOpen(true)
-                  }}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted"
-                >
-                  <Link2 className="size-4 text-muted-foreground" />
-                  <span className="flex-1">{t("schedule.webcalSubscribe")}</span>
-                  {settings.webcalEnabled && (
-                    <Badge variant="secondary" className="text-[10px]">
-                      ON
-                    </Badge>
-                  )}
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={courses.length === 0 && overlayEntries.length === 0}
-                onClick={() => {
-                  actions.setMenuOpen(false)
-                  void handleExportIcs()
-                }}
-                className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted disabled:opacity-40"
-              >
-                <Download className="size-4 text-muted-foreground" />
-                <span className="flex-1">{t("schedule.exportIcs")}</span>
-              </button>
-              {props.isNative() && props.openNotificationsSettings && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    actions.setMenuOpen(false)
-                    props.openNotificationsSettings?.()
-                  }}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition-colors active:bg-muted"
-                >
-                  <Bell className="size-4 text-muted-foreground" />
-                  <span className="flex-1">{t("schedule.reminderSettingsShortcut")}</span>
-                </button>
-              )}
-            </div>
+                />
+                {props.isNative() && props.openNotificationsSettings && (
+                  <GroupedListItem
+                    icon={<Bell className="size-4" />}
+                    title={t("schedule.reminderSettingsShortcut")}
+                    chevron
+                    onClick={() => {
+                      actions.setMenuOpen(false)
+                      props.openNotificationsSettings?.()
+                    }}
+                  />
+                )}
+              </GroupedList>
+            </SettingsSection>
           </div>
-        </div>
-      </FilterDrawer>
+        </DrawerContent>
+      </Drawer>
 
       {props.isNative() && props.toggleCalendarSync && (
         <ResponsiveModal open={calendarSyncOpen} onOpenChange={setCalendarSyncOpen}>
@@ -1899,19 +1913,18 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
               </ResponsiveModalTitle>
             </ResponsiveModalHeader>
             <ResponsiveModalBody className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3 py-1">
-                <span className="text-sm font-medium">{t("settings.calendarSyncEnabled")}</span>
-                <Switch
-                  aria-label={t("settings.calendarSyncEnabled")}
-                  checked={settings.calendarSyncEnabled}
-                  disabled={calendarSyncPending}
-                  onCheckedChange={(enabled) => void handleToggleCalendarSync(enabled)}
-                />
-              </div>
-
-              {settings.calendarSyncEnabled && (
-                <>
-                  <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+              <GroupedList inset="edge">
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="text-sm font-medium">{t("settings.calendarSyncEnabled")}</span>
+                  <Switch
+                    aria-label={t("settings.calendarSyncEnabled")}
+                    checked={settings.calendarSyncEnabled}
+                    disabled={calendarSyncPending}
+                    onCheckedChange={(enabled) => void handleToggleCalendarSync(enabled)}
+                  />
+                </div>
+                {settings.calendarSyncEnabled && (
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
                     <span className="flex items-center gap-2 text-sm">
                       <Calendar className="size-4 text-muted-foreground" />
                       {t("settings.calendarSyncIncludeExams")}
@@ -1921,8 +1934,9 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                       onCheckedChange={(checked) => props.setCalendarSyncIncludeExams?.(checked)}
                     />
                   </div>
-
-                  <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+                )}
+                {settings.calendarSyncEnabled && (
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="text-sm">{t("settings.calendarSyncWriteReminders")}</span>
                       <span className="text-xs text-muted-foreground">
@@ -1934,7 +1948,11 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                       onCheckedChange={(checked) => props.setCalendarSyncWriteReminders?.(checked)}
                     />
                   </div>
+                )}
+              </GroupedList>
 
+              {settings.calendarSyncEnabled && (
+                <>
                   {settings.classReminderEnabled && settings.calendarSyncWriteReminders && (
                     <Alert>
                       <TriangleAlert className="size-4" />
@@ -1944,7 +1962,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                     </Alert>
                   )}
 
-                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                  <div className="flex items-center justify-between gap-2 px-1">
                     <span className="text-xs text-muted-foreground">
                       {calendarSyncStatus.syncing
                         ? t("settings.calendarSyncSyncing")
@@ -1996,7 +2014,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                   {t("schedule.reminderSettingsShortcut")}
                 </Button>
               )}
-              <Button type="button" onClick={() => setCalendarSyncOpen(false)}>
+              <Button type="button" variant="secondary" onClick={() => setCalendarSyncOpen(false)}>
                 {t("closeDialog")}
               </Button>
             </ResponsiveModalFooter>
@@ -2015,33 +2033,34 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
               <ResponsiveModalDescription>{t("schedule.webcalDesc")}</ResponsiveModalDescription>
             </ResponsiveModalHeader>
             <ResponsiveModalBody className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-sm">
-                  <Calendar className="size-4 text-muted-foreground" />
-                  {t("settings.calendarSyncIncludeExams")}
-                </span>
-                <Switch
-                  checked={settings.webcalIncludeExams}
-                  onCheckedChange={(checked) => props.setWebcalIncludeExams?.(checked)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm">{t("settings.calendarSyncWriteReminders")}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {t("settings.calendarSyncWriteRemindersHint")}
+              <GroupedList inset="edge">
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="flex items-center gap-2 text-sm">
+                    <Calendar className="size-4 text-muted-foreground" />
+                    {t("settings.calendarSyncIncludeExams")}
                   </span>
+                  <Switch
+                    checked={settings.webcalIncludeExams}
+                    onCheckedChange={(checked) => props.setWebcalIncludeExams?.(checked)}
+                  />
                 </div>
-                <Switch
-                  checked={settings.webcalWriteReminders}
-                  onCheckedChange={(checked) => props.setWebcalWriteReminders?.(checked)}
-                />
-              </div>
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-sm">{t("settings.calendarSyncWriteReminders")}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t("settings.calendarSyncWriteRemindersHint")}
+                    </span>
+                  </div>
+                  <Switch
+                    checked={settings.webcalWriteReminders}
+                    onCheckedChange={(checked) => props.setWebcalWriteReminders?.(checked)}
+                  />
+                </div>
+              </GroupedList>
 
               {webcalSchemeUrl ? (
-                <div className="flex flex-col gap-2 border-t border-border pt-3">
-                  <div className="rounded-md border bg-muted/40 px-2.5 py-2 font-mono text-[11px] break-all text-muted-foreground">
+                <div className="flex flex-col gap-2.5">
+                  <div className="rounded-xl bg-muted/60 px-3 py-2 font-mono text-[11px] break-all text-muted-foreground">
                     {webcalSchemeUrl}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -2116,7 +2135,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                   {t("schedule.webcalClear")}
                 </Button>
               )}
-              <Button type="button" onClick={() => setWebcalOpen(false)}>
+              <Button type="button" variant="secondary" onClick={() => setWebcalOpen(false)}>
                 {t("closeDialog")}
               </Button>
             </ResponsiveModalFooter>
@@ -2133,143 +2152,159 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                 {t("schedule.shareTitle")}
               </ResponsiveModalTitle>
             </ResponsiveModalHeader>
-            <ResponsiveModalBody className="flex min-w-0 flex-col gap-3">
-              <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium">{t("schedule.shareMask")}</span>
-                  <Switch
-                    checked={settings.shareMaskEnabled}
-                    onCheckedChange={(checked) => props.setShareMaskEnabled?.(checked)}
-                  />
-                </div>
-                {settings.shareMaskEnabled && (
-                  <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/30 px-3 py-2.5">
-                    <span className="text-xs text-muted-foreground">
-                      {t("schedule.shareMaskFieldsLabel")}
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={settings.shareMaskShowTitle ? "default" : "outline"}
-                        onClick={() => props.setShareMaskShowTitle?.(!settings.shareMaskShowTitle)}
-                      >
-                        {t("schedule.shareMaskShowTitle")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={settings.shareMaskShowLocation ? "default" : "outline"}
-                        onClick={() =>
-                          props.setShareMaskShowLocation?.(!settings.shareMaskShowLocation)
-                        }
-                      >
-                        {t("schedule.shareMaskShowLocation")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={settings.shareMaskShowSubtitle ? "default" : "outline"}
-                        onClick={() =>
-                          props.setShareMaskShowSubtitle?.(!settings.shareMaskShowSubtitle)
-                        }
-                      >
-                        {t("schedule.shareMaskShowSubtitle")}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-                <span className="text-sm">{t("schedule.shareIncludePersonal")}</span>
-                <Switch
-                  checked={settings.shareIncludePersonal}
-                  onCheckedChange={(checked) => props.setShareIncludePersonal?.(checked)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-                <span className="text-sm">{t("schedule.shareIncludeExams")}</span>
-                <Switch
-                  checked={settings.shareIncludeExams}
-                  onCheckedChange={(checked) => props.setShareIncludeExams?.(checked)}
-                />
-              </div>
-
-              {hasAcademicTimetable && (
-                <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+            <ResponsiveModalBody className="flex min-w-0 flex-col gap-4">
+              <GroupedList inset="edge">
+                <div className="flex flex-col gap-2.5 px-4 py-3">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm">{t("schedule.shareCustomRange")}</span>
+                    <span className="text-sm font-medium">{t("schedule.shareMask")}</span>
                     <Switch
-                      checked={shareCustomRange}
-                      onCheckedChange={handleToggleShareCustomRange}
+                      checked={settings.shareMaskEnabled}
+                      onCheckedChange={(checked) => props.setShareMaskEnabled?.(checked)}
                     />
                   </div>
-                  {shareCustomRange && (
-                    <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-2.5">
-                      <div className="flex items-center gap-1.5">
+                  {settings.shareMaskEnabled && (
+                    <div className="flex flex-col gap-1.5 rounded-xl bg-muted/55 px-3 py-2.5">
+                      <span className="text-xs text-muted-foreground">
+                        {t("schedule.shareMaskFieldsLabel")}
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
                         <Button
                           type="button"
                           size="sm"
-                          variant="outline"
-                          className="h-7 px-2.5 text-xs"
-                          onClick={() => {
-                            const w =
-                              currentWeek?.week && currentWeek.week >= 1
-                                ? currentWeek.week
-                                : selectedWeek || 1
-                            setShareSelectedWeeks([w])
-                          }}
-                        >
-                          {t("schedule.shareRangeThisWeek")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2.5 text-xs"
+                          variant={settings.shareMaskShowTitle ? "default" : "secondary"}
                           onClick={() =>
-                            setShareSelectedWeeks(
-                              Array.from(
-                                { length: Math.max(1, effectiveTotalWeeks || 20) },
-                                (_, i) => i + 1
-                              )
-                            )
+                            props.setShareMaskShowTitle?.(!settings.shareMaskShowTitle)
                           }
                         >
-                          {t("schedule.shareRangeAll")}
+                          {t("schedule.shareMaskShowTitle")}
                         </Button>
-                      </div>
-                      <div className="grid grid-cols-5 gap-1">
-                        {Array.from(
-                          { length: Math.max(1, effectiveTotalWeeks || 20) },
-                          (_, idx) => {
-                            const weekNum = idx + 1
-                            const active = shareSelectedWeeks.includes(weekNum)
-                            return (
-                              <Button
-                                key={weekNum}
-                                type="button"
-                                size="sm"
-                                variant={active ? "default" : "outline"}
-                                className="h-7 px-0 text-xs"
-                                onClick={() => handleToggleShareWeek(weekNum)}
-                              >
-                                {weekNum}
-                              </Button>
-                            )
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={settings.shareMaskShowLocation ? "default" : "secondary"}
+                          onClick={() =>
+                            props.setShareMaskShowLocation?.(!settings.shareMaskShowLocation)
                           }
-                        )}
+                        >
+                          {t("schedule.shareMaskShowLocation")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={settings.shareMaskShowSubtitle ? "default" : "secondary"}
+                          onClick={() =>
+                            props.setShareMaskShowSubtitle?.(!settings.shareMaskShowSubtitle)
+                          }
+                        >
+                          {t("schedule.shareMaskShowSubtitle")}
+                        </Button>
                       </div>
                     </div>
                   )}
                 </div>
-              )}
 
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
-                <span className="text-sm">{t("schedule.shareTtlLabel")}</span>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="text-sm">{t("schedule.shareIncludePersonal")}</span>
+                  <Switch
+                    checked={settings.shareIncludePersonal}
+                    onCheckedChange={(checked) => props.setShareIncludePersonal?.(checked)}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="text-sm">{t("schedule.shareIncludeExams")}</span>
+                  <Switch
+                    checked={settings.shareIncludeExams}
+                    onCheckedChange={(checked) => props.setShareIncludeExams?.(checked)}
+                  />
+                </div>
+
+                {hasAcademicTimetable && (
+                  <div className="flex flex-col gap-2.5 px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm">{t("schedule.shareCustomRange")}</span>
+                      <Switch
+                        checked={shareCustomRange}
+                        onCheckedChange={handleToggleShareCustomRange}
+                      />
+                    </div>
+                    {shareCustomRange && (
+                      <div className="flex flex-col gap-2 rounded-xl bg-muted/55 p-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="h-7 px-2.5 text-xs"
+                            onClick={() => {
+                              const w =
+                                currentWeek?.week && currentWeek.week >= 1
+                                  ? currentWeek.week
+                                  : selectedWeek || 1
+                              setShareSelectedWeeks([w])
+                            }}
+                          >
+                            {t("schedule.shareRangeThisWeek")}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="h-7 px-2.5 text-xs"
+                            onClick={() =>
+                              setShareSelectedWeeks(
+                                Array.from(
+                                  { length: Math.max(1, effectiveTotalWeeks || 20) },
+                                  (_, i) => i + 1
+                                )
+                              )
+                            }
+                          >
+                            {t("schedule.shareRangeAll")}
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-5 gap-1">
+                          {Array.from(
+                            { length: Math.max(1, effectiveTotalWeeks || 20) },
+                            (_, idx) => {
+                              const weekNum = idx + 1
+                              const active = shareSelectedWeeks.includes(weekNum)
+                              return (
+                                <Button
+                                  key={weekNum}
+                                  type="button"
+                                  size="sm"
+                                  variant={active ? "default" : "secondary"}
+                                  className="h-7 px-0 text-xs"
+                                  onClick={() => handleToggleShareWeek(weekNum)}
+                                >
+                                  {weekNum}
+                                </Button>
+                              )
+                            }
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </GroupedList>
+
+              <div className="flex flex-col gap-2">
+                <span className="px-1 text-xs font-medium text-muted-foreground">
+                  {t("schedule.shareTtlLabel")}
+                </span>
+                <ToggleGroup
+                  type="single"
+                  className="w-full"
+                  value={String(Math.min(7, settings.shareTtlDays))}
+                  onValueChange={(next) => {
+                    const days = Number(next)
+                    if (days === 1 || days === 3 || days === 7) {
+                      props.setShareTtlDays?.(days)
+                    }
+                  }}
+                >
                   {(
                     [
                       { days: 1, label: t("schedule.shareTtl1d") },
@@ -2277,23 +2312,16 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                       { days: 7, label: t("schedule.shareTtl7d") },
                     ] as const
                   ).map((opt) => (
-                    <Button
-                      key={opt.days}
-                      type="button"
-                      size="sm"
-                      variant={
-                        Math.min(7, settings.shareTtlDays) === opt.days ? "default" : "outline"
-                      }
-                      onClick={() => props.setShareTtlDays?.(opt.days)}
-                    >
+                    <ToggleGroupItem key={opt.days} value={String(opt.days)} className="flex-1">
                       {opt.label}
-                    </Button>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </div>
 
               <Button
                 type="button"
+                className="h-10"
                 disabled={sharePending}
                 onClick={() => void handleCreateShare()}
               >
@@ -2302,8 +2330,8 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
               </Button>
 
               {sharedLinks.length > 0 && (
-                <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
-                  <span className="text-xs font-medium text-muted-foreground">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span className="px-1 text-xs font-medium text-muted-foreground">
                     {t("schedule.shareLinksTitle")}
                   </span>
                   <div className="flex max-h-52 min-w-0 flex-col gap-2 overflow-y-auto pr-0.5">
@@ -2313,7 +2341,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                       return (
                         <div
                           key={link.shareId}
-                          className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border bg-muted/25 p-2.5"
+                          className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-xl bg-card p-3 shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10"
                         >
                           <div className="flex min-w-0 items-center justify-between gap-2">
                             <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -2395,7 +2423,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
               )}
             </ResponsiveModalBody>
             <ResponsiveModalFooter>
-              <Button type="button" onClick={() => setShareOpen(false)}>
+              <Button type="button" variant="secondary" onClick={() => setShareOpen(false)}>
                 {t("closeDialog")}
               </Button>
             </ResponsiveModalFooter>
@@ -2522,7 +2550,11 @@ export const ScheduleHeaderActions: SlotComponent<ScheduleHeaderActionsProps> = 
   const lastAdjustment = effective.patches.filter((patch) => patch.enabled).at(-1)
 
   return (
-    <div className="flex items-center gap-0.5 md:hidden" data-schedule-header-actions="">
+    <div
+      key={showOriginal ? "original" : editing ? "editing" : "viewing"}
+      className="flex animate-in items-center gap-0.5 duration-150 fade-in md:hidden"
+      data-schedule-header-actions=""
+    >
       {showOriginal ? (
         <Button
           type="button"

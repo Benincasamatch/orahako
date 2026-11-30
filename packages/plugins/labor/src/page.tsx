@@ -18,11 +18,9 @@ import {
   Badge,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   cn,
   EmptyState,
+  GroupedList,
   LoadingCards,
   Tabs,
   TabsContent,
@@ -92,58 +90,66 @@ function RecordsPanel({
   }
 
   return (
-    <ValidatingList validating={recordsQuery.isRefreshing} className="flex flex-col gap-4">
-      {records.map((record, idx) => {
-        const rangeText = formatTimeRange(record.timeStart, record.timeEnd)
-        return (
-          <Card key={`${record.name}-${record.timeStart ?? idx}`}>
-            <CardHeader>
+    <ValidatingList validating={recordsQuery.isRefreshing}>
+      <GroupedList inset="edge">
+        {records.map((record, idx) => {
+          const rangeText = formatTimeRange(record.timeStart, record.timeEnd)
+          const meta = [record.term, record.category].filter(Boolean).join(" · ")
+          return (
+            <div
+              key={`${record.name}-${record.timeStart ?? idx}`}
+              className="flex flex-col gap-1.5 px-4 py-3.5"
+            >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <CardTitle className="text-base">
-                    {record.name}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[15px] leading-snug font-semibold text-foreground">
+                      {record.name}
+                    </span>
                     {record.enrollType && (
-                      <Badge variant="outline" className="ml-2 align-middle">
+                      <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
                         {record.enrollType}
                       </Badge>
                     )}
-                  </CardTitle>
-                  <CardDescription>
-                    {[record.term, record.category].filter(Boolean).join(" · ")}
-                  </CardDescription>
+                  </div>
+                  {meta && <div className="mt-0.5 text-xs text-muted-foreground">{meta}</div>}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {record.hours !== undefined && (
-                    <span className="text-lg font-semibold tabular-nums">
+                    <span className="text-base leading-none font-bold text-foreground tabular-nums">
                       {record.hours}
                       <span className="ml-0.5 text-xs font-normal text-muted-foreground">
                         {t("labor.hoursUnit")}
                       </span>
                     </span>
                   )}
-                  {record.status && <Badge variant="secondary">{record.status}</Badge>}
+                  {record.status && (
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                      {record.status}
+                    </Badge>
+                  )}
                 </div>
               </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-sm">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
-                {record.teacher && (
-                  <span className="flex items-center gap-1">
-                    <User className="size-4" />
-                    {record.teacher}
-                  </span>
-                )}
-              </div>
-              {rangeText && (
-                <div className="flex items-center gap-2">
-                  <Clock className="size-4 shrink-0 text-muted-foreground" />
-                  <span>{rangeText}</span>
+              {(record.teacher || rangeText) && (
+                <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                  {rangeText && (
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <Clock className="size-3.5 shrink-0" />
+                      {rangeText}
+                    </span>
+                  )}
+                  {record.teacher && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <User className="size-3.5 shrink-0" />
+                      {record.teacher}
+                    </span>
+                  )}
                 </div>
               )}
-            </CardContent>
-          </Card>
-        )
-      })}
+            </div>
+          )
+        })}
+      </GroupedList>
     </ValidatingList>
   )
 }
@@ -167,65 +173,67 @@ function ActivitiesPanel({
   }
 
   return (
-    <ValidatingList validating={activitiesQuery.isRefreshing} className="flex flex-col gap-4">
-      {activities.map((activity, idx) => {
-        const activityTime = formatTimeRange(activity.timeStart, activity.timeEnd)
-        const enrollWindow = formatTimeRange(activity.enrollStart, activity.enrollEnd)
-        return (
-          <Card key={`${activity.name}-${activity.timeStart ?? idx}`}>
-            <CardHeader>
+    <ValidatingList validating={activitiesQuery.isRefreshing}>
+      <GroupedList inset="edge">
+        {activities.map((activity, idx) => {
+          const activityTime = formatTimeRange(activity.timeStart, activity.timeEnd)
+          const enrollWindow = formatTimeRange(activity.enrollStart, activity.enrollEnd)
+          const meta = [activity.category, activity.department].filter(Boolean).join(" · ")
+          return (
+            <div
+              key={`${activity.name}-${activity.timeStart ?? idx}`}
+              className="flex flex-col gap-1.5 px-4 py-3.5"
+            >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <CardTitle className="text-base">{activity.name}</CardTitle>
-                  <CardDescription>
-                    {[activity.category, activity.department].filter(Boolean).join(" · ")}
-                  </CardDescription>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] leading-snug font-semibold text-foreground">
+                    {activity.name}
+                  </div>
+                  {meta && <div className="mt-0.5 text-xs text-muted-foreground">{meta}</div>}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {activity.hours !== undefined && (
-                    <span className="text-lg font-semibold tabular-nums">
+                    <span className="text-base leading-none font-bold text-foreground tabular-nums">
                       {activity.hours}
                       <span className="ml-0.5 text-xs font-normal text-muted-foreground">
                         {t("labor.hoursUnit")}
                       </span>
                     </span>
                   )}
-                  {activity.isEnrolled && <Badge variant="default">{t("labor.enrolled")}</Badge>}
+                  {activity.isEnrolled && (
+                    <Badge variant="default" className="h-5 px-1.5 text-[10px]">
+                      {t("labor.enrolled")}
+                    </Badge>
+                  )}
                 </div>
               </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-sm">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+              <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                {activityTime && (
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <Clock className="size-3.5 shrink-0" />
+                    {t("labor.activityTime")}: {activityTime}
+                  </span>
+                )}
                 {activity.location && (
-                  <span className="flex items-center gap-1">
-                    <MapPin className="size-4" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="size-3.5 shrink-0" />
                     {activity.location}
                   </span>
                 )}
-              </div>
-              {activityTime && (
-                <div className="flex items-center gap-2">
-                  <Clock className="size-4 shrink-0 text-muted-foreground" />
-                  <span>
-                    {t("labor.activityTime")}: {activityTime}
-                  </span>
-                </div>
-              )}
-              {enrollWindow && (
-                <div className="flex items-center gap-2">
-                  <ScrollText className="size-4 shrink-0 text-muted-foreground" />
-                  <span>
+                {enrollWindow && (
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <ScrollText className="size-3.5 shrink-0" />
                     {t("labor.enrollWindow")}: {enrollWindow}
                   </span>
-                </div>
-              )}
-              {activity.operation && (
-                <p className="text-xs text-muted-foreground">{activity.operation}</p>
-              )}
-            </CardContent>
-          </Card>
-        )
-      })}
+                )}
+                {activity.operation && (
+                  <p className="text-muted-foreground/80">{activity.operation}</p>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </GroupedList>
     </ValidatingList>
   )
 }

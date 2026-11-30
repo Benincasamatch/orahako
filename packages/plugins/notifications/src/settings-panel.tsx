@@ -23,8 +23,6 @@ import type {
 } from "@orahako/sdk"
 import {
   Button,
-  Card,
-  CardContent,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -35,7 +33,10 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  GroupedList,
+  GroupedListIcon,
   SettingNumberInput,
+  SettingsSection,
   Switch,
   ToggleGroup,
 } from "@orahako/ui-primitives"
@@ -219,14 +220,10 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
 
   return (
     <>
-      <Card data-notification-settings="" className="py-0">
-        <CardContent className="flex flex-col py-1">
-          {native && (
-            <>
-              <h3 className="flex items-center gap-2 px-0.5 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">
-                {t("permissions.sectionTitle")}
-              </h3>
-
+      <div data-notification-settings="" className="flex flex-col gap-5">
+        {native && (
+          <SettingsSection title={t("permissions.sectionTitle")}>
+            <GroupedList inset="icon">
               {props.requestExactAlarmPermission && (
                 <button
                   type="button"
@@ -235,25 +232,29 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
                       setExactAlarmGranted(granted)
                     })
                   }}
-                  className="flex items-center gap-3 py-3 text-left transition-colors active:bg-muted/60"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted/60"
                 >
-                  <AlarmClock className="size-5 shrink-0 text-muted-foreground" />
-                  <div className="flex flex-1 flex-col">
-                    <span className="text-sm">{t("permissions.exactAlarmTitle")}</span>
+                  <GroupedListIcon>
+                    <AlarmClock className="size-4" />
+                  </GroupedListIcon>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-[15px] md:text-sm">
+                      {t("permissions.exactAlarmTitle")}
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       {t("permissions.exactAlarmDesc")}
                     </span>
                   </div>
                   {exactAlarmGranted !== null && (
                     <span
-                      className={`text-xs ${exactAlarmGranted ? "text-green-600" : "text-orange-500"}`}
+                      className={`shrink-0 text-xs ${exactAlarmGranted ? "text-green-600" : "text-orange-500"}`}
                     >
                       {exactAlarmGranted
                         ? t("permissions.exactAlarmGranted")
                         : t("permissions.exactAlarmNotGranted")}
                     </span>
                   )}
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
                 </button>
               )}
 
@@ -264,54 +265,58 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
                     setBatteryIgnored(ignored)
                   })
                 }}
-                className={`flex items-center gap-3 py-3 text-left transition-colors active:bg-muted/60 ${props.requestExactAlarmPermission ? "border-t border-border" : ""}`}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted/60"
               >
-                <Battery className="size-5 shrink-0 translate-x-0.5 text-muted-foreground" />
-                <div className="flex flex-1 flex-col">
-                  <span className="text-sm">{t("permissions.batteryTitle")}</span>
+                <GroupedListIcon>
+                  <Battery className="size-4" />
+                </GroupedListIcon>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[15px] md:text-sm">{t("permissions.batteryTitle")}</span>
                   <span className="text-xs text-muted-foreground">
                     {t("permissions.batteryDesc")}
                   </span>
                 </div>
                 {batteryIgnored !== null && (
                   <span
-                    className={`text-xs ${batteryIgnored ? "text-green-600" : "text-orange-500"}`}
+                    className={`shrink-0 text-xs ${batteryIgnored ? "text-green-600" : "text-orange-500"}`}
                   >
                     {batteryIgnored
                       ? t("permissions.batteryIgnored")
                       : t("permissions.batteryNotIgnored")}
                   </span>
                 )}
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
               </button>
 
               <button
                 type="button"
                 onClick={() => setAutoStartDialogOpen(true)}
-                className="flex items-center gap-3 border-t border-border py-3 text-left transition-colors active:bg-muted/60"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted/60"
               >
-                <ShieldCheck className="size-5 shrink-0 text-muted-foreground" />
-                <div className="flex flex-1 flex-col">
-                  <span className="text-sm">{t("permissions.autoStartTitle")}</span>
+                <GroupedListIcon>
+                  <ShieldCheck className="size-4" />
+                </GroupedListIcon>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[15px] md:text-sm">{t("permissions.autoStartTitle")}</span>
                   <span className="text-xs text-muted-foreground">
                     {t("permissions.autoStartDesc")}
                   </span>
                 </div>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
               </button>
-            </>
-          )}
+            </GroupedList>
+          </SettingsSection>
+        )}
 
-          {hasPollingSettings && (
-            <>
-              <h3 className="flex items-center gap-2 border-t border-border px-0.5 pt-3 pb-0.5 text-xs font-medium text-muted-foreground">
-                {t("polling.sectionTitle")}
-              </h3>
-
-              <div className="flex items-center gap-3 py-3">
-                <Bell className="size-5 shrink-0 text-muted-foreground" />
-                <div className="flex flex-1 flex-col">
-                  <span className="text-sm">{t("polling.enabledTitle")}</span>
+        {hasPollingSettings && (
+          <SettingsSection title={t("polling.sectionTitle")}>
+            <GroupedList inset="icon">
+              <div className="flex items-center gap-3 px-4 py-3">
+                <GroupedListIcon>
+                  <Bell className="size-4" />
+                </GroupedListIcon>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[15px] md:text-sm">{t("polling.enabledTitle")}</span>
                   <span className="text-xs text-muted-foreground">{t("polling.enabledDesc")}</span>
                 </div>
                 <Switch
@@ -332,14 +337,17 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
                   min={15}
                   max={1440}
                   unit={t("polling.intervalUnit")}
-                  bordered
                 />
               )}
 
               {enabled && (pollingChannelIds.length > 0 || hasContentSlotItems) && (
-                <div className="flex items-center gap-3 border-t border-border py-3">
-                  <CalendarClock className="size-5 shrink-0 text-muted-foreground" />
-                  <span className="flex-1 text-sm">{t("polling.contentTitle")}</span>
+                <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <GroupedListIcon>
+                    <CalendarClock className="size-4" />
+                  </GroupedListIcon>
+                  <span className="min-w-0 flex-1 text-[15px] md:text-sm">
+                    {t("polling.contentTitle")}
+                  </span>
                   <ToggleGroup
                     type="multiple"
                     value={enabledPollingChannelIds}
@@ -348,6 +356,7 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
                     }}
                     variant="outline"
                     size="sm"
+                    className="ml-auto shrink-0"
                   >
                     {renderSlot("settings.notifications.content")}
                   </ToggleGroup>
@@ -355,10 +364,12 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
               )}
 
               {enabled && (
-                <div className="flex items-center gap-3 border-t border-border py-3">
-                  <WifiOff className="size-5 shrink-0 text-muted-foreground" />
-                  <div className="flex flex-1 flex-col">
-                    <span className="text-sm">{t("polling.networkErrorTitle")}</span>
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <GroupedListIcon>
+                    <WifiOff className="size-4" />
+                  </GroupedListIcon>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-[15px] md:text-sm">{t("polling.networkErrorTitle")}</span>
                     <span className="text-xs text-muted-foreground">
                       {t("polling.networkErrorDesc")}
                     </span>
@@ -370,13 +381,13 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
                   />
                 </div>
               )}
-            </>
-          )}
+            </GroupedList>
+          </SettingsSection>
+        )}
 
-          {native && renderSlot("settings.notifications.reminders")}
-          {renderSlot("settings.notifications.appReminders")}
-        </CardContent>
-      </Card>
+        {native && renderSlot("settings.notifications.reminders")}
+        {renderSlot("settings.notifications.appReminders")}
+      </div>
 
       <Dialog open={autoStartDialogOpen} onOpenChange={setAutoStartDialogOpen}>
         <DialogContent>
@@ -385,7 +396,9 @@ export const NotificationSettingsPanel: SlotComponent<NotificationSettingsPanelP
             <DialogDescription>{t("permissions.autoStartDialogContent")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button onClick={() => setAutoStartDialogOpen(false)}>{t("permissions.ok")}</Button>
+            <Button variant="secondary" onClick={() => setAutoStartDialogOpen(false)}>
+              {t("permissions.ok")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

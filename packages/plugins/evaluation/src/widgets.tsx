@@ -20,6 +20,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  SectionCard,
   Skeleton,
   useIsMobile,
 } from "@orahako/ui-primitives"
@@ -142,29 +143,25 @@ export const PendingEvaluationsWidget: SlotComponent<PendingEvaluationsWidgetPro
   }
 
   return (
-    <Card data-overview-wide="">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ClipboardCheck className="size-4 text-primary" />
-          {t("widget.cardTitle")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <WidgetQueryState query={query} t={t}>
-          <a
-            href={props.evaluationHref}
-            data-evaluation-widget-link=""
-            onClick={(event) => handleSpaClick(event, props.openEvaluation)}
-            className="flex items-center gap-3 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="flex-1 text-sm">
-              {t("widget.pendingEvaluation", { count: activeTasks.length })}
-            </span>
-            <ChevronRight className="size-4 shrink-0" />
-          </a>
-        </WidgetQueryState>
-      </CardContent>
-    </Card>
+    <SectionCard
+      data-overview-wide=""
+      title={t("widget.cardTitle")}
+      icon={<ClipboardCheck className="size-4 text-primary" />}
+    >
+      <WidgetQueryState query={query} t={t}>
+        <a
+          href={props.evaluationHref}
+          data-evaluation-widget-link=""
+          onClick={(event) => handleSpaClick(event, props.openEvaluation)}
+          className="flex items-center gap-3 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex-1 text-sm">
+            {t("widget.pendingEvaluation", { count: activeTasks.length })}
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        </a>
+      </WidgetQueryState>
+    </SectionCard>
   )
 }
 
@@ -181,20 +178,22 @@ export const EvaluationSummaryWidget: SlotComponent<EvaluationSummaryWidgetProps
       <a
         href={evaluationHref}
         data-overview-evaluation-summary="compact"
+        data-overview-summary-item=""
         onClick={(event) => handleSpaClick(event, openEvaluation)}
-        className="flex min-w-0 flex-col gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-col gap-0.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <ClipboardCheck className="size-3.5 shrink-0" />
-          <span className="truncate">{t("widget.summaryTitle")}</span>
-        </span>
         {query.data === undefined && query.isLoading ? (
-          <Skeleton className="h-6 w-14" aria-label={t("widget.loading")} />
+          <Skeleton className="h-5 w-10" aria-label={t("widget.loading")} />
         ) : query.data === undefined ? (
           <span className="text-sm text-muted-foreground">{t("widget.unavailableShort")}</span>
         ) : (
-          <span className="text-base font-semibold tabular-nums">{count}</span>
+          <span className="text-[15px] leading-snug font-semibold text-foreground tabular-nums">
+            {count}
+          </span>
         )}
+        <span data-overview-summary-label="" className="truncate text-xs text-muted-foreground">
+          {t("widget.summaryTitle")}
+        </span>
       </a>
     )
   }

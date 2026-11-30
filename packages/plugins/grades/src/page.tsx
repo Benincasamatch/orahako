@@ -31,6 +31,7 @@ import {
   FieldGroup,
   FieldLabel,
   FilterDrawer,
+  GroupedList,
   Input,
   ResponsiveModal,
   ResponsiveModalBody,
@@ -39,11 +40,12 @@ import {
   ResponsiveModalHeader,
   ResponsiveModalTitle,
   ResponsiveSelect,
-  Separator,
+  SectionCard,
   Skeleton,
   Spinner,
   ToggleGroup,
   ToggleGroupItem,
+  useIsMobile,
 } from "@orahako/ui-primitives"
 import type { GradesDictionary } from "./dictionary"
 import { GpaSummary } from "./gpa-summary"
@@ -127,6 +129,7 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
   const gpaVisible = useStore((s) => s.gpaVisible)
   const gpaDisplayMode = useStore((s) => s.gpaDisplayMode)
   const gachaEnabled = useStore((s) => s.gradeGachaEnabled)
+  const isMobile = useIsMobile()
 
   const { term, sortMode, filterDrawerOpen } = props.useView()
   const { setTerm, setDefaultTerm, setSortMode, setFilterDrawerOpen, reset } = props.viewActions
@@ -363,6 +366,31 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
     return (totalWeightedPoints / totalCredits).toFixed(4)
   }, [filtered, term])
 
+  const mobileGroups = useMemo(() => {
+    if (sorted.length === 0) return []
+    if (sortMode !== "default" || term !== ALL_TERM) {
+      return [
+        {
+          key: term === ALL_TERM ? "all" : term,
+          title: term === ALL_TERM ? t("grades.allTerms") : term,
+          items: sorted,
+        },
+      ]
+    }
+    const grouped = new Map<string, Grade[]>()
+    for (const grade of sorted) {
+      const key = grade.semester || t("grades.allTerms")
+      const bucket = grouped.get(key)
+      if (bucket) bucket.push(grade)
+      else grouped.set(key, [grade])
+    }
+    return Array.from(grouped.entries()).map(([key, items]) => ({
+      key,
+      title: key,
+      items,
+    }))
+  }, [sorted, sortMode, term, t])
+
   const detailScorePercent = selectedGrade ? scorePercentOf(selectedGrade) : undefined
 
   if (loading && grades.length === 0) {
@@ -440,28 +468,30 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
           </ToggleGroupItem>
         </ToggleGroup>
       </Field>
-      <Button
-        type="button"
-        onClick={() => {
-          void handleSearch()
-          setFilterDrawerOpen(false)
-        }}
-        disabled={loading}
-      >
-        {loading ? <Spinner data-icon="inline-start" /> : <Search data-icon="inline-start" />}
-        {t("grades.search")}
-      </Button>
-      {gachaEnabled && scoredGrades.length > 0 && (
-        <Button type="button" variant="outline" onClick={handlePlayDraw}>
-          <Dices data-icon="inline-start" />
-          {t("gacha.play")}
+      <div className="flex w-full gap-2 pt-1 md:w-auto md:pt-0 [&>button]:flex-1 md:[&>button]:flex-none">
+        <Button
+          type="button"
+          onClick={() => {
+            void handleSearch()
+            setFilterDrawerOpen(false)
+          }}
+          disabled={loading}
+        >
+          {loading ? <Spinner data-icon="inline-start" /> : <Search data-icon="inline-start" />}
+          {t("grades.search")}
         </Button>
-      )}
+        {gachaEnabled && scoredGrades.length > 0 && (
+          <Button type="button" variant="outline" onClick={handlePlayDraw}>
+            <Dices data-icon="inline-start" />
+            {t("gacha.play")}
+          </Button>
+        )}
+      </div>
     </FieldGroup>
   )
 
   return (
-    <div data-page="grades" className="flex flex-col gap-6 md:gap-8">
+    <div data-page="grades" className="flex flex-col gap-5 md:gap-8">
       <GpaSummary
         gpa={gpaQuery.data}
         gpaScale={gpaScale}
@@ -480,77 +510,185 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
         <CardContent>{renderFilterControls("grades-desktop")}</CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        {sorted.length === 0 ? (
-          <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground md:col-span-2">
-            {t("grades.table.noData")}
-          </p>
+      {isMobile ? (
+        sorted.length === 0 ? (
+          <Card className="py-6">
+            <CardContent className="text-center text-sm text-muted-foreground">
+              {t("grades.table.noData")}
+            </CardContent>
+          </Card>
         ) : (
-          sorted.map((grade, index) => (
-            <button
-              key={`${gradeKey(grade)}-${index}`}
-              type="button"
-              data-grade-card={grade.courseName}
-              onClick={() => void handleOpenGradeDetail(grade)}
-              className="rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50 active:bg-muted/70"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{grade.courseName}</span>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                    {grade.semester && <span>{grade.semester}</span>}
-                    {grade.courseType && (
-                      <>
-                        <span>·</span>
-                        <span>{grade.courseType}</span>
-                      </>
-                    )}
-                    {grade.credit && (
-                      <>
-                        <span>·</span>
-                        <span>
-                          {t("grades.table.credit")} {grade.credit}
-                        </span>
-                      </>
-                    )}
-                  </div>
+          <div className="flex flex-col gap-5">
+            {mobileGroups.map((group) => (
+              <SectionCard
+                key={group.key}
+                compact
+                title={group.title}
+                action={
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {group.items.length}
+                  </span>
+                }
+                cardClassName="py-0"
+                contentClassName="px-0 py-0.5"
+              >
+                <div className="flex flex-col">
+                  {group.items.map((grade, index) => (
+                    <div key={`${gradeKey(grade)}-${index}`}>
+                      {index > 0 && <div className="mx-4 border-t border-border/60" />}
+                      <button
+                        type="button"
+                        data-grade-card={grade.courseName}
+                        onClick={() => void handleOpenGradeDetail(grade)}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors active:bg-muted/60"
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-[15px] font-medium text-foreground">
+                              {grade.courseName}
+                            </span>
+                            {grade.isDegreeCourse && (
+                              <Badge
+                                variant="secondary"
+                                className="h-4 shrink-0 rounded-full px-1.5 text-[10px] font-normal"
+                              >
+                                {t("grades.degreeCourse")}
+                              </Badge>
+                            )}
+                            {!grade.isPass && (
+                              <Badge
+                                variant="destructive"
+                                className="h-4 shrink-0 rounded-full px-1.5 text-[10px]"
+                              >
+                                {t("grades.table.fail")}
+                              </Badge>
+                            )}
+                            {grade.isPass && (
+                              <span className="sr-only">{t("grades.table.pass")}</span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            {grade.courseType && <span>{grade.courseType}</span>}
+                            {grade.courseType && grade.credit && <span>·</span>}
+                            {grade.credit && (
+                              <span className="tabular-nums">
+                                {t("grades.table.credit")} {grade.credit}
+                              </span>
+                            )}
+                            {term === ALL_TERM && sortMode !== "default" && grade.semester && (
+                              <>
+                                <span>·</span>
+                                <span>{grade.semester}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-0.5">
+                          <div className="flex items-baseline gap-1">
+                            <span
+                              className={
+                                grade.isPass
+                                  ? "text-lg leading-none font-bold text-foreground tabular-nums"
+                                  : "text-lg leading-none font-bold text-destructive tabular-nums"
+                              }
+                            >
+                              {grade.score || "-"}
+                            </span>
+                            {grade.gradeLevel && (
+                              <span className="text-[11px] font-medium text-muted-foreground">
+                                {grade.gradeLevel}
+                              </span>
+                            )}
+                          </div>
+                          {grade.gradePoint && (
+                            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                              GP {grade.gradePoint}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-lg leading-none font-semibold tabular-nums">
-                      {grade.score || "-"}
-                    </span>
-                    {grade.gradeLevel && (
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {grade.gradeLevel}
+              </SectionCard>
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          {sorted.length === 0 ? (
+            <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] md:col-span-2 dark:shadow-none dark:ring-foreground/10">
+              {t("grades.table.noData")}
+            </p>
+          ) : (
+            sorted.map((grade, index) => (
+              <button
+                key={`${gradeKey(grade)}-${index}`}
+                type="button"
+                data-grade-card={grade.courseName}
+                onClick={() => void handleOpenGradeDetail(grade)}
+                className="rounded-2xl bg-card p-3.5 text-left shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] transition-colors hover:bg-muted/50 active:bg-muted/70 dark:shadow-none dark:ring-foreground/10"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{grade.courseName}</span>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                      {grade.semester && <span>{grade.semester}</span>}
+                      {grade.courseType && (
+                        <>
+                          <span>·</span>
+                          <span>{grade.courseType}</span>
+                        </>
+                      )}
+                      {grade.credit && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            {t("grades.table.credit")} {grade.credit}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-lg leading-none font-semibold tabular-nums">
+                        {grade.score || "-"}
+                      </span>
+                      {grade.gradeLevel && (
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {grade.gradeLevel}
+                        </span>
+                      )}
+                    </div>
+                    {grade.gradePoint && (
+                      <span className="text-[10px] text-muted-foreground">
+                        GP {grade.gradePoint}
                       </span>
                     )}
-                  </div>
-                  {grade.gradePoint && (
-                    <span className="text-[10px] text-muted-foreground">GP {grade.gradePoint}</span>
-                  )}
-                  <div className="flex items-center gap-1">
-                    {grade.isDegreeCourse && (
-                      <Badge variant="outline" className="text-[10px]">
-                        {t("grades.degreeCourse")}
-                      </Badge>
-                    )}
-                    {grade.isPass ? (
-                      <Badge variant="default" className="text-[10px]">
-                        {t("grades.table.pass")}
-                      </Badge>
-                    ) : (
-                      <Badge variant="destructive" className="text-[10px]">
-                        {t("grades.table.fail")}
-                      </Badge>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {grade.isDegreeCourse && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          {t("grades.degreeCourse")}
+                        </Badge>
+                      )}
+                      {grade.isPass ? (
+                        <Badge variant="default" className="text-[10px]">
+                          {t("grades.table.pass")}
+                        </Badge>
+                      ) : (
+                        <Badge variant="destructive" className="text-[10px]">
+                          {t("grades.table.fail")}
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </button>
-          ))
-        )}
-      </div>
+              </button>
+            ))
+          )}
+        </div>
+      )}
 
       <FilterDrawer
         open={filterDrawerOpen}
@@ -588,74 +726,82 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
               {t("grades.stats.description")}
             </ResponsiveModalDescription>
           </ResponsiveModalHeader>
-          <ResponsiveModalBody className="flex flex-col gap-5 pb-4">
+          <ResponsiveModalBody className="flex flex-col gap-4 pb-4">
             {selectedGrade && (
-              <section data-grade-detail="" className="flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex min-w-0 flex-col gap-2">
-                    <span className="text-xs text-muted-foreground">{t("grades.table.score")}</span>
-                    <div className="flex items-baseline gap-2">
-                      <span
-                        data-grade-detail-score=""
-                        className="text-4xl leading-none font-semibold tabular-nums"
-                      >
-                        {selectedGrade.score || selectedGrade.gradeLevel || "-"}
+              <section data-grade-detail="">
+                <GroupedList inset="none">
+                  <div className="flex flex-col gap-3 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {t("grades.table.score")}
                       </span>
-                      {selectedGrade.score && selectedGrade.gradeLevel && (
-                        <span className="text-base font-medium text-muted-foreground">
-                          {selectedGrade.gradeLevel}
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        {selectedGrade.isDegreeCourse && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {t("grades.degreeCourse")}
+                          </Badge>
+                        )}
+                        {selectedGrade.isPass ? (
+                          <Badge variant="default" className="text-[10px]">
+                            {t("grades.table.pass")}
+                          </Badge>
+                        ) : (
+                          <Badge variant="destructive" className="text-[10px]">
+                            {t("grades.table.fail")}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline justify-between gap-4">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span
+                          data-grade-detail-score=""
+                          className="text-4xl leading-none font-semibold tracking-tight tabular-nums"
+                        >
+                          {selectedGrade.score || selectedGrade.gradeLevel || "-"}
                         </span>
+                        {selectedGrade.score && selectedGrade.gradeLevel && (
+                          <span className="text-base font-medium text-muted-foreground">
+                            {selectedGrade.gradeLevel}
+                          </span>
+                        )}
+                      </div>
+
+                      {selectedGrade.gradePoint && (
+                        <div
+                          data-grade-detail-grade-point=""
+                          className="flex shrink-0 items-baseline gap-1.5"
+                        >
+                          <span className="text-xs text-muted-foreground">
+                            {t("grades.table.gradePoint")}
+                          </span>
+                          <span className="text-2xl leading-none font-semibold tabular-nums">
+                            {selectedGrade.gradePoint}
+                          </span>
+                        </div>
                       )}
                     </div>
+
                     {detailScorePercent !== undefined && (
                       <div
                         aria-hidden="true"
-                        className="mt-1 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-muted"
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
                       >
                         <div
-                          className="h-full rounded-full bg-primary"
+                          className="h-full rounded-full bg-primary transition-[width] duration-300"
                           style={{ width: `${detailScorePercent}%` }}
                         />
                       </div>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-2">
-                    {selectedGrade.gradePoint && (
-                      <div data-grade-detail-grade-point="" className="flex items-baseline gap-1.5">
-                        <span className="text-xs text-muted-foreground">
-                          {t("grades.table.gradePoint")}
-                        </span>
-                        <span className="text-lg leading-none font-semibold tabular-nums">
-                          {selectedGrade.gradePoint}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap justify-end gap-1">
-                      {selectedGrade.isDegreeCourse && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {t("grades.degreeCourse")}
-                        </Badge>
-                      )}
-                      {selectedGrade.isPass ? (
-                        <Badge variant="default" className="text-[10px]">
-                          {t("grades.table.pass")}
-                        </Badge>
-                      ) : (
-                        <Badge variant="destructive" className="text-[10px]">
-                          {t("grades.table.fail")}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                </GroupedList>
               </section>
             )}
 
             {supportsAnalytics && selectedGrade && (
               <>
-                <Separator />
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-sm font-medium">{t("grades.stats.title")}</span>
                   <ToggleGroup
                     type="single"
@@ -679,125 +825,135 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
                 </div>
 
                 {statsError ? (
-                  <p className="rounded-md border p-4 text-center text-sm text-muted-foreground">
+                  <p className="rounded-2xl bg-card p-4 text-center text-sm text-muted-foreground shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10">
                     {statsError}
                   </p>
                 ) : statsLoading ? (
                   <div className="flex flex-col gap-3">
-                    <Skeleton className="h-20" />
-                    <Skeleton className="h-32" />
-                    <Skeleton className="h-20" />
+                    <Skeleton className="h-20 rounded-2xl" />
+                    <Skeleton className="h-32 rounded-2xl" />
+                    <Skeleton className="h-20 rounded-2xl" />
                   </div>
                 ) : (
-                  <>
+                  <div className="flex flex-col gap-5">
                     <section className="flex flex-col gap-2">
-                      <h3 className="text-sm font-semibold">
+                      <h3 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                         {t("grades.stats.sectionStatistics")}
                       </h3>
                       {statsResult ? (
-                        <div className="grid grid-cols-3 gap-2">
-                          <div className="flex flex-col gap-1 rounded-md border p-2.5">
-                            <span className="text-[10px] text-muted-foreground">
-                              {t("grades.stats.highest")}
-                            </span>
-                            <span className="text-base font-semibold tabular-nums">
-                              {statsResult.highestScore?.toFixed(1) ?? "-"}
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-1 rounded-md border p-2.5">
-                            <span className="text-[10px] text-muted-foreground">
-                              {t("grades.stats.lowest")}
-                            </span>
-                            <span className="text-base font-semibold tabular-nums">
-                              {statsResult.lowestScore?.toFixed(1) ?? "-"}
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-1 rounded-md border p-2.5">
-                            <span className="text-[10px] text-muted-foreground">
-                              {t("grades.stats.average")}
-                            </span>
-                            <span className="text-base font-semibold tabular-nums">
-                              {statsResult.averageScore?.toFixed(1) ?? "-"}
-                            </span>
-                          </div>
-                        </div>
+                        <Card className="py-3.5">
+                          <CardContent className="grid grid-cols-3 divide-x divide-border/60 px-1">
+                            <div className="flex flex-col gap-0.5 px-3">
+                              <span className="text-[11px] text-muted-foreground">
+                                {t("grades.stats.highest")}
+                              </span>
+                              <span className="text-lg font-bold tabular-nums">
+                                {statsResult.highestScore?.toFixed(1) ?? "-"}
+                              </span>
+                            </div>
+                            <div className="flex flex-col gap-0.5 px-3">
+                              <span className="text-[11px] text-muted-foreground">
+                                {t("grades.stats.lowest")}
+                              </span>
+                              <span className="text-lg font-bold tabular-nums">
+                                {statsResult.lowestScore?.toFixed(1) ?? "-"}
+                              </span>
+                            </div>
+                            <div className="flex flex-col gap-0.5 px-3">
+                              <span className="text-[11px] text-muted-foreground">
+                                {t("grades.stats.average")}
+                              </span>
+                              <span className="text-lg font-bold tabular-nums">
+                                {statsResult.averageScore?.toFixed(1) ?? "-"}
+                              </span>
+                            </div>
+                          </CardContent>
+                        </Card>
                       ) : (
-                        <p className="text-xs text-muted-foreground">{t("grades.stats.noData")}</p>
+                        <p className="px-1 text-xs text-muted-foreground">
+                          {t("grades.stats.noData")}
+                        </p>
                       )}
                     </section>
 
-                    <Separator />
-
                     <section className="flex flex-col gap-2">
-                      <h3 className="text-sm font-semibold">
+                      <h3 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                         {t("grades.stats.sectionDistribution")}
                       </h3>
                       {distributionResult && distributionResult.length > 0 ? (
-                        <div className="flex flex-col gap-1.5">
-                          {(() => {
-                            const maxCount = Math.max(
-                              ...distributionResult.map((entry) => entry.count || 0),
-                              1
-                            )
-                            return distributionResult.map((entry, idx) => {
-                              const pct = ((entry.count || 0) / maxCount) * 100
-                              return (
-                                <div key={idx} className="flex items-center gap-3 text-xs">
-                                  <span className="w-16 shrink-0 truncate">
-                                    {entry.levelName || entry.levelCode || "-"}
-                                  </span>
-                                  <div className="relative flex-1">
-                                    <div className="h-5 w-full rounded-sm bg-muted">
-                                      <div
-                                        className="h-full rounded-sm bg-primary/70"
-                                        style={{ width: `${pct}%` }}
-                                      />
-                                    </div>
-                                  </div>
-                                  <span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">
-                                    {t("grades.stats.count", { count: entry.count })}
-                                  </span>
-                                </div>
+                        <Card className="py-3.5">
+                          <CardContent className="flex flex-col gap-2 px-4">
+                            {(() => {
+                              const maxCount = Math.max(
+                                ...distributionResult.map((entry) => entry.count || 0),
+                                1
                               )
-                            })
-                          })()}
-                        </div>
+                              return distributionResult.map((entry, idx) => {
+                                const pct = ((entry.count || 0) / maxCount) * 100
+                                return (
+                                  <div key={idx} className="flex items-center gap-3 text-xs">
+                                    <span className="w-14 shrink-0 truncate text-muted-foreground">
+                                      {entry.levelName || entry.levelCode || "-"}
+                                    </span>
+                                    <div className="relative flex-1">
+                                      <div className="h-5 w-full overflow-hidden rounded-md bg-muted/70">
+                                        <div
+                                          className="h-full rounded-md bg-primary/75"
+                                          style={{ width: `${pct}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                    <span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">
+                                      {t("grades.stats.count", { count: entry.count })}
+                                    </span>
+                                  </div>
+                                )
+                              })
+                            })()}
+                          </CardContent>
+                        </Card>
                       ) : (
-                        <p className="text-xs text-muted-foreground">{t("grades.stats.noData")}</p>
+                        <p className="px-1 text-xs text-muted-foreground">
+                          {t("grades.stats.noData")}
+                        </p>
                       )}
                     </section>
-
-                    <Separator />
 
                     <section className="flex flex-col gap-2">
-                      <h3 className="text-sm font-semibold">{t("grades.stats.sectionRanking")}</h3>
+                      <h3 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                        {t("grades.stats.sectionRanking")}
+                      </h3>
                       {rankingResult ? (
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="flex flex-col gap-1 rounded-md border p-2.5">
-                            <span className="text-[10px] text-muted-foreground">
-                              {t("grades.stats.myScore")}
-                            </span>
-                            <span className="text-base font-semibold tabular-nums">
-                              {rankingResult.score?.toFixed(1) ?? "-"}
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-1 rounded-md border p-2.5">
-                            <span className="text-[10px] text-muted-foreground">
-                              {t("grades.stats.rank")}
-                            </span>
-                            <span className="text-base font-semibold tabular-nums">
-                              {t("grades.stats.rankFormat", {
-                                rank: rankingResult.rank,
-                                total: rankingResult.total,
-                              })}
-                            </span>
-                          </div>
-                        </div>
+                        <Card className="py-3.5">
+                          <CardContent className="grid grid-cols-2 divide-x divide-border/60 px-1">
+                            <div className="flex flex-col gap-0.5 px-3">
+                              <span className="text-[11px] text-muted-foreground">
+                                {t("grades.stats.myScore")}
+                              </span>
+                              <span className="text-lg font-bold tabular-nums">
+                                {rankingResult.score?.toFixed(1) ?? "-"}
+                              </span>
+                            </div>
+                            <div className="flex flex-col gap-0.5 px-3">
+                              <span className="text-[11px] text-muted-foreground">
+                                {t("grades.stats.rank")}
+                              </span>
+                              <span className="text-lg font-bold tabular-nums">
+                                {t("grades.stats.rankFormat", {
+                                  rank: rankingResult.rank,
+                                  total: rankingResult.total,
+                                })}
+                              </span>
+                            </div>
+                          </CardContent>
+                        </Card>
                       ) : (
-                        <p className="text-xs text-muted-foreground">{t("grades.stats.noData")}</p>
+                        <p className="px-1 text-xs text-muted-foreground">
+                          {t("grades.stats.noData")}
+                        </p>
                       )}
                     </section>
-                  </>
+                  </div>
                 )}
               </>
             )}

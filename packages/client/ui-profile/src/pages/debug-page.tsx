@@ -50,7 +50,7 @@ export const DebugPage: SlotComponent<DebugPageProps> = (props) => {
   return (
     <div className="flex flex-col gap-4" data-page="debug">
       <div className="flex items-center gap-3">
-        <h1 className="flex items-center gap-2 text-lg font-semibold">
+        <h1 className="hidden items-center gap-2 text-lg font-semibold md:flex">
           <Bug className="size-5" />
           {t("debug.title")}
         </h1>

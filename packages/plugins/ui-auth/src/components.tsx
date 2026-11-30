@@ -16,8 +16,6 @@ import {
   AvatarImage,
   Badge,
   Button,
-  Card,
-  CardContent,
   cn,
   Dialog,
   DialogContent,
@@ -25,6 +23,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  GroupedListIcon,
   Skeleton,
   Spinner,
   Tooltip,
@@ -183,26 +182,29 @@ export const StudentProfileHeader: SlotComponent<StudentProfileHeaderProps> = (p
 
   if (!session.isAuthenticated) {
     return (
-      <Card data-profile-header="guest" className="py-0">
-        <CardContent className="flex items-center justify-between gap-4 py-5">
-          <div className="flex items-center gap-4">
-            <Avatar className="size-14">
-              {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
-              <AvatarFallback className="text-lg">U</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-base font-semibold">{props.t("session.notSignedIn")}</span>
-              <span className="text-xs text-muted-foreground">
-                {props.t("session.notSignedInDesc")}
-              </span>
-            </div>
+      <div
+        data-profile-header="guest"
+        className="flex items-center justify-between gap-4 rounded-2xl px-1 py-2 md:bg-card md:px-5 md:py-5 md:shadow-[0_1px_2px_oklch(0_0_0/0.04)] md:ring-1 md:ring-foreground/[0.05]"
+      >
+        <div className="flex min-w-0 items-center gap-4">
+          <Avatar className="size-15 shrink-0 shadow-xs ring-2 ring-background">
+            {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
+            <AvatarFallback className="text-lg font-medium">U</AvatarFallback>
+          </Avatar>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-xl font-bold tracking-tight">
+              {props.t("session.notSignedIn")}
+            </span>
+            <span className="truncate text-xs text-muted-foreground">
+              {props.t("session.notSignedInDesc")}
+            </span>
           </div>
-          <Button size="sm" onClick={props.openLogin}>
-            <LogIn data-icon="inline-start" />
-            {props.t("session.signIn")}
-          </Button>
-        </CardContent>
-      </Card>
+        </div>
+        <Button size="sm" className="shrink-0 rounded-full px-4" onClick={props.openLogin}>
+          <LogIn data-icon="inline-start" />
+          {props.t("session.signIn")}
+        </Button>
+      </div>
     )
   }
 
@@ -212,29 +214,29 @@ export const StudentProfileHeader: SlotComponent<StudentProfileHeaderProps> = (p
   const canNavigate = props.canOpenStudentInfo()
 
   const body = (
-    <CardContent className="flex items-center gap-4 py-5">
-      <Avatar className="size-14">
+    <div className="flex items-center gap-4">
+      <Avatar className="size-15 shrink-0 shadow-xs ring-2 ring-background">
         {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
-        <AvatarFallback className="text-lg">{initials}</AvatarFallback>
+        <AvatarFallback className="text-lg font-medium">{initials}</AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {student.isLoading && !student.data ? (
           <>
-            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-6 w-24" />
             <Skeleton className="h-4 w-32" />
           </>
         ) : (
           <>
             <div className="flex items-center gap-2">
-              <span className="truncate text-base font-semibold">{displayName}</span>
+              <span className="truncate text-xl font-bold tracking-tight">{displayName}</span>
               {schoolName && (
-                <Badge variant="secondary" className="shrink-0 text-[11px]">
+                <Badge variant="secondary" className="shrink-0 rounded-full text-[11px]">
                   {schoolName}
                 </Badge>
               )}
             </div>
             {(student.data?.studentId ?? session.username) && (
-              <span className="truncate text-sm text-muted-foreground">
+              <span className="truncate font-mono text-xs text-muted-foreground tabular-nums">
                 {student.data?.studentId ?? session.username}
               </span>
             )}
@@ -246,8 +248,8 @@ export const StudentProfileHeader: SlotComponent<StudentProfileHeaderProps> = (p
           </>
         )}
       </div>
-      {canNavigate && <ChevronRight className="size-5 shrink-0 text-muted-foreground" />}
-    </CardContent>
+      {canNavigate && <ChevronRight className="size-5 shrink-0 text-muted-foreground/70" />}
+    </div>
   )
 
   if (canNavigate) {
@@ -256,17 +258,20 @@ export const StudentProfileHeader: SlotComponent<StudentProfileHeaderProps> = (p
         type="button"
         data-profile-header="authenticated"
         onClick={props.openStudentInfo}
-        className="block w-full text-left"
+        className="block w-full rounded-2xl px-1 py-2 text-left transition-colors active:bg-foreground/[0.04] md:bg-card md:px-5 md:py-5 md:shadow-[0_1px_2px_oklch(0_0_0/0.04)] md:ring-1 md:ring-foreground/[0.05] md:hover:bg-muted/40"
       >
-        <Card className="py-0 transition-colors hover:bg-muted/40 active:bg-muted/60">{body}</Card>
+        {body}
       </button>
     )
   }
 
   return (
-    <Card data-profile-header="authenticated" className="py-0">
+    <div
+      data-profile-header="authenticated"
+      className="rounded-2xl px-1 py-2 md:bg-card md:px-5 md:py-5 md:shadow-[0_1px_2px_oklch(0_0_0/0.04)] md:ring-1 md:ring-foreground/[0.05]"
+    >
       {body}
-    </Card>
+    </div>
   )
 }
 
@@ -299,11 +304,13 @@ export const AccountActions: SlotComponent<AccountActionsProps> = (props) => {
       <button
         type="button"
         onClick={props.openLogin}
-        className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60"
+        className="flex w-full items-center gap-3 py-3 transition-colors active:bg-muted/60"
       >
-        <LogIn className="size-5 shrink-0 text-muted-foreground" />
-        <span className="flex-1 text-left text-sm">{props.t("session.signIn")}</span>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        <GroupedListIcon>
+          <LogIn className="size-4" />
+        </GroupedListIcon>
+        <span className="flex-1 text-left text-[15px] md:text-sm">{props.t("session.signIn")}</span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
       </button>
     )
   }
@@ -329,13 +336,15 @@ export const AccountActions: SlotComponent<AccountActionsProps> = (props) => {
         type="button"
         disabled={reloginBusy}
         onClick={() => void handleRelogin()}
-        className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60 disabled:opacity-50"
+        className="flex w-full items-center gap-3 py-3 transition-colors active:bg-muted/60 disabled:opacity-50"
       >
-        <LogIn className="size-5 shrink-0 text-muted-foreground" />
-        <span className="flex-1 text-left text-sm">
+        <GroupedListIcon>
+          <LogIn className="size-4" />
+        </GroupedListIcon>
+        <span className="flex-1 text-left text-[15px] md:text-sm">
           {reloginBusy ? props.t("session.reloggingIn") : props.t("session.relogin")}
         </span>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
       </button>
 
       <button
@@ -347,10 +356,12 @@ export const AccountActions: SlotComponent<AccountActionsProps> = (props) => {
             void handleLogoutConfirm()
           }
         }}
-        className="flex items-center gap-3 py-3 text-destructive transition-colors active:bg-destructive/10"
+        className="flex w-full items-center gap-3 py-3 text-destructive transition-colors active:bg-destructive/10"
       >
-        <LogOut className="size-5 shrink-0" />
-        <span className="flex-1 text-left text-sm">{props.t("session.logout")}</span>
+        <GroupedListIcon className="bg-destructive/12 text-destructive">
+          <LogOut className="size-4" />
+        </GroupedListIcon>
+        <span className="flex-1 text-left text-[15px] md:text-sm">{props.t("session.logout")}</span>
       </button>
 
       <Dialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen}>

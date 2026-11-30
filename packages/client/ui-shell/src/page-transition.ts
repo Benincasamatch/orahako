@@ -54,6 +54,22 @@ export const PAGE_TRANSITION_STYLE = `
     opacity: 1;
   }
 }
+@keyframes orahako-header-title-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes orahako-header-title-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 [data-shell-page-outlet][data-shell-transition="enter"] {
   animation: orahako-shell-page-enter 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -63,8 +79,15 @@ export const PAGE_TRANSITION_STYLE = `
 ${GLASS_FADE_TARGETS} {
   animation: orahako-shell-page-fade 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+[data-shell-header-title="in"] {
+  animation: orahako-header-title-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[data-shell-header-title="out"] {
+  animation: orahako-header-title-out 110ms ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
   [data-shell-page-outlet][data-shell-transition],
+  [data-shell-header-title],
   ${GLASS_FADE_TARGETS} {
     animation: none;
   }

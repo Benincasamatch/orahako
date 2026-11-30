@@ -82,7 +82,10 @@ export const HapticsDebugPanel: SlotComponent<HapticsDebugPanelProps> = (props) 
             <Vibrate className="size-4 text-muted-foreground" />
             {t("hapticsDebugTitle")}
           </span>
-          <Badge variant={status === "available" ? "secondary" : "outline"} className="text-[10px]">
+          <Badge
+            variant="secondary"
+            className={status === "available" ? "text-[10px]" : "text-[10px] text-muted-foreground"}
+          >
             {t(STATUS_KEYS[status])}
           </Badge>
         </CardTitle>

@@ -41,6 +41,14 @@ export {
   CardDescription,
   CardContent,
 } from "./card"
+export { SectionCard, type SectionCardProps } from "./section"
+export {
+  GroupedList,
+  GroupedListIcon,
+  GroupedListItem,
+  type GroupedListItemProps,
+  type GroupedListProps,
+} from "./grouped-list"
 export { Checkbox } from "./checkbox"
 export {
   Dialog,
@@ -197,7 +205,15 @@ export {
   TableCell,
   TableCaption,
 } from "./table"
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants } from "./tabs"
+export {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+  SwipeableTabsPanels,
+  tabsListVariants,
+  type SwipeableTabsPanelsProps,
+} from "./tabs"
 export { Textarea } from "./textarea"
 export { Toggle, toggleVariants } from "./toggle"
 export { ToggleGroup, ToggleGroupItem } from "./toggle-group"

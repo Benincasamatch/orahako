@@ -28,10 +28,12 @@ import {
   Field,
   FieldGroup,
   FieldLabel,
+  GroupedList,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
   ResponsiveSelect,
+  SettingsSection,
   Skeleton,
   Spinner,
   Table,
@@ -41,6 +43,7 @@ import {
   TableHeader,
   TableRow,
   useErrorToast,
+  useIsMobile,
 } from "@orahako/ui-primitives"
 import type { TrainingPlanDictionary } from "./dictionary"
 
@@ -177,6 +180,7 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
   const [termFilter, setTermFilter] = useState(FILTER_ALL)
   const [groupFilter, setGroupFilter] = useState(FILTER_ALL)
   const [recalculating, setRecalculating] = useState(false)
+  const isMobile = useIsMobile()
 
   const plans = props.usePlans()
   const completion = props.useCompletion()
@@ -290,7 +294,7 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
           )}
 
           {activeWarnings.length === 0 ? (
-            <Alert className="mt-4">
+            <Alert className="mt-4 border-0 bg-muted/50">
               <CheckCircle2 className="size-4" />
               <AlertTitle>{t("academic.noWarnings")}</AlertTitle>
               <AlertDescription>{t("academic.noWarningsDesc")}</AlertDescription>
@@ -298,7 +302,11 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
           ) : (
             <div className="mt-4 flex flex-col gap-2">
               {activeWarnings.map((warning, idx) => (
-                <Alert key={`${warning.warningType}-${idx}`} variant="destructive">
+                <Alert
+                  key={`${warning.warningType}-${idx}`}
+                  variant="destructive"
+                  className="border-0 bg-destructive/10"
+                >
                   <AlertTriangle className="size-4" />
                   <AlertTitle className="flex flex-wrap items-center gap-2">
                     <span>{warning.warningType}</span>
@@ -321,51 +329,22 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle>{t("trainingPlan.coursesTitle")}</CardTitle>
-              <CardDescription>{t("trainingPlan.coursesDescription")}</CardDescription>
-            </div>
-            <Badge variant="secondary">
-              {hasActiveFilters
-                ? t("trainingPlan.filters.filteredCount", {
-                    filtered: filtered.length,
-                    total: plans.data?.length ?? 0,
-                  })
-                : t("trainingPlan.filters.activeCount", {
-                    count: plans.data?.length ?? 0,
-                  })}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          <FieldGroup className="grid gap-3 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="tp-search" className="text-xs font-medium text-muted-foreground">
-                {t("trainingPlan.filters.searchLabel")}
-              </FieldLabel>
-              <InputGroup>
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  id="tp-search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t("trainingPlan.filters.searchPlaceholder")}
-                />
-              </InputGroup>
-            </Field>
+      {isMobile ? (
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-2.5 [&_[data-slot=input-group]]:rounded-xl [&_[data-slot=input-group]]:border-transparent [&_[data-slot=input-group]]:bg-card [&_[data-slot=input-group]]:shadow-[0_1px_2px_oklch(0_0_0/0.04)] [&_[data-slot=input-group]]:ring-1 [&_[data-slot=input-group]]:ring-foreground/[0.05] dark:[&_[data-slot=input-group]]:shadow-none dark:[&_[data-slot=input-group]]:ring-foreground/10 [&_[data-slot=select-trigger]]:rounded-xl [&_[data-slot=select-trigger]]:border-transparent [&_[data-slot=select-trigger]]:bg-card [&_[data-slot=select-trigger]]:shadow-[0_1px_2px_oklch(0_0_0/0.04)] [&_[data-slot=select-trigger]]:ring-1 [&_[data-slot=select-trigger]]:ring-foreground/[0.05] dark:[&_[data-slot=select-trigger]]:shadow-none dark:[&_[data-slot=select-trigger]]:ring-foreground/10">
+            <InputGroup>
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="tp-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("trainingPlan.filters.searchPlaceholder")}
+              />
+            </InputGroup>
 
-            <Field>
-              <FieldLabel
-                htmlFor="tp-required"
-                className="text-xs font-medium text-muted-foreground"
-              >
-                {t("trainingPlan.filters.requiredLabel")}
-              </FieldLabel>
+            <div className="grid grid-cols-3 gap-2">
               <ResponsiveSelect
                 id="tp-required"
                 value={requiredFilter}
@@ -377,12 +356,6 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
                   { value: FILTER_REQUIRED_NO, label: t("trainingPlan.filters.electiveOnly") },
                 ]}
               />
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="tp-term" className="text-xs font-medium text-muted-foreground">
-                {t("trainingPlan.filters.termLabel")}
-              </FieldLabel>
               <ResponsiveSelect
                 id="tp-term"
                 value={termFilter}
@@ -393,12 +366,6 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
                   ...termOptions.map((opt) => ({ value: opt, label: opt })),
                 ]}
               />
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="tp-group" className="text-xs font-medium text-muted-foreground">
-                {t("trainingPlan.filters.groupLabel")}
-              </FieldLabel>
               <ResponsiveSelect
                 id="tp-group"
                 value={groupFilter}
@@ -409,62 +376,240 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
                   ...groupOptions.map((opt) => ({ value: opt, label: opt })),
                 ]}
               />
-            </Field>
-          </FieldGroup>
-
-          {hasActiveFilters && (
-            <div className="flex animate-in justify-end duration-200 fade-in slide-in-from-top-1">
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <RotateCcw data-icon="inline-start" />
-                {t("trainingPlan.filters.reset")}
-              </Button>
             </div>
-          )}
 
-          <div className="overflow-x-auto rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("trainingPlan.table.courseName")}</TableHead>
-                  <TableHead>{t("trainingPlan.table.courseCode")}</TableHead>
-                  <TableHead>{t("trainingPlan.table.credit")}</TableHead>
-                  <TableHead>{t("trainingPlan.table.required")}</TableHead>
-                  <TableHead>{t("trainingPlan.table.term")}</TableHead>
-                  <TableHead>{t("trainingPlan.table.group")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground">
-                      {(plans.data?.length ?? 0) === 0
-                        ? t("trainingPlan.table.noData")
-                        : t("trainingPlan.table.noMatch")}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filtered.map((plan, idx) => (
-                    <TableRow key={`${plan.courseCode ?? plan.courseName}-${idx}`}>
-                      <TableCell className="font-medium">{plan.courseName}</TableCell>
-                      <TableCell>{plan.courseCode}</TableCell>
-                      <TableCell>{plan.credit}</TableCell>
-                      <TableCell>
-                        {plan.required ? (
-                          <Badge variant="default">{t("trainingPlan.table.requiredYes")}</Badge>
-                        ) : (
-                          <Badge variant="outline">{t("trainingPlan.table.requiredNo")}</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>{plan.term}</TableCell>
-                      <TableCell>{plan.courseGroup}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+            {hasActiveFilters && (
+              <div className="flex justify-end">
+                <Button variant="ghost" size="sm" onClick={resetFilters}>
+                  <RotateCcw data-icon="inline-start" />
+                  {t("trainingPlan.filters.reset")}
+                </Button>
+              </div>
+            )}
           </div>
-        </CardContent>
-      </Card>
+
+          <SettingsSection
+            title={
+              <span className="flex w-full items-center justify-between gap-2">
+                <span>{t("trainingPlan.coursesTitle")}</span>
+                <span className="font-normal tabular-nums">
+                  {hasActiveFilters
+                    ? t("trainingPlan.filters.filteredCount", {
+                        filtered: filtered.length,
+                        total: plans.data?.length ?? 0,
+                      })
+                    : t("trainingPlan.filters.activeCount", {
+                        count: plans.data?.length ?? 0,
+                      })}
+                </span>
+              </span>
+            }
+          >
+            {filtered.length === 0 ? (
+              <Card className="py-6">
+                <CardContent className="text-center text-sm text-muted-foreground">
+                  {(plans.data?.length ?? 0) === 0
+                    ? t("trainingPlan.table.noData")
+                    : t("trainingPlan.table.noMatch")}
+                </CardContent>
+              </Card>
+            ) : (
+              <GroupedList inset="edge">
+                {filtered.map((plan, idx) => (
+                  <div
+                    key={`${plan.courseCode ?? plan.courseName}-${idx}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-[15px] font-medium text-foreground">
+                        {plan.courseName}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {[plan.courseCode, plan.term, plan.courseGroup].filter(Boolean).join(" · ")}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {plan.credit && (
+                        <span className="text-sm font-semibold text-foreground tabular-nums">
+                          {plan.credit}
+                        </span>
+                      )}
+                      {plan.required ? (
+                        <Badge
+                          variant="secondary"
+                          className="h-4.5 rounded-full px-2 text-[10px] font-medium"
+                        >
+                          {t("trainingPlan.table.requiredYes")}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="secondary"
+                          className="h-4.5 rounded-full px-2 text-[10px] font-normal text-muted-foreground"
+                        >
+                          {t("trainingPlan.table.requiredNo")}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </GroupedList>
+            )}
+          </SettingsSection>
+        </div>
+      ) : (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle>{t("trainingPlan.coursesTitle")}</CardTitle>
+                <CardDescription>{t("trainingPlan.coursesDescription")}</CardDescription>
+              </div>
+              <Badge variant="secondary">
+                {hasActiveFilters
+                  ? t("trainingPlan.filters.filteredCount", {
+                      filtered: filtered.length,
+                      total: plans.data?.length ?? 0,
+                    })
+                  : t("trainingPlan.filters.activeCount", {
+                      count: plans.data?.length ?? 0,
+                    })}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-6">
+            <FieldGroup className="grid gap-3 sm:grid-cols-2">
+              <Field>
+                <FieldLabel
+                  htmlFor="tp-search"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  {t("trainingPlan.filters.searchLabel")}
+                </FieldLabel>
+                <InputGroup>
+                  <InputGroupAddon>
+                    <Search />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="tp-search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={t("trainingPlan.filters.searchPlaceholder")}
+                  />
+                </InputGroup>
+              </Field>
+
+              <Field>
+                <FieldLabel
+                  htmlFor="tp-required"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  {t("trainingPlan.filters.requiredLabel")}
+                </FieldLabel>
+                <ResponsiveSelect
+                  id="tp-required"
+                  value={requiredFilter}
+                  onValueChange={setRequiredFilter}
+                  title={t("trainingPlan.filters.requiredLabel")}
+                  items={[
+                    { value: FILTER_ALL, label: t("trainingPlan.filters.all") },
+                    { value: FILTER_REQUIRED_YES, label: t("trainingPlan.filters.requiredOnly") },
+                    { value: FILTER_REQUIRED_NO, label: t("trainingPlan.filters.electiveOnly") },
+                  ]}
+                />
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="tp-term" className="text-xs font-medium text-muted-foreground">
+                  {t("trainingPlan.filters.termLabel")}
+                </FieldLabel>
+                <ResponsiveSelect
+                  id="tp-term"
+                  value={termFilter}
+                  onValueChange={setTermFilter}
+                  title={t("trainingPlan.filters.termLabel")}
+                  items={[
+                    { value: FILTER_ALL, label: t("trainingPlan.filters.all") },
+                    ...termOptions.map((opt) => ({ value: opt, label: opt })),
+                  ]}
+                />
+              </Field>
+
+              <Field>
+                <FieldLabel
+                  htmlFor="tp-group"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  {t("trainingPlan.filters.groupLabel")}
+                </FieldLabel>
+                <ResponsiveSelect
+                  id="tp-group"
+                  value={groupFilter}
+                  onValueChange={setGroupFilter}
+                  title={t("trainingPlan.filters.groupLabel")}
+                  items={[
+                    { value: FILTER_ALL, label: t("trainingPlan.filters.all") },
+                    ...groupOptions.map((opt) => ({ value: opt, label: opt })),
+                  ]}
+                />
+              </Field>
+            </FieldGroup>
+
+            {hasActiveFilters && (
+              <div className="flex animate-in justify-end duration-200 fade-in slide-in-from-top-1">
+                <Button variant="ghost" size="sm" onClick={resetFilters}>
+                  <RotateCcw data-icon="inline-start" />
+                  {t("trainingPlan.filters.reset")}
+                </Button>
+              </div>
+            )}
+
+            <div className="overflow-x-auto rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("trainingPlan.table.courseName")}</TableHead>
+                    <TableHead>{t("trainingPlan.table.courseCode")}</TableHead>
+                    <TableHead>{t("trainingPlan.table.credit")}</TableHead>
+                    <TableHead>{t("trainingPlan.table.required")}</TableHead>
+                    <TableHead>{t("trainingPlan.table.term")}</TableHead>
+                    <TableHead>{t("trainingPlan.table.group")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground">
+                        {(plans.data?.length ?? 0) === 0
+                          ? t("trainingPlan.table.noData")
+                          : t("trainingPlan.table.noMatch")}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filtered.map((plan, idx) => (
+                      <TableRow key={`${plan.courseCode ?? plan.courseName}-${idx}`}>
+                        <TableCell className="font-medium">{plan.courseName}</TableCell>
+                        <TableCell>{plan.courseCode}</TableCell>
+                        <TableCell>{plan.credit}</TableCell>
+                        <TableCell>
+                          {plan.required ? (
+                            <Badge variant="default">{t("trainingPlan.table.requiredYes")}</Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-muted-foreground">
+                              {t("trainingPlan.table.requiredNo")}
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>{plan.term}</TableCell>
+                        <TableCell>{plan.courseGroup}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

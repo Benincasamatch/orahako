@@ -1,6 +1,11 @@
 import type { MouseEvent } from "react"
 import { ChevronRight, Image as ImageIcon, LayoutTemplate, Palette, Sun } from "lucide-react"
-import { ResponsiveSelect, ToggleGroup, ToggleGroupItem } from "@orahako/ui-primitives"
+import {
+  GroupedListIcon,
+  ResponsiveSelect,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@orahako/ui-primitives"
 import type {
   AppearanceColorMode,
   AppearanceSnapshot,
@@ -102,8 +107,10 @@ export const AppearanceSettingsSection: SlotComponent<AppearanceSettingsProps> =
   return (
     <>
       <div className="flex items-center gap-3 py-3" data-settings-color-mode="">
-        <Sun className="size-5 shrink-0 text-muted-foreground" />
-        <span className="flex-1 text-sm">{t("appearance.themeMode")}</span>
+        <GroupedListIcon>
+          <Sun className="size-4" />
+        </GroupedListIcon>
+        <span className="flex-1 text-[15px] md:text-sm">{t("appearance.themeMode")}</span>
         <ToggleGroup
           type="single"
           value={colorMode}
@@ -129,8 +136,10 @@ export const AppearanceSettingsSection: SlotComponent<AppearanceSettingsProps> =
 
       {shells.length > 1 && (
         <div className="flex items-center gap-3 py-3" data-settings-shell-select="">
-          <LayoutTemplate className="size-5 shrink-0 text-muted-foreground" />
-          <span className="flex-1 text-sm">{t("appearance.shell")}</span>
+          <GroupedListIcon>
+            <LayoutTemplate className="size-4" />
+          </GroupedListIcon>
+          <span className="flex-1 text-[15px] md:text-sm">{t("appearance.shell")}</span>
           <ResponsiveSelect
             value={selectedShellValue}
             onValueChange={(value) => {
@@ -150,12 +159,14 @@ export const AppearanceSettingsSection: SlotComponent<AppearanceSettingsProps> =
           className="flex min-w-0 items-center gap-3 py-3 transition-colors active:bg-muted/60"
           data-settings-theme-link=""
         >
-          <Palette className="size-5 shrink-0 text-muted-foreground" />
-          <span className="flex-1 text-sm">{t("appearance.customTheme")}</span>
+          <GroupedListIcon>
+            <Palette className="size-4" />
+          </GroupedListIcon>
+          <span className="flex-1 text-[15px] md:text-sm">{t("appearance.customTheme")}</span>
           <span className="max-w-[45%] truncate text-xs text-muted-foreground">
             {activeThemeName}
           </span>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
         </a>
       )}
 
@@ -166,9 +177,11 @@ export const AppearanceSettingsSection: SlotComponent<AppearanceSettingsProps> =
           className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60"
           data-settings-background-link=""
         >
-          <ImageIcon className="size-5 shrink-0 text-muted-foreground" />
-          <span className="flex-1 text-sm">{t("appearance.backgroundEntry")}</span>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          <GroupedListIcon>
+            <ImageIcon className="size-4" />
+          </GroupedListIcon>
+          <span className="flex-1 text-[15px] md:text-sm">{t("appearance.backgroundEntry")}</span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
         </a>
       )}
     </>

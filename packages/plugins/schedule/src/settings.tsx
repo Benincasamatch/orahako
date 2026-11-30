@@ -31,19 +31,17 @@ import {
   Badge,
   Button,
   Card,
-  CardAction,
   CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
   cn,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  GroupedList,
+  GroupedListIcon,
   SettingNumberInput,
+  SettingsSection,
   Switch,
   ToggleGroupItem,
 } from "@orahako/ui-primitives"
@@ -142,30 +140,29 @@ function ScheduleWidgetPinCard({
   }
 
   return (
-    <Card className="h-full" data-widget-pin-card={widgetId}>
-      <CardHeader>
-        <CardTitle>{name}</CardTitle>
-        <CardAction>
-          <Badge variant="secondary">{sizeLabel}</Badge>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="mx-4 flex flex-1 items-center justify-center rounded-lg bg-muted/35 p-3">
+    <div
+      className="flex h-full flex-col gap-3 rounded-2xl bg-muted/45 p-4"
+      data-widget-pin-card={widgetId}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[15px] font-medium md:text-sm">{name}</span>
+        <Badge variant="secondary">{sizeLabel}</Badge>
+      </div>
+      <div className="flex flex-1 items-center justify-center rounded-xl bg-background/70 p-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={previewSrc} alt={name} className="h-auto w-full rounded-lg" />
-      </CardContent>
-      <CardFooter>
-        <Button
-          type="button"
-          className="w-full"
-          disabled={adding}
-          data-widget-pin-button={widgetId}
-          onClick={() => void handlePin()}
-        >
-          <Plus data-icon="inline-start" />
-          {adding ? t("desktopWidgets.adding") : t("desktopWidgets.add")}
-        </Button>
-      </CardFooter>
-    </Card>
+      </div>
+      <Button
+        type="button"
+        className="w-full"
+        disabled={adding}
+        data-widget-pin-button={widgetId}
+        onClick={() => void handlePin()}
+      >
+        <Plus data-icon="inline-start" />
+        {adding ? t("desktopWidgets.adding") : t("desktopWidgets.add")}
+      </Button>
+    </div>
   )
 }
 
@@ -217,29 +214,31 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
     <div className="flex flex-col gap-6" data-schedule-widgets-category="">
       {widgetSettingsNode}
 
-      <Card className="py-0">
-        <CardContent className="flex flex-col py-1">
-          <SettingNumberInput
-            icon={Clock}
-            label={t("settings.widgetSyncReminder")}
-            value={syncReminderHours}
-            onChange={actions.setWidgetSyncReminderHours}
-            min={0}
-            max={168}
-            unit={t("settings.widgetSyncReminderUnit")}
-          />
+      <GroupedList inset="icon">
+        <SettingNumberInput
+          icon={Clock}
+          label={t("settings.widgetSyncReminder")}
+          value={syncReminderHours}
+          onChange={actions.setWidgetSyncReminderHours}
+          min={0}
+          max={168}
+          unit={t("settings.widgetSyncReminderUnit")}
+        />
 
-          <div className="flex items-center gap-3 border-t border-border py-3">
-            <CalendarClock className="size-5 shrink-0 text-muted-foreground" />
-            <span className="flex-1 text-sm">{t("settings.widgetShowNextDay")}</span>
-            <Switch
-              aria-label={t("settings.widgetShowNextDay")}
-              checked={showNextDaySchedule}
-              onCheckedChange={actions.setWidgetShowNextDaySchedule}
-            />
-          </div>
-        </CardContent>
-      </Card>
+        <div className="flex items-center gap-3 px-4 py-3">
+          <GroupedListIcon>
+            <CalendarClock className="size-4" />
+          </GroupedListIcon>
+          <span className="min-w-0 flex-1 text-[15px] md:text-sm">
+            {t("settings.widgetShowNextDay")}
+          </span>
+          <Switch
+            aria-label={t("settings.widgetShowNextDay")}
+            checked={showNextDaySchedule}
+            onCheckedChange={actions.setWidgetShowNextDaySchedule}
+          />
+        </div>
+      </GroupedList>
 
       <Card className="py-0">
         <Accordion
@@ -251,16 +250,18 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
           <AccordionItem value="add" className="border-b-0">
             <AccordionTrigger className="px-4 py-3 hover:no-underline">
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span>{t("settings.addWidget")}</span>
+                <span className="text-[15px] font-medium md:text-sm">
+                  {t("settings.addWidget")}
+                </span>
                 <span className="text-xs font-normal text-muted-foreground">
                   {t("settings.addWidgetDesc")}
                 </span>
               </span>
             </AccordionTrigger>
             <AccordionContent className="h-auto px-4 pb-4">
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-4">
                 <section
-                  className="grid gap-4 lg:grid-cols-2"
+                  className="grid gap-3 lg:grid-cols-2"
                   aria-label={t("desktopWidgets.title")}
                 >
                   <ScheduleWidgetPinCard
@@ -282,28 +283,33 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
                   {addWidgetNodes}
                 </section>
 
-                <Card id="widget-manual-guide" className="scroll-mt-20">
-                  <CardHeader>
-                    <CardTitle>{t("desktopWidgets.manualTitle")}</CardTitle>
-                    <CardDescription>{t("desktopWidgets.manualDescription")}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-4">
-                    <ol className="grid gap-4 md:grid-cols-2">
-                      {manualSteps.map((step, index) => (
-                        <li key={step} className="flex items-start gap-3 text-sm leading-6">
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                            {index + 1}
-                          </span>
-                          <span>{step}</span>
-                        </li>
-                      ))}
-                    </ol>
-                    <div className="flex flex-col gap-1 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
-                      <p>{t("desktopWidgets.resizeNote")}</p>
-                      <p>{t("desktopWidgets.syncNote")}</p>
-                    </div>
-                  </CardContent>
-                </Card>
+                <div
+                  id="widget-manual-guide"
+                  className="flex scroll-mt-20 flex-col gap-4 rounded-2xl bg-muted/45 p-4"
+                >
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-[15px] font-medium md:text-sm">
+                      {t("desktopWidgets.manualTitle")}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {t("desktopWidgets.manualDescription")}
+                    </p>
+                  </div>
+                  <ol className="grid gap-3.5 md:grid-cols-2">
+                    {manualSteps.map((step, index) => (
+                      <li key={step} className="flex items-start gap-3 text-sm leading-6">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                          {index + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="flex flex-col gap-1 border-t border-border/50 pt-3 text-xs leading-5 text-muted-foreground">
+                    <p>{t("desktopWidgets.resizeNote")}</p>
+                    <p>{t("desktopWidgets.syncNote")}</p>
+                  </div>
+                </div>
               </div>
             </AccordionContent>
           </AccordionItem>
@@ -586,265 +592,282 @@ export const ClassReminderSettings: SlotComponent<ClassReminderSettingsProps> = 
   }
 
   return (
-    <div data-class-reminder-settings="">
-      <h3 className="flex items-center gap-2 border-t border-border px-0.5 pt-3 pb-0.5 text-xs font-medium text-muted-foreground">
-        {t("settings.classReminderTitle")}
-      </h3>
-
-      <div className="flex items-center gap-3 py-3">
-        <AlarmClock className="size-5 shrink-0 text-muted-foreground" />
-        <div className="flex flex-1 flex-col">
-          <span className="text-sm">{t("settings.classReminderEnabled")}</span>
-          <span className="text-xs text-muted-foreground">{t("settings.classReminderHint")}</span>
-        </div>
-        <Switch
-          aria-label={t("settings.classReminderEnabled")}
-          checked={classReminderEnabled}
-          disabled={notificationPermissionPending}
-          onCheckedChange={(enabled) => void handleNotificationToggle(enabled)}
-        />
-      </div>
-
-      {classReminderEnabled && (
-        <>
-          {exactAlarmGranted === false && (
-            <div
-              data-exact-alarm-warning=""
-              className="flex items-center justify-between gap-2 border-t border-border py-2.5 text-xs text-orange-600 dark:text-orange-400"
-            >
-              <span className="min-w-0 flex-1">{t("settings.classReminderExactAlarmHint")}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 shrink-0 px-2 text-xs"
-                onClick={() => void props.requestExactAlarmPermission()}
-              >
-                {t("settings.classReminderExactAlarmAction")}
-              </Button>
-            </div>
-          )}
-
-          <div className="flex items-center gap-3 border-t border-border py-3">
-            <Radio className="size-5 shrink-0 text-muted-foreground" />
-            <label
-              htmlFor="class-live-update"
-              className={cn(
-                "min-w-0 flex-1 text-sm",
-                !liveUpdateSupported && "text-muted-foreground"
-              )}
-            >
-              {t("settings.classLiveUpdateEnabled")}
-            </label>
-            <Switch
-              id="class-live-update"
-              checked={liveUpdateSupported && classLiveUpdateEnabled}
-              disabled={!liveUpdateSupported || liveUpdatePermissionPending}
-              onCheckedChange={(enabled) => void handleLiveUpdateToggle(enabled)}
-            />
-          </div>
-
-          <div className="flex items-center gap-3 border-t border-border py-3">
-            <Vibrate className="size-5 shrink-0 text-muted-foreground" />
-            <label htmlFor="class-vibration" className="min-w-0 flex-1 text-sm">
-              {t("settings.classVibrationEnabled")}
-            </label>
-            <Switch
-              id="class-vibration"
-              checked={classVibrationEnabled}
-              onCheckedChange={actions.setClassVibrationEnabled}
-            />
-          </div>
-
-          <SettingNumberInput
-            icon={Timer}
-            label={t("settings.classReminderMinutes")}
-            value={classReminderMinutes}
-            onChange={actions.setClassReminderMinutes}
-            min={1}
-            max={120}
-            unit={t("settings.minutes")}
-            bordered
-          />
-
-          <SettingNumberInput
-            icon={CalendarClock}
-            label={t("settings.classReminderDays")}
-            value={classReminderDays}
-            onChange={actions.setClassReminderDays}
-            min={1}
-            max={14}
-            unit={t("settings.days")}
-            bordered
-          />
-
-          <div className="border-t border-border">
-            <Accordion type="single" collapsible>
-              <AccordionItem value="preview" className="border-b-0">
-                <AccordionTrigger
-                  className="py-3 text-sm font-normal hover:no-underline"
-                  data-reminder-preview-trigger=""
-                >
-                  <span className="flex items-center gap-2">
-                    <span>{t("settings.classReminderPreviewTitle")}</span>
-                    <Badge variant="secondary" className="text-[11px]">
-                      {scheduledAlarms.length}
-                    </Badge>
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="pb-3" data-reminder-preview-content="">
-                  {scheduledAlarms.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.classReminderPreviewEmpty")}
-                    </p>
-                  ) : (
-                    <ul className="flex flex-col gap-2">
-                      {scheduledAlarms.slice(0, 10).map((alarm) => {
-                        const startAt =
-                          alarm.startAt ?? alarm.alarmTime + alarm.remindMinutes * 60_000
-                        const isEvent = alarm.category === "event"
-                        return (
-                          <li
-                            key={`${alarm.alarmId}-${alarm.alarmTime}`}
-                            className="flex items-start justify-between gap-2 rounded-md border bg-muted/30 px-2.5 py-2 text-xs"
-                          >
-                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                              <div className="flex items-center gap-1.5">
-                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
-                                  {t(
-                                    isEvent
-                                      ? "settings.classReminderCategoryEvent"
-                                      : "settings.classReminderCategoryCourse"
-                                  )}
-                                </Badge>
-                                <span className="truncate font-medium">{alarm.courseName}</span>
-                              </div>
-                              <span className="text-muted-foreground">
-                                {[
-                                  `${formatAlarmTimestamp(startAt)}${alarm.endTime ? `-${alarm.endTime}` : ""}`,
-                                  alarm.classroom,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            </div>
-                            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                              {t("settings.classReminderTriggerAt", {
-                                time: formatAlarmTimestamp(alarm.alarmTime),
-                              })}
-                            </span>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
-        </>
-      )}
-
-      {props.toggleCalendarSync && (
-        <div data-calendar-sync-settings="">
-          <h3 className="flex items-center gap-2 border-t border-border px-0.5 pt-3 pb-0.5 text-xs font-medium text-muted-foreground">
-            {t("settings.calendarSyncTitle")}
-          </h3>
-
-          <div className="flex items-center gap-3 py-3">
-            <CalendarSync className="size-5 shrink-0 text-muted-foreground" />
-            <div className="flex flex-1 flex-col">
-              <span className="text-sm">{t("settings.calendarSyncEnabled")}</span>
+    <div data-class-reminder-settings="" className="flex flex-col gap-5">
+      <SettingsSection title={t("settings.classReminderTitle")}>
+        <GroupedList inset="icon">
+          <div className="flex items-center gap-3 px-4 py-3">
+            <GroupedListIcon>
+              <AlarmClock className="size-4" />
+            </GroupedListIcon>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[15px] md:text-sm">{t("settings.classReminderEnabled")}</span>
               <span className="text-xs text-muted-foreground">
-                {t("settings.calendarSyncHint")}
+                {t("settings.classReminderHint")}
               </span>
             </div>
             <Switch
-              aria-label={t("settings.calendarSyncEnabled")}
-              checked={calendarSyncEnabled}
-              disabled={calendarSyncPending}
-              onCheckedChange={(enabled) => void handleCalendarSyncToggle(enabled)}
+              aria-label={t("settings.classReminderEnabled")}
+              checked={classReminderEnabled}
+              disabled={notificationPermissionPending}
+              onCheckedChange={(enabled) => void handleNotificationToggle(enabled)}
             />
           </div>
 
-          {calendarSyncEnabled && (
+          {classReminderEnabled && (
             <>
-              <div className="flex items-center gap-3 border-t border-border py-3">
-                <Calendar className="size-5 shrink-0 text-muted-foreground" />
-                <label htmlFor="calendar-sync-exams" className="min-w-0 flex-1 text-sm">
-                  {t("settings.calendarSyncIncludeExams")}
-                </label>
-                <Switch
-                  id="calendar-sync-exams"
-                  checked={calendarSyncIncludeExams}
-                  onCheckedChange={actions.setCalendarSyncIncludeExams}
-                />
-              </div>
-
-              <div className="flex items-center gap-3 border-t border-border py-3">
-                <Bell className="size-5 shrink-0 text-muted-foreground" />
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <label htmlFor="calendar-sync-reminders" className="text-sm">
-                    {t("settings.calendarSyncWriteReminders")}
-                  </label>
-                  <span className="text-xs text-muted-foreground">
-                    {t("settings.calendarSyncWriteRemindersHint")}
-                  </span>
-                </div>
-                <Switch
-                  id="calendar-sync-reminders"
-                  checked={calendarSyncWriteReminders}
-                  onCheckedChange={actions.setCalendarSyncWriteReminders}
-                />
-              </div>
-
-              {classReminderEnabled && calendarSyncWriteReminders && (
+              {exactAlarmGranted === false && (
                 <div
-                  data-calendar-duplicate-warning=""
-                  className="mb-2 rounded-md border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs text-orange-700 dark:text-orange-300"
+                  data-exact-alarm-warning=""
+                  className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs text-orange-600 dark:text-orange-400"
                 >
-                  {t("settings.calendarSyncDuplicateWarning")}
+                  <span className="min-w-0 flex-1">
+                    {t("settings.classReminderExactAlarmHint")}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 shrink-0 px-2.5 text-xs"
+                    onClick={() => void props.requestExactAlarmPermission()}
+                  >
+                    {t("settings.classReminderExactAlarmAction")}
+                  </Button>
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3">
-                <span className="text-xs text-muted-foreground">
-                  {calendarSyncStatus.syncing
-                    ? t("settings.calendarSyncSyncing")
-                    : calendarSyncStatus.error
-                      ? calendarSyncStatus.error
-                      : calendarSyncStatus.lastSyncedCount !== null
-                        ? t("settings.calendarSyncSyncedCount", {
-                            count: calendarSyncStatus.lastSyncedCount,
-                          })
-                        : t("settings.calendarSyncTitle")}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={calendarSyncPending || calendarSyncStatus.syncing}
-                    onClick={() => void handleSyncCalendarNow()}
-                  >
-                    <RefreshCw className="mr-1 size-3.5" />
-                    {t("settings.calendarSyncNow")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={calendarSyncPending || calendarSyncStatus.syncing}
-                    onClick={() => void handleClearSystemCalendar()}
-                  >
-                    <Trash2 className="mr-1 size-3.5" />
-                    {t("settings.calendarSyncClear")}
-                  </Button>
-                </div>
+              <div className="flex items-center gap-3 px-4 py-3">
+                <GroupedListIcon>
+                  <Radio className="size-4" />
+                </GroupedListIcon>
+                <label
+                  htmlFor="class-live-update"
+                  className={cn(
+                    "min-w-0 flex-1 text-[15px] md:text-sm",
+                    !liveUpdateSupported && "text-muted-foreground"
+                  )}
+                >
+                  {t("settings.classLiveUpdateEnabled")}
+                </label>
+                <Switch
+                  id="class-live-update"
+                  checked={liveUpdateSupported && classLiveUpdateEnabled}
+                  disabled={!liveUpdateSupported || liveUpdatePermissionPending}
+                  onCheckedChange={(enabled) => void handleLiveUpdateToggle(enabled)}
+                />
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-3">
+                <GroupedListIcon>
+                  <Vibrate className="size-4" />
+                </GroupedListIcon>
+                <label htmlFor="class-vibration" className="min-w-0 flex-1 text-[15px] md:text-sm">
+                  {t("settings.classVibrationEnabled")}
+                </label>
+                <Switch
+                  id="class-vibration"
+                  checked={classVibrationEnabled}
+                  onCheckedChange={actions.setClassVibrationEnabled}
+                />
+              </div>
+
+              <SettingNumberInput
+                icon={Timer}
+                label={t("settings.classReminderMinutes")}
+                value={classReminderMinutes}
+                onChange={actions.setClassReminderMinutes}
+                min={1}
+                max={120}
+                unit={t("settings.minutes")}
+              />
+
+              <SettingNumberInput
+                icon={CalendarClock}
+                label={t("settings.classReminderDays")}
+                value={classReminderDays}
+                onChange={actions.setClassReminderDays}
+                min={1}
+                max={14}
+                unit={t("settings.days")}
+              />
+
+              <div className="px-4">
+                <Accordion type="single" collapsible>
+                  <AccordionItem value="preview" className="border-b-0">
+                    <AccordionTrigger
+                      className="py-3 text-[15px] font-normal hover:no-underline md:text-sm"
+                      data-reminder-preview-trigger=""
+                    >
+                      <span className="flex items-center gap-2">
+                        <span>{t("settings.classReminderPreviewTitle")}</span>
+                        <Badge variant="secondary" className="text-[11px]">
+                          {scheduledAlarms.length}
+                        </Badge>
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent className="pb-3" data-reminder-preview-content="">
+                      {scheduledAlarms.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t("settings.classReminderPreviewEmpty")}
+                        </p>
+                      ) : (
+                        <ul className="flex flex-col gap-2">
+                          {scheduledAlarms.slice(0, 10).map((alarm) => {
+                            const startAt =
+                              alarm.startAt ?? alarm.alarmTime + alarm.remindMinutes * 60_000
+                            const isEvent = alarm.category === "event"
+                            return (
+                              <li
+                                key={`${alarm.alarmId}-${alarm.alarmTime}`}
+                                className="flex items-start justify-between gap-2 rounded-xl bg-muted/45 px-3 py-2 text-xs"
+                              >
+                                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                                      {t(
+                                        isEvent
+                                          ? "settings.classReminderCategoryEvent"
+                                          : "settings.classReminderCategoryCourse"
+                                      )}
+                                    </Badge>
+                                    <span className="truncate font-medium">{alarm.courseName}</span>
+                                  </div>
+                                  <span className="text-muted-foreground">
+                                    {[
+                                      `${formatAlarmTimestamp(startAt)}${alarm.endTime ? `-${alarm.endTime}` : ""}`,
+                                      alarm.classroom,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </span>
+                                </div>
+                                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                                  {t("settings.classReminderTriggerAt", {
+                                    time: formatAlarmTimestamp(alarm.alarmTime),
+                                  })}
+                                </span>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
               </div>
             </>
           )}
-        </div>
+        </GroupedList>
+      </SettingsSection>
+
+      {props.toggleCalendarSync && (
+        <SettingsSection title={t("settings.calendarSyncTitle")} data-calendar-sync-settings="">
+          <GroupedList inset="icon">
+            <div className="flex items-center gap-3 px-4 py-3">
+              <GroupedListIcon>
+                <CalendarSync className="size-4" />
+              </GroupedListIcon>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[15px] md:text-sm">{t("settings.calendarSyncEnabled")}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t("settings.calendarSyncHint")}
+                </span>
+              </div>
+              <Switch
+                aria-label={t("settings.calendarSyncEnabled")}
+                checked={calendarSyncEnabled}
+                disabled={calendarSyncPending}
+                onCheckedChange={(enabled) => void handleCalendarSyncToggle(enabled)}
+              />
+            </div>
+
+            {calendarSyncEnabled && (
+              <>
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <GroupedListIcon>
+                    <Calendar className="size-4" />
+                  </GroupedListIcon>
+                  <label
+                    htmlFor="calendar-sync-exams"
+                    className="min-w-0 flex-1 text-[15px] md:text-sm"
+                  >
+                    {t("settings.calendarSyncIncludeExams")}
+                  </label>
+                  <Switch
+                    id="calendar-sync-exams"
+                    checked={calendarSyncIncludeExams}
+                    onCheckedChange={actions.setCalendarSyncIncludeExams}
+                  />
+                </div>
+
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <GroupedListIcon>
+                    <Bell className="size-4" />
+                  </GroupedListIcon>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <label htmlFor="calendar-sync-reminders" className="text-[15px] md:text-sm">
+                      {t("settings.calendarSyncWriteReminders")}
+                    </label>
+                    <span className="text-xs text-muted-foreground">
+                      {t("settings.calendarSyncWriteRemindersHint")}
+                    </span>
+                  </div>
+                  <Switch
+                    id="calendar-sync-reminders"
+                    checked={calendarSyncWriteReminders}
+                    onCheckedChange={actions.setCalendarSyncWriteReminders}
+                  />
+                </div>
+
+                {classReminderEnabled && calendarSyncWriteReminders && (
+                  <div className="px-4 py-2.5">
+                    <div
+                      data-calendar-duplicate-warning=""
+                      className="rounded-xl bg-orange-500/10 px-3 py-2 text-xs text-orange-700 dark:text-orange-300"
+                    >
+                      {t("settings.calendarSyncDuplicateWarning")}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                  <span className="text-xs text-muted-foreground">
+                    {calendarSyncStatus.syncing
+                      ? t("settings.calendarSyncSyncing")
+                      : calendarSyncStatus.error
+                        ? calendarSyncStatus.error
+                        : calendarSyncStatus.lastSyncedCount !== null
+                          ? t("settings.calendarSyncSyncedCount", {
+                              count: calendarSyncStatus.lastSyncedCount,
+                            })
+                          : t("settings.calendarSyncTitle")}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={calendarSyncPending || calendarSyncStatus.syncing}
+                      onClick={() => void handleSyncCalendarNow()}
+                    >
+                      <RefreshCw className="mr-1 size-3.5" />
+                      {t("settings.calendarSyncNow")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={calendarSyncPending || calendarSyncStatus.syncing}
+                      onClick={() => void handleClearSystemCalendar()}
+                    >
+                      <Trash2 className="mr-1 size-3.5" />
+                      {t("settings.calendarSyncClear")}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </GroupedList>
+        </SettingsSection>
       )}
     </div>
   )

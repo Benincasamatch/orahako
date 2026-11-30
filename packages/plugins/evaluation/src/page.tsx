@@ -36,6 +36,7 @@ import {
   EmptyTitle,
   Field,
   FieldLabel,
+  GroupedList,
   Input,
   Label,
   Progress,
@@ -48,10 +49,12 @@ import {
   ResponsiveModalFooter,
   ResponsiveModalHeader,
   ResponsiveModalTitle,
+  SettingsSection,
   Skeleton,
   Spinner,
   Textarea,
   useErrorToast,
+  useIsMobile,
 } from "@orahako/ui-primitives"
 import type { EvaluationDictionary } from "./dictionary"
 import type { EvaluationViewStoreInstance } from "./view-store"
@@ -75,7 +78,10 @@ function renderScoreBlock(value: unknown, t: Translator<EvaluationDictionary>): 
         {value.map((item, idx) => {
           if (!isPlainRecord(item)) return null
           return (
-            <div key={idx} className="flex flex-col gap-1 overflow-hidden rounded-md border p-2">
+            <div
+              key={idx}
+              className="flex flex-col gap-1 overflow-hidden rounded-xl bg-background/70 p-2.5"
+            >
               {Object.entries(item).map(([ik, iv]) => (
                 <div key={ik} className="grid grid-cols-[1fr_1fr] items-center gap-2 text-sm">
                   <span className="truncate text-muted-foreground">
@@ -122,6 +128,7 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
   const canCalculateScore = props.useProvider((snap) =>
     Boolean(snap.provider?.slices.evaluation?.calculateEvaluationScore)
   )
+  const isMobile = useIsMobile()
 
   const [detail, setDetail] = useState<EvaluationDetail | null>(null)
   const [selectedTask, setSelectedTask] = useState<EvaluationTask | null>(null)
@@ -505,69 +512,149 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
           </Card>
 
           {selectedType ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("evaluation.pendingTasks")}</CardTitle>
-                <CardDescription>
-                  {types.find((type) => type.code === selectedType)?.name}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+            isMobile ? (
+              <SettingsSection
+                title={
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span>{t("evaluation.pendingTasks")}</span>
+                    <span className="font-normal">
+                      {types.find((type) => type.code === selectedType)?.name}
+                    </span>
+                  </span>
+                }
+              >
                 {loadingTasks ? (
-                  <Skeleton className="h-48" />
+                  <Skeleton className="h-40 rounded-2xl" />
                 ) : tasks.length === 0 ? (
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <ClipboardCheck />
-                      </EmptyMedia>
-                      <EmptyTitle>{t("evaluation.noTasks")}</EmptyTitle>
-                    </EmptyHeader>
-                  </Empty>
+                  <Card className="py-10">
+                    <CardContent>
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyMedia variant="icon">
+                            <ClipboardCheck />
+                          </EmptyMedia>
+                          <EmptyTitle>{t("evaluation.noTasks")}</EmptyTitle>
+                        </EmptyHeader>
+                      </Empty>
+                    </CardContent>
+                  </Card>
                 ) : (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <GroupedList inset="edge">
                     {tasks.map((task) => {
                       const status = getTaskStatus(task, t)
                       return (
-                        <Card
+                        <button
                           key={task.wid}
+                          type="button"
                           data-evaluation-task={task.wid}
-                          className={
-                            status.active
-                              ? "cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                              : "opacity-60"
-                          }
                           onClick={() => void handleOpenTask(task)}
+                          className={cn(
+                            "flex w-full flex-col gap-1 px-4 py-3.5 text-left transition-colors",
+                            status.active ? "cursor-pointer active:bg-muted/60" : "opacity-60"
+                          )}
                         >
-                          <CardHeader className="pb-2">
-                            <CardTitle className="truncate text-base">{task.courseName}</CardTitle>
-                            <CardDescription className="truncate">
-                              {task.teacherName}
-                            </CardDescription>
-                            <CardAction>
-                              <Badge variant={status.variant}>{status.label}</Badge>
-                            </CardAction>
-                          </CardHeader>
-                          <CardContent className="flex flex-col gap-0.5 text-sm text-muted-foreground">
-                            <span className="truncate">
-                              {task.termName} · {task.className}
-                            </span>
-                            {task.startTime && task.endTime && (
-                              <span className="truncate text-xs">
-                                {t("evaluation.dateRange", {
-                                  start: task.startTime,
-                                  end: task.endTime,
-                                })}
-                              </span>
-                            )}
-                          </CardContent>
-                        </Card>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[15px] leading-snug font-semibold text-foreground">
+                                {task.courseName}
+                              </div>
+                              {task.teacherName && (
+                                <div className="truncate text-xs text-muted-foreground">
+                                  {task.teacherName}
+                                </div>
+                              )}
+                            </div>
+                            <Badge
+                              variant={status.variant}
+                              className="shrink-0 rounded-full px-2.5 text-xs"
+                            >
+                              {status.label}
+                            </Badge>
+                          </div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            {[task.termName, task.className].filter(Boolean).join(" · ")}
+                          </div>
+                          {task.startTime && task.endTime && (
+                            <div className="truncate text-xs text-muted-foreground tabular-nums">
+                              {t("evaluation.dateRange", {
+                                start: task.startTime,
+                                end: task.endTime,
+                              })}
+                            </div>
+                          )}
+                        </button>
                       )
                     })}
-                  </div>
+                  </GroupedList>
                 )}
-              </CardContent>
-            </Card>
+              </SettingsSection>
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t("evaluation.pendingTasks")}</CardTitle>
+                  <CardDescription>
+                    {types.find((type) => type.code === selectedType)?.name}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {loadingTasks ? (
+                    <Skeleton className="h-48" />
+                  ) : tasks.length === 0 ? (
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <ClipboardCheck />
+                        </EmptyMedia>
+                        <EmptyTitle>{t("evaluation.noTasks")}</EmptyTitle>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {tasks.map((task) => {
+                        const status = getTaskStatus(task, t)
+                        return (
+                          <Card
+                            key={task.wid}
+                            data-evaluation-task={task.wid}
+                            className={
+                              status.active
+                                ? "cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                                : "opacity-60"
+                            }
+                            onClick={() => void handleOpenTask(task)}
+                          >
+                            <CardHeader className="pb-2">
+                              <CardTitle className="truncate text-base">
+                                {task.courseName}
+                              </CardTitle>
+                              <CardDescription className="truncate">
+                                {task.teacherName}
+                              </CardDescription>
+                              <CardAction>
+                                <Badge variant={status.variant}>{status.label}</Badge>
+                              </CardAction>
+                            </CardHeader>
+                            <CardContent className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+                              <span className="truncate">
+                                {task.termName} · {task.className}
+                              </span>
+                              {task.startTime && task.endTime && (
+                                <span className="truncate text-xs">
+                                  {t("evaluation.dateRange", {
+                                    start: task.startTime,
+                                    end: task.endTime,
+                                  })}
+                                </span>
+                              )}
+                            </CardContent>
+                          </Card>
+                        )
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )
           ) : (
             <Card>
               <CardContent className="py-12">
@@ -760,7 +847,9 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
               ))}
           </ResponsiveModalBody>
           <ResponsiveModalFooter>
-            <Button onClick={() => setPreviewOpen(false)}>{t("evaluation.close")}</Button>
+            <Button variant="secondary" onClick={() => setPreviewOpen(false)}>
+              {t("evaluation.close")}
+            </Button>
           </ResponsiveModalFooter>
         </ResponsiveModalContent>
       </ResponsiveModal>
@@ -803,7 +892,7 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
                 .map((task) => (
                   <div
                     key={task.wid}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 hover:bg-muted/50"
+                    className="flex cursor-pointer items-start gap-3 rounded-xl bg-muted/50 p-3 transition-colors hover:bg-muted/80"
                     onClick={() => toggleTaskSelection(task.wid || "")}
                   >
                     <Checkbox
@@ -893,7 +982,7 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
                 return (
                   <div
                     key={`${r.task.wid}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border p-2 text-sm"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-sm"
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate font-medium">{r.task.courseName}</span>
@@ -941,43 +1030,44 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
                   </ResponsiveModalDescription>
                 </ResponsiveModalHeader>
                 <ResponsiveModalBody className="min-h-0 flex-1 overflow-y-auto">
-                  <div className="flex flex-col gap-2 px-0.5 py-1 md:gap-3 md:px-2 md:pb-2">
+                  <div className="flex flex-col gap-2 px-0.5 py-1 md:gap-2.5 md:px-2 md:pb-2">
                     {batchTasks.map((r, idx) => (
-                      <Card
+                      <button
+                        type="button"
                         key={`${r.task.wid}-${idx}`}
                         className={cn(
-                          "cursor-pointer py-3 transition-colors hover:bg-muted/40 md:py-4",
+                          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-muted/50 px-3.5 py-3 text-left transition-colors hover:bg-muted/80",
                           r.status === "failed" && "opacity-60"
                         )}
                         onClick={() => setBatchDetailIdx(idx)}
                       >
-                        <CardHeader className="py-0 md:py-0">
-                          <CardTitle className="truncate text-base">{r.task.courseName}</CardTitle>
-                          <CardDescription className="truncate">
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="truncate text-[15px] font-medium text-foreground">
+                            {r.task.courseName}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
                             {r.task.teacherName}
-                          </CardDescription>
-                          <CardAction className="self-center">
-                            <div className="flex items-center gap-1.5">
-                              <Badge
-                                variant={
-                                  r.status === "filled"
-                                    ? "default"
-                                    : r.status === "failed"
-                                      ? "destructive"
-                                      : "secondary"
-                                }
-                              >
-                                {r.status === "filled"
-                                  ? t("evaluation.batchTaskStatusSuccess")
-                                  : r.status === "failed"
-                                    ? t("evaluation.batchTaskStatusFailed")
-                                    : t("evaluation.batchTaskStatusPending")}
-                              </Badge>
-                              <ChevronRight className="size-4 text-muted-foreground" />
-                            </div>
-                          </CardAction>
-                        </CardHeader>
-                      </Card>
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Badge
+                            variant={
+                              r.status === "filled"
+                                ? "default"
+                                : r.status === "failed"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {r.status === "filled"
+                              ? t("evaluation.batchTaskStatusSuccess")
+                              : r.status === "failed"
+                                ? t("evaluation.batchTaskStatusFailed")
+                                : t("evaluation.batchTaskStatusPending")}
+                          </Badge>
+                          <ChevronRight className="size-4 text-muted-foreground" />
+                        </div>
+                      </button>
                     ))}
                   </div>
                 </ResponsiveModalBody>
@@ -1044,7 +1134,11 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
                       )}
                     </ResponsiveModalBody>
                     <ResponsiveModalFooter>
-                      <Button onClick={() => setBatchDetailIdx(null)} className="w-full">
+                      <Button
+                        variant="secondary"
+                        onClick={() => setBatchDetailIdx(null)}
+                        className="w-full"
+                      >
                         {t("evaluation.close")}
                       </Button>
                     </ResponsiveModalFooter>

@@ -17,6 +17,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  SectionCard,
   Skeleton,
   useIsMobile,
 } from "@orahako/ui-primitives"
@@ -64,24 +65,23 @@ export const GpaSummaryWidget: SlotComponent<GpaSummaryWidgetProps> = (props) =>
   const arithmeticAvg = data?.arithmeticAvg ?? data?.numericArithmeticAvg ?? "-"
 
   const value = (
-    <span className="text-base font-semibold tabular-nums">{visible ? gpa : "***"}</span>
+    <span className="text-[15px] leading-snug font-semibold text-foreground tabular-nums">
+      {visible ? gpa : "***"}
+    </span>
   )
   if (compact) {
     return (
       <button
         type="button"
         data-overview-gpa-summary="compact"
+        data-overview-summary-item=""
         onClick={actions.toggleGpaVisible}
         aria-label={t("gpa.toggleVisibility")}
         aria-pressed={visible}
-        className="flex w-full min-w-0 flex-col gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-70"
+        className="flex w-full min-w-0 flex-col gap-0.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-70"
       >
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <span className="truncate">{t(gpaLabelKey)}</span>
-          {visible ? <EyeOff className="size-3 shrink-0" /> : <Eye className="size-3 shrink-0" />}
-        </span>
         {data === undefined && query.isLoading ? (
-          <Skeleton className="h-6 w-14" aria-label={t("widgets.recentGrades.loading")} />
+          <Skeleton className="h-5 w-12" aria-label={t("widgets.recentGrades.loading")} />
         ) : data === undefined ? (
           <span className="text-sm text-muted-foreground">
             {t("widgets.gpaSummary.unavailable")}
@@ -89,6 +89,13 @@ export const GpaSummaryWidget: SlotComponent<GpaSummaryWidgetProps> = (props) =>
         ) : (
           value
         )}
+        <span
+          data-overview-summary-label=""
+          className="flex items-center gap-1 text-xs text-muted-foreground"
+        >
+          <span className="truncate">{t(gpaLabelKey)}</span>
+          {visible ? <EyeOff className="size-3 shrink-0" /> : <Eye className="size-3 shrink-0" />}
+        </span>
       </button>
     )
   }
@@ -181,19 +188,18 @@ export const RecentGradesWidget: SlotComponent<RecentGradesWidgetProps> = (props
   const unsupported = hasErrorCode(error, ProviderErrorCode.FEATURE_NOT_SUPPORTED)
 
   return (
-    <Card data-overview-recent-grades="">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium">
-          <GraduationCap className="size-4 text-muted-foreground" />
-          {t("widgets.recentGrades.title")}
-        </CardTitle>
+    <SectionCard
+      data-overview-recent-grades=""
+      title={t("widgets.recentGrades.title")}
+      icon={<GraduationCap className="size-4 text-muted-foreground" />}
+      action={
         <div className="flex items-center gap-1">
           {primaryGpa.text && (
             <button
               type="button"
               onClick={() => actions.toggleGpaVisible()}
               aria-label={t("gpa.toggleVisibility")}
-              className="flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted"
+              className="flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-xs text-muted-foreground ring-1 ring-foreground/[0.06] transition-colors hover:bg-muted"
             >
               <span className="font-medium text-foreground tabular-nums">
                 GPA {gpaVisible ? primaryGpa.text : "***"}
@@ -207,96 +213,96 @@ export const RecentGradesWidget: SlotComponent<RecentGradesWidgetProps> = (props
             size="icon-sm"
             aria-label={t("widgets.recentGrades.openAll")}
             onClick={props.openGrades}
+            className="size-6"
           >
             <ChevronRight className="size-4" />
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="px-5">
-        {gradesQuery.data === undefined && gradesQuery.isLoading ? (
-          <div className="flex flex-col gap-2" aria-label={t("widgets.recentGrades.loading")}>
-            <Skeleton className="h-6 w-2/3" />
-            <Skeleton className="h-4 w-full" />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {error && (
-              <Alert>
-                <AlertDescription className="flex flex-wrap items-center gap-2">
-                  <span>
-                    {t(
-                      unsupported
-                        ? "widgets.recentGrades.unsupported"
-                        : authExpired
-                          ? "widgets.recentGrades.sessionExpired"
-                          : gradesQuery.isStale || gradesQuery.data !== undefined
-                            ? "widgets.recentGrades.stale"
-                            : "widgets.recentGrades.failed"
-                    )}
-                  </span>
-                  {!unsupported && !authExpired && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={gradesQuery.isRefreshing}
-                      onClick={() => void gradesQuery.refresh()}
-                    >
-                      {t("widgets.recentGrades.retry")}
-                    </Button>
+      }
+    >
+      {gradesQuery.data === undefined && gradesQuery.isLoading ? (
+        <div className="flex flex-col gap-2" aria-label={t("widgets.recentGrades.loading")}>
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-4 w-full" />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {error && (
+            <Alert>
+              <AlertDescription className="flex flex-wrap items-center gap-2">
+                <span>
+                  {t(
+                    unsupported
+                      ? "widgets.recentGrades.unsupported"
+                      : authExpired
+                        ? "widgets.recentGrades.sessionExpired"
+                        : gradesQuery.isStale || gradesQuery.data !== undefined
+                          ? "widgets.recentGrades.stale"
+                          : "widgets.recentGrades.failed"
                   )}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {gradesQuery.data !== undefined && recentScored.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("widgets.recentGrades.empty")}</p>
-            )}
-
-            {recentScored.length > 0 && (
-              <div className="flex flex-col divide-y divide-border/70">
-                {recentScored.map((grade, index) => (
-                  <button
-                    key={`${gradeKey(grade)}-${index}`}
+                </span>
+                {!unsupported && !authExpired && (
+                  <Button
                     type="button"
-                    onClick={props.openGrades}
-                    className="flex w-full items-center justify-between gap-3 py-3.5 text-left outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring"
+                    size="sm"
+                    variant="ghost"
+                    disabled={gradesQuery.isRefreshing}
+                    onClick={() => void gradesQuery.refresh()}
                   >
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-sm font-medium">{grade.courseName}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {[
-                          grade.semester,
-                          grade.credit ? `${t("grades.table.credit")} ${grade.credit}` : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-sm font-semibold tabular-nums">
-                        {grade.score || grade.gradeLevel || "-"}
-                      </span>
-                      <Badge
-                        variant={grade.isPass ? "secondary" : "destructive"}
-                        className="text-[10px]"
-                      >
-                        {grade.isPass ? t("grades.table.pass") : t("grades.table.fail")}
-                      </Badge>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+                    {t("widgets.recentGrades.retry")}
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
 
-            {gradesQuery.isStale && !error && (
-              <p role="status" className="text-xs text-muted-foreground">
-                {t("widgets.recentGrades.stale")}
-              </p>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          {gradesQuery.data !== undefined && recentScored.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t("widgets.recentGrades.empty")}</p>
+          )}
+
+          {recentScored.length > 0 && (
+            <div className="flex flex-col divide-y divide-border/70">
+              {recentScored.map((grade, index) => (
+                <button
+                  key={`${gradeKey(grade)}-${index}`}
+                  type="button"
+                  onClick={props.openGrades}
+                  className="flex w-full items-center justify-between gap-3 py-3.5 text-left outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-sm font-medium">{grade.courseName}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {[
+                        grade.semester,
+                        grade.credit ? `${t("grades.table.credit")} ${grade.credit}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="text-sm font-semibold tabular-nums">
+                      {grade.score || grade.gradeLevel || "-"}
+                    </span>
+                    <Badge
+                      variant={grade.isPass ? "secondary" : "destructive"}
+                      className="text-[10px]"
+                    >
+                      {grade.isPass ? t("grades.table.pass") : t("grades.table.fail")}
+                    </Badge>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {gradesQuery.isStale && !error && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("widgets.recentGrades.stale")}
+            </p>
+          )}
+        </div>
+      )}
+    </SectionCard>
   )
 }

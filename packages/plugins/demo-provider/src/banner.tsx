@@ -187,7 +187,7 @@ export const DemoModeBanner: SlotComponent<DemoBannerProps> = (props) => {
         type="button"
         data-demo-indicator=""
         onClick={() => setOpen(true)}
-        className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border/70 bg-muted/60 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="inline-flex h-7 items-center gap-1.5 rounded-full bg-muted/80 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <FlaskConical className="size-3.5 text-amber-600 dark:text-amber-400" />
         <span>{t("indicatorLabel")}</span>

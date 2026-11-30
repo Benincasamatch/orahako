@@ -232,9 +232,23 @@ const LOGIN_ANIMATION_STYLE = `
 [data-login-status-text] {
   animation: orahako-login-status-text 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+@keyframes orahako-login-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.97);
+  }
+}
+[data-login-frame][data-login-exiting="true"] {
+  animation: orahako-login-exit 280ms cubic-bezier(0.22, 1, 0.36, 1) 560ms forwards;
+}
 @media (prefers-reduced-motion: reduce) {
   [data-login-frame],
   [data-login-frame][data-login-handoff="true"],
+  [data-login-frame][data-login-exiting="true"],
   [data-login-draw],
   [data-login-orbit],
   [data-login-step="credentials"][data-login-direction="back"],
@@ -885,7 +899,7 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
       <div
         role="tablist"
         aria-label={t("login.method")}
-        className="mb-6 grid gap-1 rounded-xl border border-border p-1"
+        className="mb-6 grid gap-1 rounded-xl bg-muted/75 p-1"
         style={{ gridTemplateColumns: `repeat(${loginMethods.length + 1}, minmax(0, 1fr))` }}
       >
         <button
@@ -897,10 +911,10 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
           disabled={loading || methodBusy || mfaSubmitting}
           onClick={() => selectLoginMethod(WEB_LOGIN_METHOD)}
           className={cn(
-            "h-9 rounded-lg px-2 text-xs font-medium transition-colors disabled:opacity-50",
+            "h-9 rounded-lg px-2 text-xs font-medium transition-all disabled:opacity-50",
             loginMethod === WEB_LOGIN_METHOD
-              ? "bg-foreground text-background"
-              : "bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              ? "bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.06)] dark:bg-foreground/14 dark:shadow-none"
+              : "bg-transparent text-muted-foreground hover:text-foreground"
           )}
         >
           {t("login.methodWeb")}
@@ -926,6 +940,7 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
         key={handoffTick}
         data-login-frame=""
         data-login-handoff={handoffTick > 0 ? "true" : undefined}
+        data-login-exiting={loginSucceeded ? "true" : undefined}
         className="relative z-10 w-full max-w-md"
       >
         {showStatusStage ? (

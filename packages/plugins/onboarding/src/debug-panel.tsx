@@ -25,7 +25,10 @@ export const OnboardingDebugPanel: SlotComponent<OnboardingDebugPanelProps> = (p
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between text-sm">
           <span>{t("debugTitle")}</span>
-          <Badge variant={completed ? "secondary" : "outline"} className="text-[10px]">
+          <Badge
+            variant="secondary"
+            className={completed ? "text-[10px]" : "text-[10px] text-muted-foreground"}
+          >
             {completed ? t("debugCompleted") : t("debugIncomplete")}
           </Badge>
         </CardTitle>

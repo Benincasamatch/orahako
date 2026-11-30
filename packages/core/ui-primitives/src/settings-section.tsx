@@ -1,16 +1,15 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "./utils"
 
-export interface SettingsSectionProps {
+export interface SettingsSectionProps extends Omit<ComponentProps<"section">, "title"> {
   title: ReactNode
   children?: ReactNode
-  className?: string
 }
 
-export function SettingsSection({ title, children, className }: SettingsSectionProps) {
+export function SettingsSection({ title, children, className, ...props }: SettingsSectionProps) {
   return (
-    <section className={cn("flex flex-col gap-2", className)}>
+    <section className={cn("flex shrink-0 flex-col gap-2", className)} {...props}>
       <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {title}
       </h2>

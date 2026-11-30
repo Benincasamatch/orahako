@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react"
 import { ChevronRight, UserCircle } from "lucide-react"
+import { GroupedListIcon } from "@orahako/ui-primitives"
 import type { DerivedComponentProps, SlotComponent } from "@orahako/sdk"
 import "./slots-declare"
 import type { ProfileDictionary } from "./dictionary"
@@ -41,9 +42,11 @@ export const AppearanceAvatarRow: SlotComponent<AppearanceAvatarRowProps> = (pro
       className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60"
       data-settings-avatar-link=""
     >
-      <UserCircle className="size-5 shrink-0 text-muted-foreground" />
-      <span className="flex-1 text-sm">{t("avatar.title")}</span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      <GroupedListIcon>
+        <UserCircle className="size-4" />
+      </GroupedListIcon>
+      <span className="flex-1 text-[15px] md:text-sm">{t("avatar.title")}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
     </a>
   )
 }

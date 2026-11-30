@@ -69,13 +69,14 @@ export function ResponsiveSelect({
       <button
         type="button"
         id={id}
+        data-slot="select-trigger"
         aria-label={ariaLabel}
         onClick={(e) => {
           e.currentTarget.blur()
           setOpen(true)
         }}
         className={cn(
-          "flex h-8 w-full items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none dark:bg-input/30",
+          "flex h-9 w-full items-center justify-between gap-1.5 rounded-xl border border-foreground/[0.08] bg-card py-2 pr-2.5 pl-3 text-sm whitespace-nowrap shadow-[0_1px_2px_oklch(0_0_0/0.03)] transition-colors outline-none select-none active:bg-muted/60 dark:border-foreground/[0.11] dark:bg-card dark:shadow-none",
           className
         )}
       >

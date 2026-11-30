@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from "react"
 
+import { GroupedListIcon } from "./grouped-list"
 import { Input } from "./input"
 import { cn } from "./utils"
 
@@ -23,6 +24,7 @@ export interface SettingNumberInputProps {
   max: number
   unit: string
   bordered?: boolean
+  className?: string
 }
 
 export function SettingNumberInput({
@@ -35,6 +37,7 @@ export function SettingNumberInput({
   max,
   unit,
   bordered,
+  className,
 }: SettingNumberInputProps) {
   const [local, setLocal] = useState(String(value))
 
@@ -49,13 +52,21 @@ export function SettingNumberInput({
   }
 
   return (
-    <div className={cn("flex items-center gap-3 py-3", bordered && "border-t border-border")}>
-      <Icon className="size-5 shrink-0 text-muted-foreground" />
-      <div className="flex flex-1 flex-col">
-        <span className="text-sm">{label}</span>
+    <div
+      className={cn(
+        "flex items-center gap-3 px-4 py-3",
+        bordered && "border-t border-border/50",
+        className
+      )}
+    >
+      <GroupedListIcon>
+        <Icon className="size-4" />
+      </GroupedListIcon>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[15px] md:text-sm">{label}</span>
         {description && <span className="text-xs text-muted-foreground">{description}</span>}
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         <Input
           name="setting-number"
           type="number"
@@ -69,7 +80,7 @@ export function SettingNumberInput({
               event.currentTarget.blur()
             }
           }}
-          className="h-7 w-16 text-right text-sm"
+          className="h-8 w-16 text-right text-sm tabular-nums"
           min={min}
           max={max}
         />

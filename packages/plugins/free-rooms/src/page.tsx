@@ -38,6 +38,7 @@ import type {
 import type {
   DerivedComponentProps,
   ObservableSource,
+  RouteLocation,
   SlotComponent,
   Translator,
 } from "@orahako/sdk"
@@ -52,6 +53,7 @@ import {
   EmptyState,
   Field,
   FieldLabel,
+  GroupedList,
   Input,
   LoadingCards,
   ResponsiveModal,
@@ -346,12 +348,14 @@ function RoomScheduleDetail({
 function RoomAvailabilityCard({
   item,
   isFavorite,
+  grouped = false,
   onSelect,
   onToggleFavorite,
   t,
 }: {
   readonly item: RoomAvailability
   readonly isFavorite: boolean
+  readonly grouped?: boolean
   readonly onSelect: () => void
   readonly onToggleFavorite: () => void
   readonly t: Translator<FreeRoomsDictionary>
@@ -366,16 +370,17 @@ function RoomAvailabilityCard({
       : item.freeUntilTime
         ? t("statusFreeUntilTime", { time: item.freeUntilTime })
         : t("statusFreeUntilSection", { section: item.freeUntilSection ?? 0 })
-    statusClass = "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+    statusClass =
+      "border-transparent bg-emerald-500/14 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-400"
   } else if (item.status === "occupied") {
     statusLabel = t("statusOccupied")
-    statusClass = "border-border bg-muted text-muted-foreground"
+    statusClass = "border-transparent bg-muted text-muted-foreground"
   } else if (item.status === "loading") {
     statusLabel = t("statusLoading")
-    statusClass = "border-border bg-muted/60 text-muted-foreground"
+    statusClass = "border-transparent bg-muted/60 text-muted-foreground"
   } else {
     statusLabel = t("statusError")
-    statusClass = "border-destructive/40 bg-destructive/10 text-destructive"
+    statusClass = "border-transparent bg-destructive/12 text-destructive"
   }
 
   let subHint: string | null = null
@@ -409,8 +414,11 @@ function RoomAvailabilityCard({
       data-free-room-code={room.code}
       data-free-room-status={item.status}
       className={cn(
-        "flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-card/60 px-3 py-2.5 transition-colors hover:bg-accent/35",
-        item.status === "occupied" && "opacity-75"
+        "flex items-center justify-between gap-2 transition-colors",
+        grouped
+          ? "px-4 py-3 active:bg-muted/60"
+          : "rounded-2xl bg-card px-3.5 py-3 shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] hover:bg-accent/35 dark:shadow-none dark:ring-foreground/10",
+        item.status === "occupied" && "opacity-65"
       )}
     >
       <button
@@ -472,6 +480,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
   const keyword = useStore((s) => s.keyword)
   const selectedRoom = useStore((s) => s.selectedRoom)
   const detailWeekOverride = useStore((s) => s.detailWeekOverride)
+  const isMobile = useIsMobile()
 
   useErrorToast(
     campusesQuery.error ??
@@ -622,6 +631,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
   }, [activeSlot.endSection, activeSlot.startSection, periods])
 
   const labels = useMemo(() => buildFreeRoomsScheduleLabels(t), [t])
+  const [returnedFromDetail, setReturnedFromDetail] = useState(false)
 
   if (selectedRoom) {
     const cachedCourses =
@@ -632,7 +642,11 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
     const matchedRoom = rooms.find((r) => r.code === selectedRoom.code)
 
     return (
-      <div className="flex flex-col gap-4" data-page="free-rooms">
+      <div
+        key={`room-detail:${selectedRoom.code}`}
+        className="flex animate-in flex-col gap-4 duration-250 ease-out fade-in-0 slide-in-from-right-4"
+        data-page="free-rooms"
+      >
         <RoomScheduleDetail
           title={selectedRoom.name}
           subtitle={selectedRoom.subtitle}
@@ -660,7 +674,10 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
           weekOverride={detailWeekOverride}
           initialWeek={activeSlot.week}
           onWeekOverrideChange={actions.setDetailWeekOverride}
-          onBack={() => actions.selectRoom(null)}
+          onBack={() => {
+            setReturnedFromDetail(true)
+            actions.selectRoom(null)
+          }}
           t={t}
           labels={labels}
         />
@@ -686,64 +703,48 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
     scan.total > 0 ? Math.min(100, Math.round((scan.loaded / scan.total) * 100)) : 0
 
   return (
-    <div className="flex flex-col gap-4" data-page="free-rooms">
+    <div
+      className={cn(
+        "flex flex-col gap-4",
+        returnedFromDetail && "animate-in duration-200 ease-out fade-in-0 slide-in-from-left-3"
+      )}
+      data-page="free-rooms"
+    >
       {/* Inline Campus + Building Selector */}
-      <Card>
-        <CardContent className="flex flex-col gap-3 pt-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <Field>
-              <FieldLabel>{t("campus")}</FieldLabel>
-              <ResponsiveSelect
-                value={prefs.campus}
-                onValueChange={(value) => {
-                  actions.setFloorFilter(FILTER_ALL)
-                  props.setCampus(value)
-                }}
-                title={t("campus")}
-                items={[
-                  { value: FILTER_ALL, label: t("all") },
-                  ...campuses.map((item) => ({ value: item.id, label: item.name })),
-                ]}
-              />
-            </Field>
-            <Field>
-              <FieldLabel>{t("building")}</FieldLabel>
-              <ResponsiveSelect
-                value={prefs.building}
-                onValueChange={(value) => {
-                  actions.setFloorFilter(FILTER_ALL)
-                  props.setBuilding(value)
-                }}
-                title={t("building")}
-                placeholder={t("selectBuildingPlaceholder")}
-                items={[
-                  { value: FILTER_ALL, label: t("selectBuildingPlaceholder") },
-                  ...buildings.map((item) => ({ value: item.id, label: item.name })),
-                ]}
-              />
-            </Field>
-            {hasBuilding && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="shrink-0"
-                disabled={scan.status === "scanning" || !scopeKey || rooms.length === 0}
-                onClick={() => {
-                  if (scopeKey && rooms.length > 0) {
-                    props.triggerBuildingScan({ scopeKey, rooms, forceRefresh: true })
-                  }
-                }}
-                aria-label={t("refresh")}
-                title={t("refresh")}
-              >
-                <RefreshCw className={cn("size-4", scan.status === "scanning" && "animate-spin")} />
-              </Button>
-            )}
+      {isMobile ? (
+        <div className="flex flex-col gap-2.5">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+            <ResponsiveSelect
+              value={prefs.campus}
+              onValueChange={(value) => {
+                actions.setFloorFilter(FILTER_ALL)
+                props.setCampus(value)
+              }}
+              title={t("campus")}
+              placeholder={t("campus")}
+              className="min-w-0"
+              items={[
+                { value: FILTER_ALL, label: t("campus") },
+                ...campuses.map((item) => ({ value: item.id, label: item.name })),
+              ]}
+            />
+            <ResponsiveSelect
+              value={prefs.building}
+              onValueChange={(value) => {
+                actions.setFloorFilter(FILTER_ALL)
+                props.setBuilding(value)
+              }}
+              title={t("building")}
+              placeholder={t("selectBuildingPlaceholder")}
+              className="min-w-0"
+              items={[
+                { value: FILTER_ALL, label: t("selectBuildingPlaceholder") },
+                ...buildings.map((item) => ({ value: item.id, label: item.name })),
+              ]}
+            />
           </div>
 
-          {/* Time preset chips */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="-mx-0.5 -my-1 flex items-center gap-1.5 overflow-x-auto px-0.5 py-1">
             {PRESETS.map((item) => {
               const active = preset === item
               return (
@@ -751,8 +752,12 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                   key={item}
                   type="button"
                   size="sm"
-                  variant={active ? "default" : "outline"}
-                  className="h-7 rounded-full px-3 text-xs"
+                  variant={active ? "default" : "secondary"}
+                  className={cn(
+                    "h-7 shrink-0 rounded-full px-3 text-xs",
+                    !active &&
+                      "border border-foreground/[0.08] bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.03)] dark:border-foreground/[0.11] dark:bg-card dark:shadow-none"
+                  )}
                   onClick={() => {
                     if (item === "custom") {
                       actions.enterCustomSlot(activeSlot)
@@ -767,103 +772,294 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
             })}
           </div>
 
-          {/* Active slot summary */}
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Clock className="size-3.5 shrink-0 text-primary" />
+          <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground">
+            <Clock className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="font-medium text-foreground">{slotText}</span>
             {slotTimeRange && <span className="tabular-nums">({slotTimeRange})</span>}
           </div>
 
-          {/* Custom slot picker */}
           {preset === "custom" && (
-            <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-muted/30 p-3">
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t("weekLabel")}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    onClick={() => actions.setCustomWeek(activeSlot.week - 1)}
-                    aria-label={t("schedule.weekPrev")}
-                  >
-                    <ChevronLeft className="size-3.5" />
-                  </Button>
-                  <span className="min-w-12 text-center text-xs font-semibold tabular-nums">
-                    {t("schedule.weekShort", { week: activeSlot.week })}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    onClick={() => actions.setCustomWeek(Math.min(totalWeeks, activeSlot.week + 1))}
-                    aria-label={t("schedule.weekNext")}
-                  >
-                    <ChevronRight className="size-3.5" />
-                  </Button>
+            <Card className="py-3">
+              <CardContent className="flex flex-col gap-3 px-4">
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("weekLabel")}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-sm"
+                      className="size-7 rounded-lg"
+                      onClick={() => actions.setCustomWeek(activeSlot.week - 1)}
+                      aria-label={t("schedule.weekPrev")}
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </Button>
+                    <span className="min-w-12 text-center text-xs font-semibold tabular-nums">
+                      {t("schedule.weekShort", { week: activeSlot.week })}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-sm"
+                      className="size-7 rounded-lg"
+                      onClick={() =>
+                        actions.setCustomWeek(Math.min(totalWeeks, activeSlot.week + 1))
+                      }
+                      aria-label={t("schedule.weekNext")}
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("sectionRangeLabel")}
+                    </span>
+                    <Input
+                      type="number"
+                      min={minSection}
+                      max={maxSection}
+                      value={activeSlot.startSection}
+                      aria-label={t("startSection")}
+                      className="h-7 w-14 rounded-lg px-2 text-center text-xs"
+                      onChange={(event) => {
+                        const next = Number.parseInt(event.target.value, 10)
+                        if (!Number.isNaN(next)) {
+                          const clamped = Math.max(minSection, Math.min(maxSection, next))
+                          actions.setCustomSections(
+                            clamped,
+                            Math.max(clamped, activeSlot.endSection)
+                          )
+                        }
+                      }}
+                    />
+                    <span className="text-xs text-muted-foreground">–</span>
+                    <Input
+                      type="number"
+                      min={activeSlot.startSection}
+                      max={maxSection}
+                      value={activeSlot.endSection}
+                      aria-label={t("endSection")}
+                      className="h-7 w-14 rounded-lg px-2 text-center text-xs"
+                      onChange={(event) => {
+                        const next = Number.parseInt(event.target.value, 10)
+                        if (!Number.isNaN(next)) {
+                          const clamped = Math.max(
+                            activeSlot.startSection,
+                            Math.min(maxSection, next)
+                          )
+                          actions.setCustomSections(activeSlot.startSection, clamped)
+                        }
+                      }}
+                    />
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t("sectionRangeLabel")}
-                  </span>
-                  <Input
-                    type="number"
-                    min={minSection}
-                    max={maxSection}
-                    value={activeSlot.startSection}
-                    aria-label={t("startSection")}
-                    className="h-7 w-14 px-2 text-center text-xs"
-                    onChange={(event) => {
-                      const next = Number.parseInt(event.target.value, 10)
-                      if (!Number.isNaN(next)) {
-                        const clamped = Math.max(minSection, Math.min(maxSection, next))
-                        actions.setCustomSections(clamped, Math.max(clamped, activeSlot.endSection))
-                      }
-                    }}
-                  />
-                  <span className="text-xs text-muted-foreground">–</span>
-                  <Input
-                    type="number"
-                    min={activeSlot.startSection}
-                    max={maxSection}
-                    value={activeSlot.endSection}
-                    aria-label={t("endSection")}
-                    className="h-7 w-14 px-2 text-center text-xs"
-                    onChange={(event) => {
-                      const next = Number.parseInt(event.target.value, 10)
-                      if (!Number.isNaN(next)) {
-                        const clamped = Math.max(
-                          activeSlot.startSection,
-                          Math.min(maxSection, next)
-                        )
-                        actions.setCustomSections(activeSlot.startSection, clamped)
-                      }
-                    }}
-                  />
+                <div className="flex flex-wrap gap-1.5">
+                  {WEEKDAYS.map((day) => (
+                    <Button
+                      key={day}
+                      type="button"
+                      size="sm"
+                      variant={activeSlot.day === day ? "default" : "secondary"}
+                      className="h-7 rounded-lg px-2.5 text-xs"
+                      onClick={() => actions.setCustomDay(day)}
+                    >
+                      {weekdayShortLabel(t, day)}
+                    </Button>
+                  ))}
                 </div>
-              </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="flex flex-col gap-3 pt-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <Field>
+                <FieldLabel>{t("campus")}</FieldLabel>
+                <ResponsiveSelect
+                  value={prefs.campus}
+                  onValueChange={(value) => {
+                    actions.setFloorFilter(FILTER_ALL)
+                    props.setCampus(value)
+                  }}
+                  title={t("campus")}
+                  items={[
+                    { value: FILTER_ALL, label: t("all") },
+                    ...campuses.map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>{t("building")}</FieldLabel>
+                <ResponsiveSelect
+                  value={prefs.building}
+                  onValueChange={(value) => {
+                    actions.setFloorFilter(FILTER_ALL)
+                    props.setBuilding(value)
+                  }}
+                  title={t("building")}
+                  placeholder={t("selectBuildingPlaceholder")}
+                  items={[
+                    { value: FILTER_ALL, label: t("selectBuildingPlaceholder") },
+                    ...buildings.map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                />
+              </Field>
+              {hasBuilding && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0"
+                  disabled={scan.status === "scanning" || !scopeKey || rooms.length === 0}
+                  onClick={() => {
+                    if (scopeKey && rooms.length > 0) {
+                      props.triggerBuildingScan({ scopeKey, rooms, forceRefresh: true })
+                    }
+                  }}
+                  aria-label={t("refresh")}
+                  title={t("refresh")}
+                >
+                  <RefreshCw
+                    className={cn("size-4", scan.status === "scanning" && "animate-spin")}
+                  />
+                </Button>
+              )}
+            </div>
 
-              <div className="flex flex-wrap gap-1">
-                {WEEKDAYS.map((day) => (
+            {/* Time preset chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PRESETS.map((item) => {
+                const active = preset === item
+                return (
                   <Button
-                    key={day}
+                    key={item}
                     type="button"
                     size="sm"
-                    variant={activeSlot.day === day ? "default" : "outline"}
-                    className="h-7 px-2.5 text-xs"
-                    onClick={() => actions.setCustomDay(day)}
+                    variant={active ? "default" : "outline"}
+                    className="h-7 rounded-full px-3 text-xs"
+                    onClick={() => {
+                      if (item === "custom") {
+                        actions.enterCustomSlot(activeSlot)
+                      } else {
+                        actions.setPreset(item)
+                      }
+                    }}
                   >
-                    {weekdayShortLabel(t, day)}
+                    {t(`presets.${item}`)}
                   </Button>
-                ))}
-              </div>
+                )
+              })}
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            {/* Active slot summary */}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <Clock className="size-3.5 shrink-0 text-primary" />
+              <span className="font-medium text-foreground">{slotText}</span>
+              {slotTimeRange && <span className="tabular-nums">({slotTimeRange})</span>}
+            </div>
+
+            {/* Custom slot picker */}
+            {preset === "custom" && (
+              <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-muted/30 p-3">
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("weekLabel")}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => actions.setCustomWeek(activeSlot.week - 1)}
+                      aria-label={t("schedule.weekPrev")}
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </Button>
+                    <span className="min-w-12 text-center text-xs font-semibold tabular-nums">
+                      {t("schedule.weekShort", { week: activeSlot.week })}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() =>
+                        actions.setCustomWeek(Math.min(totalWeeks, activeSlot.week + 1))
+                      }
+                      aria-label={t("schedule.weekNext")}
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("sectionRangeLabel")}
+                    </span>
+                    <Input
+                      type="number"
+                      min={minSection}
+                      max={maxSection}
+                      value={activeSlot.startSection}
+                      aria-label={t("startSection")}
+                      className="h-7 w-14 px-2 text-center text-xs"
+                      onChange={(event) => {
+                        const next = Number.parseInt(event.target.value, 10)
+                        if (!Number.isNaN(next)) {
+                          const clamped = Math.max(minSection, Math.min(maxSection, next))
+                          actions.setCustomSections(
+                            clamped,
+                            Math.max(clamped, activeSlot.endSection)
+                          )
+                        }
+                      }}
+                    />
+                    <span className="text-xs text-muted-foreground">–</span>
+                    <Input
+                      type="number"
+                      min={activeSlot.startSection}
+                      max={maxSection}
+                      value={activeSlot.endSection}
+                      aria-label={t("endSection")}
+                      className="h-7 w-14 px-2 text-center text-xs"
+                      onChange={(event) => {
+                        const next = Number.parseInt(event.target.value, 10)
+                        if (!Number.isNaN(next)) {
+                          const clamped = Math.max(
+                            activeSlot.startSection,
+                            Math.min(maxSection, next)
+                          )
+                          actions.setCustomSections(activeSlot.startSection, clamped)
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {WEEKDAYS.map((day) => (
+                    <Button
+                      key={day}
+                      type="button"
+                      size="sm"
+                      variant={activeSlot.day === day ? "default" : "outline"}
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => actions.setCustomDay(day)}
+                    >
+                      {weekdayShortLabel(t, day)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Starred rooms quick strip */}
       {prefs.favoriteRooms.length > 0 && (
@@ -974,7 +1170,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                 value={keyword}
                 onChange={(event) => actions.setKeyword(event.target.value)}
                 placeholder={t("roomKeywordPlaceholder")}
-                className="h-8 pl-8 text-xs"
+                className="h-9 rounded-xl bg-card pl-8 text-xs"
               />
             </div>
             {floors.length > 1 && (
@@ -1013,6 +1209,46 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                   : t("noMatchingRooms")
               }
             />
+          ) : isMobile ? (
+            <GroupedList inset="edge">
+              {filteredAvailabilities.map((item) => (
+                <RoomAvailabilityCard
+                  key={item.room.code}
+                  item={item}
+                  grouped
+                  isFavorite={favoriteCodeSet.has(item.room.code)}
+                  onSelect={() =>
+                    actions.selectRoom({
+                      code: item.room.code,
+                      name: item.room.name,
+                      subtitle: [
+                        item.room.campusDisplay,
+                        item.room.buildingDisplay,
+                        item.room.typeDisplay,
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
+                    })
+                  }
+                  onToggleFavorite={() =>
+                    props.toggleFavoriteRoom({
+                      code: item.room.code,
+                      name: item.room.name,
+                      ...(item.room.campusDisplay
+                        ? { campusDisplay: item.room.campusDisplay }
+                        : {}),
+                      ...(item.room.buildingDisplay
+                        ? { buildingDisplay: item.room.buildingDisplay }
+                        : {}),
+                      ...(item.room.classSeats !== undefined
+                        ? { classSeats: item.room.classSeats }
+                        : {}),
+                    })
+                  }
+                  t={t}
+                />
+              ))}
+            </GroupedList>
           ) : (
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               {filteredAvailabilities.map((item) => (
@@ -1056,5 +1292,55 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
         </div>
       )}
     </div>
+  )
+}
+
+export interface FreeRoomsHeaderActionsInject {
+  readonly hooks: {
+    readonly location: ObservableSource<RouteLocation>
+    readonly prefs: ObservableSource<FreeRoomsPrefsState>
+    readonly scan: ObservableSource<BuildingScanState>
+    readonly rooms: ObservableSource<QuerySnapshot<ClassroomInfo[]>>
+  }
+  readonly pluginId: string
+  readonly refreshBuilding: () => void
+}
+
+export type FreeRoomsHeaderActionsProps = DerivedComponentProps<
+  Record<string, never>,
+  FreeRoomsDictionary,
+  undefined,
+  FreeRoomsViewStoreInstance,
+  FreeRoomsHeaderActionsInject
+>
+
+export const FreeRoomsHeaderActions: SlotComponent<FreeRoomsHeaderActionsProps> = (props) => {
+  const { t, useStore, pluginId, refreshBuilding } = props
+  const location = props.useLocation()
+  const prefs = props.usePrefs()
+  const scan = props.useScan()
+  const roomsQuery = props.useRooms()
+  const selectedRoom = useStore((s) => s.selectedRoom)
+
+  const onPage = location.route === "free-rooms" || location.pluginId === pluginId
+  const hasBuilding = prefs.building !== FILTER_ALL
+  const roomsCount = roomsQuery.data?.length ?? 0
+
+  if (!onPage || selectedRoom !== null || !hasBuilding || roomsCount === 0) {
+    return null
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      disabled={scan.status === "scanning"}
+      onClick={refreshBuilding}
+      aria-label={t("refresh")}
+      title={t("refresh")}
+    >
+      <RefreshCw className={cn("size-4", scan.status === "scanning" && "animate-spin")} />
+    </Button>
   )
 }

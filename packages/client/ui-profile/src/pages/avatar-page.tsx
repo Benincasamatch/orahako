@@ -93,7 +93,7 @@ export const AvatarPage: SlotComponent<AvatarPageProps> = (props) => {
 
   return (
     <div className="flex flex-col gap-6" data-page="avatar">
-      <h1 className="text-lg font-semibold">{t("avatar.title")}</h1>
+      <h1 className="hidden text-lg font-semibold md:block">{t("avatar.title")}</h1>
 
       <Card>
         <CardHeader>

@@ -320,6 +320,7 @@ export function ScheduleMobile({
     <>
       <div
         ref={viewportRef}
+        data-swipe-ignore=""
         className={cn(
           "flex min-h-0 flex-1 touch-pan-y flex-col select-none",
           fullscreen ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"
@@ -634,7 +635,7 @@ const WeekGrid = memo(function WeekGrid({
         <button
           type="button"
           onClick={onWeekTap}
-          className="@container flex items-center justify-center overflow-hidden border-r border-b border-border px-0.5 text-[10px] font-semibold whitespace-nowrap text-foreground transition-colors active:bg-muted"
+          className="@container flex items-center justify-center overflow-hidden border-r border-b border-border/50 px-0.5 text-[10px] font-semibold whitespace-nowrap text-foreground transition-colors active:bg-muted"
           aria-label={weekCornerLabel ? weekCornerLabel(week) : String(week)}
         >
           {weekCornerLabel ? (
@@ -647,32 +648,41 @@ const WeekGrid = memo(function WeekGrid({
           )}
         </button>
       ) : (
-        <div className="border-r border-b border-border" />
+        <div className="border-r border-b border-border/50" />
       )}
 
-      {SCHEDULE_DAYS.map((d, idx) => (
-        <div
-          key={d}
-          className={cn(
-            "relative flex flex-col items-center justify-center border-b border-border text-[10px] font-medium",
-            compact ? "gap-0 py-0.5" : "gap-0.5 py-1.5",
-            idx < 6 && "border-r",
-            isCurrentWeek && d === currentWeekday
-              ? "bg-primary/5 text-primary"
-              : "text-muted-foreground"
-          )}
-        >
-          <ScheduleDayLabel day={d} weekdayShort={labels.weekdayShort} />
-          {weekDates[d - 1] && <span className="text-[9px] opacity-70">{weekDates[d - 1]}</span>}
-          <ScheduleDayHandle week={week} day={d} editor={editor} editorLabels={labels.editor} />
-          <ScheduleDayAdjustedIndicator
-            week={week}
-            day={d}
-            editor={editor}
-            editorLabels={labels.editor}
-          />
-        </div>
-      ))}
+      {SCHEDULE_DAYS.map((d) => {
+        const isToday = isCurrentWeek && d === currentWeekday
+        return (
+          <div
+            key={d}
+            className={cn(
+              "relative flex flex-col items-center justify-center border-b border-border/50 text-[10px] font-medium",
+              compact ? "gap-0.5 py-1" : "gap-1 py-1.5",
+              isToday ? "bg-foreground/[0.025] text-foreground" : "text-muted-foreground"
+            )}
+          >
+            <ScheduleDayLabel day={d} weekdayShort={labels.weekdayShort} />
+            {weekDates[d - 1] && (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-px text-[9px] tabular-nums",
+                  isToday ? "bg-foreground font-semibold text-background" : "opacity-70"
+                )}
+              >
+                {weekDates[d - 1]}
+              </span>
+            )}
+            <ScheduleDayHandle week={week} day={d} editor={editor} editorLabels={labels.editor} />
+            <ScheduleDayAdjustedIndicator
+              week={week}
+              day={d}
+              editor={editor}
+              editorLabels={labels.editor}
+            />
+          </div>
+        )
+      })}
 
       {periods.map((p) => {
         const row = sectionToRow.get(p.section)
@@ -680,19 +690,26 @@ const WeekGrid = memo(function WeekGrid({
         return (
           <div
             key={p.section}
-            className="flex flex-col items-center justify-center gap-0.5 border-r border-b border-border py-1 text-[9px] leading-tight text-muted-foreground"
+            className={cn(
+              "flex flex-col items-center justify-center gap-0.5 border-r border-border/50 py-1 text-[9px] leading-tight text-muted-foreground",
+              row < totalRows && "border-b border-b-border/35"
+            )}
             style={{ gridRow: row, gridColumn: 1 }}
           >
             <span className="text-xs font-semibold text-foreground">{p.section}</span>
-            {!compact && periodStartTime(p) && <span>{periodStartTime(p)}</span>}
-            {!compact && periodEndTime(p) && <span>{periodEndTime(p)}</span>}
+            {!compact && periodStartTime(p) && (
+              <span className="tabular-nums">{periodStartTime(p)}</span>
+            )}
+            {!compact && periodEndTime(p) && (
+              <span className="tabular-nums">{periodEndTime(p)}</span>
+            )}
           </div>
         )
       })}
 
       {lunchRow !== null && !compact && (
         <div
-          className="flex items-center justify-center border-b border-border bg-muted/40 text-[9px] font-medium text-muted-foreground"
+          className="flex items-center justify-center bg-foreground/[0.03] text-[9px] font-medium text-muted-foreground/80"
           style={{ gridRow: lunchRow, gridColumn: "1 / -1" }}
         >
           {labels.lunchBreak}
@@ -701,7 +718,7 @@ const WeekGrid = memo(function WeekGrid({
 
       {dinnerRow !== null && !compact && (
         <div
-          className="flex items-center justify-center border-b border-border bg-muted/40 text-[9px] font-medium text-muted-foreground"
+          className="flex items-center justify-center bg-foreground/[0.03] text-[9px] font-medium text-muted-foreground/80"
           style={{ gridRow: dinnerRow, gridColumn: "1 / -1" }}
         >
           {labels.dinnerBreak}
@@ -730,9 +747,9 @@ const WeekGrid = memo(function WeekGrid({
                   : undefined
               }
               className={cn(
-                "border-b border-border",
-                d < 7 && "border-r",
-                isCurrentWeek && d === currentWeekday && "bg-primary/5",
+                row < totalRows && "border-b border-b-border/40",
+                d < 7 && "border-r border-r-border/25",
+                isCurrentWeek && d === currentWeekday && "bg-foreground/[0.025]",
                 onEmptyCellPress && !editor.editing && "cursor-pointer active:bg-accent/40"
               )}
               style={{ gridRow: row, gridColumn: d + 1 }}
@@ -759,7 +776,7 @@ const WeekGrid = memo(function WeekGrid({
                 onCoursePress(c, week)
               }}
               className={cn(
-                "relative z-10 m-0.5 flex flex-col gap-0.5 overflow-hidden rounded-md p-1 text-left transition-[opacity,transform] active:opacity-60",
+                "relative z-10 m-0.5 flex flex-col gap-0.5 overflow-hidden rounded-lg p-1 text-left transition-[opacity,transform] active:opacity-60",
                 courseBgClass(colorMap, c),
                 editor.editing && courseHasScheduleTrace(c, editor.traces) && "pb-7",
                 isBlockCurrent(block) && "ring-1 ring-primary",
@@ -805,7 +822,7 @@ const WeekGrid = memo(function WeekGrid({
               onOverlapPress(block.day, block.start, block.courses)
             }}
             className={cn(
-              "relative z-10 m-0.5 flex flex-col items-center justify-center gap-0.5 rounded-md bg-accent p-1 text-center transition-opacity active:opacity-60",
+              "relative z-10 m-0.5 flex flex-col items-center justify-center gap-0.5 rounded-lg bg-accent p-1 text-center transition-opacity active:opacity-60",
               editor.editing &&
                 block.courses.some((course) => courseHasScheduleTrace(course, editor.traces)) &&
                 "pb-7"
@@ -832,7 +849,7 @@ const WeekGrid = memo(function WeekGrid({
             e.currentTarget.blur()
             onExamPress(block)
           }}
-          className="relative z-20 m-0.5 flex flex-col gap-0.5 overflow-hidden rounded-md bg-amber-500/15 p-1 text-left ring-1 ring-amber-500/50 transition-opacity ring-inset active:opacity-60"
+          className="relative z-20 m-0.5 flex flex-col gap-0.5 overflow-hidden rounded-lg bg-amber-500/15 p-1 text-left ring-1 ring-amber-500/50 transition-opacity ring-inset active:opacity-60"
           style={blockStyle(block)}
         >
           <span className="line-clamp-1 text-[9px] leading-tight font-semibold tracking-wide text-amber-600 uppercase dark:text-amber-400">

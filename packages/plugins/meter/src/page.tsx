@@ -20,8 +20,10 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  GroupedList,
   Input,
   Separator,
+  SettingsSection,
   Skeleton,
 } from "@orahako/ui-primitives"
 import type { MeterDictionary } from "./dictionary"
@@ -137,84 +139,82 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
   const errorText = meterState.error ? formatFailure(meterState.error, t) : null
 
   const selectorBar = (
-    <Card size="sm" data-meter-account-bar="">
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <Input
-            name="meter-account"
-            value={draftAccount}
-            onChange={(event) => setDraftAccount(event.target.value)}
-            placeholder={t("meter.accountPlaceholder")}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                handleSearch()
-              }
-            }}
-          />
+    <div className="flex flex-col gap-2.5" data-meter-account-bar="">
+      <div className="flex items-center gap-2">
+        <Input
+          name="meter-account"
+          value={draftAccount}
+          onChange={(event) => setDraftAccount(event.target.value)}
+          placeholder={t("meter.accountPlaceholder")}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              handleSearch()
+            }
+          }}
+        />
+        <Button
+          type="button"
+          onClick={handleSearch}
+          disabled={loading || draftAccount.trim().length === 0}
+        >
+          <Search data-icon="inline-start" className="size-4" />
+          {t("meter.queryButton")}
+        </Button>
+        {effectiveAccount ? (
           <Button
             type="button"
-            onClick={handleSearch}
-            disabled={loading || draftAccount.trim().length === 0}
+            variant="outline"
+            size="icon"
+            className="hidden md:inline-flex"
+            onClick={() => void refresh()}
+            disabled={loading}
+            aria-label={t("meter.refresh")}
           >
-            <Search data-icon="inline-start" className="size-4" />
-            {t("meter.queryButton")}
+            <RefreshCw className={cn("size-4", loading && "animate-spin")} />
           </Button>
-          {effectiveAccount ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="hidden md:inline-flex"
-              onClick={() => void refresh()}
-              disabled={loading}
-              aria-label={t("meter.refresh")}
-            >
-              <RefreshCw className={cn("size-4", loading && "animate-spin")} />
-            </Button>
-          ) : null}
-        </div>
+        ) : null}
+      </div>
 
-        {history.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2" data-meter-history="">
-            <span className="text-xs text-muted-foreground">{t("meter.historyLabel")}:</span>
-            {history.map((item) => {
-              const isActive = item.account === effectiveAccount
-              const displayLabel = item.roomFullName || item.account
-              return (
-                <span
-                  key={item.account}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-                    isActive
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-background text-foreground"
-                  )}
+      {history.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" data-meter-history="">
+          <span className="text-xs text-muted-foreground">{t("meter.historyLabel")}:</span>
+          {history.map((item) => {
+            const isActive = item.account === effectiveAccount
+            const displayLabel = item.roomFullName || item.account
+            return (
+              <span
+                key={item.account}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors",
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.03)] ring-1 ring-foreground/[0.06] dark:shadow-none dark:ring-foreground/10"
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftAccount(item.account)
+                    void queryAccount(item.account)
+                  }}
+                  className="max-w-48 truncate"
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraftAccount(item.account)
-                      void queryAccount(item.account)
-                    }}
-                    className="max-w-48 truncate"
-                  >
-                    {displayLabel}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("meter.removeHistory", { name: displayLabel })}
-                    onClick={() => actions.removeRoom(item.account)}
-                    className="rounded-full p-0.5 opacity-75 hover:opacity-100"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </span>
-              )
-            })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+                  {displayLabel}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("meter.removeHistory", { name: displayLabel })}
+                  onClick={() => actions.removeRoom(item.account)}
+                  className="rounded-full p-0.5 opacity-75 hover:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 
   if (!storeHydrated || (!effectiveAccount && !session.hasHydrated)) {
@@ -230,7 +230,7 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
 
   if (!effectiveAccount) {
     return (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4">
         {selectorBar}
         <Empty>
           <EmptyHeader>
@@ -257,7 +257,7 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
 
   if (!data) {
     return (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4">
         {selectorBar}
         <Empty>
           <EmptyHeader>
@@ -285,7 +285,7 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
 
   if (meters.length === 0) {
     return (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4">
         {selectorBar}
         <Empty>
           <EmptyHeader>
@@ -328,7 +328,7 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
                   {data.overview?.roomFullName || data.room.roomFullName}
                 </span>
                 {meter.lineDesc ? (
-                  <Badge variant="outline" className="ml-auto shrink-0">
+                  <Badge variant="secondary" className="ml-auto shrink-0">
                     {meter.lineDesc}
                   </Badge>
                 ) : null}
@@ -411,42 +411,32 @@ export const MeterPage: SlotComponent<MeterPageProps> = (props) => {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("meter.rechargeTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection title={t("meter.rechargeTitle")}>
+        <GroupedList inset="edge">
           {data.recharges.length === 0 ? (
-            <p className="py-2 text-center text-sm text-muted-foreground">
+            <p className="px-4 py-4 text-center text-sm text-muted-foreground">
               {t("meter.rechargeEmpty")}
             </p>
           ) : (
-            <div className="flex flex-col">
-              {data.recharges.map((r, i) => (
-                <div key={`${r.time}-${i}`}>
-                  {i > 0 ? <Separator /> : null}
-                  <div className="flex items-center gap-3 py-3">
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="truncate text-sm font-medium">{r.name}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">{r.time}</span>
-                    </div>
-                    <div className="ml-auto flex shrink-0 items-baseline gap-2">
-                      <span className="font-semibold text-primary tabular-nums">
-                        +{r.amount} {t("meter.unit")}
-                      </span>
-                      {r.fare > 0 ? (
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          ¥{r.fare}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
+            data.recharges.map((r, i) => (
+              <div key={`${r.time}-${i}`} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-[15px] font-medium text-foreground">{r.name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{r.time}</span>
                 </div>
-              ))}
-            </div>
+                <div className="ml-auto flex shrink-0 items-baseline gap-2">
+                  <span className="font-semibold text-primary tabular-nums">
+                    +{r.amount} {t("meter.unit")}
+                  </span>
+                  {r.fare > 0 ? (
+                    <span className="text-xs text-muted-foreground tabular-nums">¥{r.fare}</span>
+                  ) : null}
+                </div>
+              </div>
+            ))
           )}
-        </CardContent>
-      </Card>
+        </GroupedList>
+      </SettingsSection>
     </div>
   )
 }

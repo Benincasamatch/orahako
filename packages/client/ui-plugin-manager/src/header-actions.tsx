@@ -13,6 +13,7 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
+  GroupedList,
   Input,
   ResponsiveModal,
   ResponsiveModalBody,
@@ -103,33 +104,35 @@ export const PluginsHeaderActions: SlotComponent<PluginsHeaderActionsProps> = (p
             <ResponsiveModalDescription>{t("settings.description")}</ResponsiveModalDescription>
           </ResponsiveModalHeader>
           <ResponsiveModalBody>
-            <FieldGroup className="gap-5">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <FieldLabel htmlFor="plugin-show-system">{t("settings.showSystem")}</FieldLabel>
-                  <FieldDescription>{t("settings.showSystemDesc")}</FieldDescription>
+            <FieldGroup className="gap-4">
+              <GroupedList inset="edge">
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <FieldLabel htmlFor="plugin-show-system">{t("settings.showSystem")}</FieldLabel>
+                    <FieldDescription>{t("settings.showSystemDesc")}</FieldDescription>
+                  </div>
+                  <Switch
+                    id="plugin-show-system"
+                    checked={showSystemPlugins}
+                    onCheckedChange={actions.setShowSystemPlugins}
+                    aria-label={t("settings.showSystem")}
+                  />
                 </div>
-                <Switch
-                  id="plugin-show-system"
-                  checked={showSystemPlugins}
-                  onCheckedChange={actions.setShowSystemPlugins}
-                  aria-label={t("settings.showSystem")}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <FieldLabel htmlFor="plugin-enable-market">
-                    {t("settings.enableMarket")}
-                  </FieldLabel>
-                  <FieldDescription>{t("settings.enableMarketDesc")}</FieldDescription>
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <FieldLabel htmlFor="plugin-enable-market">
+                      {t("settings.enableMarket")}
+                    </FieldLabel>
+                    <FieldDescription>{t("settings.enableMarketDesc")}</FieldDescription>
+                  </div>
+                  <Switch
+                    id="plugin-enable-market"
+                    checked={marketEnabled}
+                    onCheckedChange={setMarketEnabled}
+                    aria-label={t("settings.enableMarket")}
+                  />
                 </div>
-                <Switch
-                  id="plugin-enable-market"
-                  checked={marketEnabled}
-                  onCheckedChange={setMarketEnabled}
-                  aria-label={t("settings.enableMarket")}
-                />
-              </div>
+              </GroupedList>
               <Field>
                 <FieldLabel htmlFor="plugin-custom-market-url">
                   {t("settings.customMarketUrl")}

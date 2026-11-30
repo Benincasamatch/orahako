@@ -6,8 +6,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  GroupedList,
   Skeleton,
   useErrorToast,
+  useIsMobile,
 } from "@orahako/ui-primitives"
 import type { StudentInfoDictionary } from "./dictionary"
 
@@ -29,6 +31,7 @@ export const StudentInfoPage: SlotComponent<StudentInfoPageProps> = (props) => {
   const { t } = props
   const studentQuery = props.useStudent()
   const student = studentQuery.data
+  const isMobile = useIsMobile()
 
   useErrorToast(studentQuery.error ?? undefined)
 
@@ -64,6 +67,23 @@ export const StudentInfoPage: SlotComponent<StudentInfoPageProps> = (props) => {
     { label: t("student.fields.studyDuration"), value: student?.studyDuration },
     { label: t("student.fields.foreignLanguage"), value: student?.foreignLanguage },
   ]
+
+  if (isMobile) {
+    return (
+      <div className="flex flex-col gap-5">
+        <GroupedList inset="edge">
+          {fields.map((field) => (
+            <div key={field.label} className="flex items-baseline justify-between gap-4 px-4 py-3">
+              <span className="shrink-0 text-sm text-muted-foreground">{field.label}</span>
+              <span className="min-w-0 text-right text-sm font-medium break-words text-foreground">
+                {field.value || "-"}
+              </span>
+            </div>
+          ))}
+        </GroupedList>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">

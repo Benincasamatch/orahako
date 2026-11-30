@@ -33,6 +33,7 @@ import {
   Badge,
   Button,
   cn,
+  GroupedList,
   Input,
   ResponsiveModal,
   ResponsiveModalBody,
@@ -333,8 +334,8 @@ export function CourseActivityModal({
             <div className="flex flex-wrap items-center justify-center gap-1 pt-1">
               {course.deliveryMode === "online" && (
                 <Badge
-                  variant="outline"
-                  className="h-5 border-sky-500/40 bg-sky-500/15 px-1.5 text-[10px] text-sky-700 dark:text-sky-300"
+                  variant="secondary"
+                  className="h-5 bg-sky-500/15 px-1.5 text-[10px] text-sky-700 dark:text-sky-300"
                 >
                   <Globe className="mr-0.5 size-3" />
                   {t("schedule.deliveryOnline")}
@@ -370,22 +371,22 @@ export function CourseActivityModal({
         </ResponsiveModalHeader>
         <ResponsiveModalBody className="flex flex-col gap-4">
           {course && (
-            <div className="flex flex-col gap-1.5 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs">
+            <GroupedList inset="edge">
               {course.teacher && (
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                   <span className="text-muted-foreground">{t("schedule.teacher")}</span>
-                  <span>{course.teacher}</span>
+                  <span className="font-medium">{course.teacher}</span>
                 </div>
               )}
               {course.classroom && (
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                   <span className="text-muted-foreground">{t("schedule.classroom")}</span>
-                  <span>{course.classroom}</span>
+                  <span className="font-medium">{course.classroom}</span>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                 <span className="text-muted-foreground">{t("schedule.sections")}</span>
-                <span>
+                <span className="font-medium tabular-nums">
                   {t("scheduleEditor.sectionRange", {
                     start: course.startSection,
                     end: course.endSection,
@@ -393,34 +394,34 @@ export function CourseActivityModal({
                 </span>
               </div>
               {displayWeeks && (
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                   <span className="text-muted-foreground">{t("schedule.weeks")}</span>
-                  <span>{displayWeeks}</span>
+                  <span className="font-medium tabular-nums">{displayWeeks}</span>
                 </div>
               )}
               {course.note && (
-                <div className="flex flex-col gap-1 border-t border-border/50 pt-2">
-                  <span className="flex items-center gap-1 text-muted-foreground">
+                <div className="flex flex-col gap-1 px-4 py-2.5 text-sm">
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <StickyNote className="size-3" />
                     {t("schedule.note")}
                   </span>
                   <p className="whitespace-pre-wrap text-foreground">{course.note}</p>
                 </div>
               )}
-            </div>
+            </GroupedList>
           )}
 
           {course &&
             isCustomCourse &&
             resolvedCustomId &&
             (onEditCustomCourse || onDeleteCustomCourse) && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {onEditCustomCourse && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
-                    className="flex-1"
+                    className="h-9 flex-1 rounded-xl bg-card shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] hover:bg-muted/80 dark:shadow-none dark:ring-foreground/10"
                     onClick={() => {
                       onOpenChange(false)
                       onEditCustomCourse(resolvedCustomId)
@@ -433,15 +434,15 @@ export function CourseActivityModal({
                 {onDeleteCustomCourse && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
-                    className="text-destructive hover:text-destructive"
+                    className="h-9 gap-1.5 rounded-xl bg-destructive/12 px-3.5 text-destructive hover:bg-destructive/20 hover:text-destructive"
                     onClick={() => {
                       onOpenChange(false)
                       onDeleteCustomCourse(resolvedCustomId, course.name)
                     }}
                   >
-                    <Trash2 data-icon="inline-start" />
+                    <Trash2 className="size-3.5" />
                     {t("scheduleCustom.delete")}
                   </Button>
                 )}
@@ -450,13 +451,13 @@ export function CourseActivityModal({
 
           {course && !isCustomCourse && (onEditCourse || onHideCourse || onCancelSingle) && (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 {onEditCourse && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
-                    className="flex-1"
+                    className="h-9 flex-1 rounded-xl bg-card shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] hover:bg-muted/80 dark:shadow-none dark:ring-foreground/10"
                     onClick={() => {
                       onOpenChange(false)
                       onEditCourse(course)
@@ -469,9 +470,9 @@ export function CourseActivityModal({
                 {(onHideCourse || (onCancelSingle && occurrence)) && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
-                    className="text-destructive hover:text-destructive"
+                    className="h-9 gap-1.5 rounded-xl bg-destructive/12 px-3.5 text-destructive hover:bg-destructive/20 hover:text-destructive"
                     onClick={() => {
                       if (onCancelSingle && occurrence && onHideCourse) {
                         setHideChoiceOpen((prev) => !prev)
@@ -484,14 +485,14 @@ export function CourseActivityModal({
                       }
                     }}
                   >
-                    <EyeOff data-icon="inline-start" />
+                    <EyeOff className="size-3.5" />
                     {t("scheduleCustom.hide")}
                   </Button>
                 )}
               </div>
 
               {hideChoiceOpen && occurrence && (
-                <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                <div className="flex flex-col gap-2 rounded-2xl bg-destructive/10 p-3">
                   <span className="text-xs font-medium text-muted-foreground">
                     {t("scheduleCustom.hideChoiceHint")}
                   </span>

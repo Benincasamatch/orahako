@@ -20,9 +20,12 @@ import {
   FieldGroup,
   FieldLabel,
   FilterDrawer,
+  GroupedList,
   Input,
+  SettingsSection,
   Skeleton,
   Spinner,
+  useIsMobile,
 } from "@orahako/ui-primitives"
 import type { ExamsDictionary } from "./dictionary"
 import type { ExamsViewStoreInstance } from "./store"
@@ -51,6 +54,7 @@ export const ExamsPage: SlotComponent<ExamsPageProps> = (props) => {
   const providerSnap = props.useProvider()
   const queriedTerm = props.useQueriedTerm()
   const timeZone = providerSnap.provider?.timeZone
+  const isMobile = useIsMobile()
 
   const [term, setTerm] = useState(queriedTerm)
   useEffect(() => {
@@ -148,6 +152,115 @@ export const ExamsPage: SlotComponent<ExamsPageProps> = (props) => {
             <EmptyTitle>{t("exams.noData")}</EmptyTitle>
           </EmptyHeader>
         </Empty>
+      ) : isMobile ? (
+        <div className="flex flex-col gap-5">
+          {upcomingExams.length > 0 && (
+            <SettingsSection title={t("exams.upcomingExams")}>
+              <GroupedList inset="edge">
+                {upcomingExams.map((exam) => {
+                  const dayDiff = computeExamDayDiff(exam, now, timeZone)
+                  const countdownText =
+                    dayDiff === null || dayDiff < 0
+                      ? t("exams.upcomingExams")
+                      : dayDiff === 0
+                        ? t("exams.examToday")
+                        : dayDiff === 1
+                          ? t("exams.examTomorrow")
+                          : t("exams.examInDays", { count: dayDiff })
+
+                  return (
+                    <div
+                      key={`${exam.name}-${exam.startAt ?? ""}-${exam.examLocation ?? ""}`}
+                      data-exam-card="upcoming"
+                      className="flex flex-col gap-1.5 px-4 py-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-foreground">
+                          {exam.name}
+                        </div>
+                        <Badge
+                          variant={dayDiff !== null && dayDiff <= 1 ? "default" : "secondary"}
+                          data-exam-countdown=""
+                          className="shrink-0 rounded-full px-2.5 text-xs tabular-nums"
+                        >
+                          {countdownText}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <Clock className="size-3.5 shrink-0" />
+                          {formatExamTime(exam)}
+                        </span>
+                        {(exam.examLocation || exam.seatNumber) && (
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                            {exam.examLocation && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <MapPin className="size-3.5 shrink-0" />
+                                {exam.examLocation}
+                              </span>
+                            )}
+                            {exam.examLocation && exam.seatNumber && <span>·</span>}
+                            {exam.seatNumber && (
+                              <span className="whitespace-nowrap tabular-nums">
+                                {t("exams.seatNumber")}: {exam.seatNumber}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </GroupedList>
+            </SettingsSection>
+          )}
+
+          {completedExams.length > 0 && (
+            <SettingsSection title={t("exams.completedExams")}>
+              <GroupedList inset="edge">
+                {completedExams.map((exam) => (
+                  <div
+                    key={`${exam.name}-${exam.startAt ?? ""}-${exam.examLocation ?? ""}`}
+                    data-exam-card="completed"
+                    className="flex flex-col gap-1.5 px-4 py-3.5 opacity-60"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 text-[15px] leading-snug font-medium text-foreground">
+                        {exam.name}
+                      </div>
+                      <Badge variant="secondary" className="shrink-0 gap-1 rounded-full text-xs">
+                        <CheckCircle2 className="size-3" />
+                        {t("exams.completed")}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <Clock className="size-3.5 shrink-0" />
+                        {formatExamTime(exam)}
+                      </span>
+                      {(exam.examLocation || exam.seatNumber) && (
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          {exam.examLocation && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <MapPin className="size-3.5 shrink-0" />
+                              {exam.examLocation}
+                            </span>
+                          )}
+                          {exam.examLocation && exam.seatNumber && <span>·</span>}
+                          {exam.seatNumber && (
+                            <span className="whitespace-nowrap tabular-nums">
+                              {t("exams.seatNumber")}: {exam.seatNumber}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </GroupedList>
+            </SettingsSection>
+          )}
+        </div>
       ) : (
         <div className="flex flex-col gap-6">
           {upcomingExams.length > 0 && (

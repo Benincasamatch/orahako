@@ -18,6 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  GroupedListIcon,
   Input,
   Separator,
   Spinner,
@@ -58,7 +59,6 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
     useStore,
     actions,
     updater,
-    currentVersion,
     isNative,
     onPresentUpdate,
     promptPwaInstall,
@@ -162,10 +162,11 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
   }
 
   const channelLabel =
-    channel === "beta" ? t("channelBeta") : channel === "canary" ? t("channelCanary") : null
-  const versionText = channelLabel
-    ? `${t("versionLabel")} ${currentVersion} · ${channelLabel}`
-    : `${t("versionLabel")} ${currentVersion}`
+    channel === "beta"
+      ? t("channelBeta")
+      : channel === "canary"
+        ? t("channelCanary")
+        : t("channelStable")
   const dialogChannelDesc =
     dialogChannel === "beta"
       ? t("channelBetaDesc")
@@ -176,18 +177,21 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
   if (!native && !showInstallRow) return null
 
   return (
-    <div data-updater-about="" className="flex flex-col">
+    <div data-updater-about="" className="flex flex-col divide-y divide-border/50">
       {showInstallRow && (
         <>
-          <Separator />
           <button
             type="button"
             onClick={() => void handleInstallPwa()}
             disabled={promptingInstall}
-            className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60 disabled:opacity-50"
+            className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-muted/60 disabled:opacity-50"
           >
-            <Download className="size-5 shrink-0 text-muted-foreground" />
-            <span className="flex-1 text-left text-sm">{t("installApp")}</span>
+            <GroupedListIcon>
+              <Download className="size-4" />
+            </GroupedListIcon>
+            <span className="flex-1 text-left text-[15px] font-medium text-foreground">
+              {t("installApp")}
+            </span>
             <span className="text-xs text-muted-foreground">{t("installAppDesc")}</span>
           </button>
 
@@ -203,7 +207,9 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
                 <li>{t("installAppIosStep3")}</li>
               </ol>
               <DialogFooter>
-                <Button onClick={() => setShowIosInstructions(false)}>{t("ok")}</Button>
+                <Button variant="secondary" onClick={() => setShowIosInstructions(false)}>
+                  {t("ok")}
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -212,23 +218,28 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
 
       {native && (
         <>
-          <Separator />
           {checkPhase === "idle" && (
             <button
               type="button"
               onClick={() => void handleCheck()}
               {...longPressHandlers}
-              className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60"
+              className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-muted/60"
             >
-              <CircleFadingArrowUp className="size-5 shrink-0 text-muted-foreground" />
-              <span className="flex-1 text-left text-sm">{t("checkUpdate")}</span>
-              <span className="text-xs text-muted-foreground">{versionText}</span>
+              <GroupedListIcon>
+                <CircleFadingArrowUp className="size-4" />
+              </GroupedListIcon>
+              <span className="flex-1 text-left text-[15px] font-medium text-foreground">
+                {t("checkUpdate")}
+              </span>
+              <span className="text-xs text-muted-foreground">{channelLabel}</span>
             </button>
           )}
           {checkPhase === "checking" && (
-            <div className="flex items-center gap-3 py-3">
-              <Spinner className="size-5 shrink-0 text-muted-foreground" />
-              <span className="flex-1 text-left text-sm text-muted-foreground">
+            <div className="flex items-center gap-3 px-4 py-3">
+              <GroupedListIcon>
+                <Spinner className="size-4" />
+              </GroupedListIcon>
+              <span className="flex-1 text-left text-[15px] text-muted-foreground">
                 {t("checking")}
               </span>
             </div>
@@ -238,22 +249,26 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
               type="button"
               onClick={() => void handleCheck()}
               {...longPressHandlers}
-              className="flex items-center gap-3 py-3 transition-colors active:bg-muted/60"
+              className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-muted/60"
             >
-              <CheckCircle2 className="size-5 shrink-0 text-muted-foreground" />
-              <span className="flex-1 text-left text-sm text-muted-foreground">
+              <GroupedListIcon>
+                <CheckCircle2 className="size-4" />
+              </GroupedListIcon>
+              <span className="flex-1 text-left text-[15px] text-muted-foreground">
                 {t("upToDateDesc")}
               </span>
-              <span className="text-xs text-muted-foreground">{versionText}</span>
+              <span className="text-xs text-muted-foreground">{channelLabel}</span>
             </button>
           )}
           {checkPhase === "error" && (
-            <div className="flex flex-col gap-2 py-3">
+            <div className="flex flex-col gap-2 px-4 py-3">
               <div className="flex items-center gap-3">
-                <AlertCircle className="size-5 shrink-0 text-destructive" />
+                <GroupedListIcon className="bg-destructive/12 text-destructive">
+                  <AlertCircle className="size-4" />
+                </GroupedListIcon>
                 <span className="flex-1 text-left text-sm text-destructive">{errorMsg}</span>
               </div>
-              <div className="ml-8 flex gap-2">
+              <div className="ml-11 flex gap-2">
                 <Button size="sm" variant="outline" onClick={() => void handleCheck()}>
                   {t("retry")}
                 </Button>

@@ -148,6 +148,8 @@ function mountDom() {
     getComputedStyle: getComputedStyleStub,
     requestAnimationFrame: rafStub,
     cancelAnimationFrame: cancelRafStub,
+    addEventListener: () => {},
+    removeEventListener: () => {},
     confirm: vi.fn(() => true),
     location: { reload: vi.fn() },
   }
@@ -174,7 +176,9 @@ function mountDom() {
       node.ownerDocument = docWithFactories
       return node
     },
+    body: new MiniDomNode(1, "BODY"),
   })
+  docWithFactories.body.ownerDocument = docWithFactories
 
   globals.IS_REACT_ACT_ENVIRONMENT = true
   globals.window = fakeWin
@@ -606,6 +610,7 @@ describe("@orahako/ui-plugin-manager", () => {
                 ctrlKey: boolean
                 defaultPrevented: boolean
                 preventDefault: () => void
+                currentTarget: { focus: () => void }
               }) => void)
             | undefined
           const onFocus = props.onFocus as
@@ -625,6 +630,7 @@ describe("@orahako/ui-plugin-manager", () => {
             ctrlKey: false,
             defaultPrevented: false,
             preventDefault() {},
+            currentTarget: { focus() {} },
           })
           onFocus?.({ target: node!, currentTarget: node! })
           onKeyDown?.({
@@ -851,6 +857,7 @@ describe("@orahako/ui-plugin-manager", () => {
               ctrlKey: boolean
               defaultPrevented: boolean
               preventDefault: () => void
+              currentTarget: { focus: () => void }
             }) => void)
           | undefined
         const onFocus = props.onFocus as
@@ -871,6 +878,7 @@ describe("@orahako/ui-plugin-manager", () => {
           ctrlKey: false,
           defaultPrevented: false,
           preventDefault() {},
+          currentTarget: { focus() {} },
         })
         onFocus?.({ target: marketTab!, currentTarget: marketTab! })
         onKeyDown?.({
@@ -998,7 +1006,25 @@ describe("@orahako/ui-plugin-manager", () => {
 
     const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
       await act(async () => {
-        const onClick = node && findReactProps(node).onClick
+        if (!node) return
+        const props = findReactProps(node)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        const onClick = props.onClick
         if (typeof onClick === "function") onClick()
       })
     }

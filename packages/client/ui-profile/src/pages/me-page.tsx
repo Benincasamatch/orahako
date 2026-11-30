@@ -1,6 +1,13 @@
-import type { MouseEvent, ReactNode } from "react"
+import type { MouseEvent } from "react"
 import { ChevronRight, Puzzle, Settings } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage, Card, CardContent, cn } from "@orahako/ui-primitives"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  GroupedList,
+  GroupedListIcon,
+  SettingsSection,
+} from "@orahako/ui-primitives"
 import type {
   DerivedComponentProps,
   ObservableSource,
@@ -73,41 +80,27 @@ function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => vo
   navigate()
 }
 
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
 function LinkCard({ items }: { readonly items: readonly ProfileNavItem[] }) {
   return (
-    <Card className="py-0">
-      <CardContent className="flex flex-col py-1">
-        {items.map((item, idx) => {
-          const Icon = item.icon
-          return (
-            <a
-              key={item.id}
-              href={item.href}
-              onClick={(event) => handleSpaClick(event, item.onNavigate)}
-              className={cn(
-                "flex items-center gap-3 py-3 transition-colors active:bg-muted/60",
-                idx > 0 && "border-t border-border"
-              )}
-            >
-              <Icon className="size-5 shrink-0 text-muted-foreground" />
-              <span className="flex-1 text-sm">{item.label}</span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </a>
-          )
-        })}
-      </CardContent>
-    </Card>
+    <GroupedList inset="icon">
+      {items.map((item) => {
+        const Icon = item.icon
+        return (
+          <a
+            key={item.id}
+            href={item.href}
+            onClick={(event) => handleSpaClick(event, item.onNavigate)}
+            className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-muted/60"
+          >
+            <GroupedListIcon>
+              <Icon className="size-4" />
+            </GroupedListIcon>
+            <span className="flex-1 text-[15px]">{item.label}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+          </a>
+        )
+      })}
+    </GroupedList>
   )
 }
 
@@ -150,49 +143,43 @@ export const MePage: SlotComponent<MePageProps> = (props) => {
     <a
       href={props.avatarHref}
       onClick={(event) => handleSpaClick(event, props.navigateToAvatar)}
-      className="block"
+      className="flex items-center gap-4 rounded-2xl px-1 py-2 transition-colors active:bg-foreground/[0.04] md:bg-card md:px-5 md:py-5 md:shadow-[0_1px_2px_oklch(0_0_0/0.04)] md:ring-1 md:ring-foreground/[0.05] md:hover:bg-muted/40"
       data-profile-default-header=""
     >
-      <Card className="py-0 transition-colors hover:bg-muted/40 active:bg-muted/60">
-        <CardContent className="flex items-center gap-4 py-5">
-          <Avatar className="size-14">
-            {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
-            <AvatarFallback className="text-lg">{initials}</AvatarFallback>
-          </Avatar>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-base font-semibold">{displayName}</span>
-            <span className="truncate text-xs text-muted-foreground">
-              {t("me.customizeAvatarDesc")}
-            </span>
-          </div>
-          <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-        </CardContent>
-      </Card>
+      <Avatar className="size-15 shrink-0 shadow-xs ring-2 ring-background">
+        {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
+        <AvatarFallback className="text-lg font-medium">{initials}</AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-xl font-bold tracking-tight">{displayName}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {t("me.customizeAvatarDesc")}
+        </span>
+      </div>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground/70" />
     </a>
   )
 
   return (
-    <div className="flex flex-col gap-4" data-page="me">
+    <div className="flex flex-col gap-5" data-page="me">
       {renderSlot("profile.header", {}, { fallback: defaultHeader })}
 
       {featureGroups.map((group) => (
-        <Section key={group.group} title={group.title}>
+        <SettingsSection key={group.group} title={group.title}>
           <LinkCard items={group.items} />
-        </Section>
+        </SettingsSection>
       ))}
 
-      <Section title={t("me.sectionPreferences")}>
+      <SettingsSection title={t("me.sectionPreferences")}>
         <LinkCard items={preferenceItems} />
-      </Section>
+      </SettingsSection>
 
       {accountActionsNode !== null && (
-        <Section title={t("me.sectionAccount")}>
-          <Card className="py-0">
-            <CardContent className="flex flex-col divide-y divide-border py-1">
-              {accountActionsNode}
-            </CardContent>
-          </Card>
-        </Section>
+        <SettingsSection title={t("me.sectionAccount")}>
+          <GroupedList inset="edge" contentClassName="px-4 py-1">
+            {accountActionsNode}
+          </GroupedList>
+        </SettingsSection>
       )}
 
       <div className="flex items-center justify-between px-1 pt-2 text-sm">

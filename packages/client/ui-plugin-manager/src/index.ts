@@ -203,6 +203,8 @@ export const pluginManagerPlugin = definePlugin({
       )
     )
 
+    let pullRefreshHandler: (() => Promise<void>) | undefined
+
     ctx.ui.registerPage(
       {
         id: "plugins",
@@ -213,6 +215,15 @@ export const pluginManagerPlugin = definePlugin({
         parent: "me",
         dictionary: pluginsDictionary,
         store: preferencesStore,
+        pullRefresh: {
+          onRefresh: async () => {
+            if (pullRefreshHandler) {
+              await pullRefreshHandler()
+            } else {
+              await controller.refreshPackages()
+            }
+          },
+        },
         inject: (): PluginsPageInject => {
           return {
             enablePlugin: (id: string) => ctx.pluginManager.enable(id),
@@ -258,6 +269,9 @@ export const pluginManagerPlugin = definePlugin({
             },
             isSafeMode: () => ctx.packageRuntime.safeMode?.() ?? false,
             getPlatform: () => (isCapacitor() ? "android" : "web"),
+            registerPullRefresh: (handler) => {
+              pullRefreshHandler = handler
+            },
             hooks: {
               states: ctx.pluginManager.state,
               ui: ctx.ui.state,

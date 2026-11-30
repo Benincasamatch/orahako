@@ -392,7 +392,7 @@ describe("@orahako/plugin-ecard", () => {
       id: "ecard-balance",
       region: "summary",
       slice: "ecard",
-      defaultVisible: true,
+      defaultVisible: false,
     })
 
     await vi.waitFor(() => expect(session.getSnapshot().hasHydrated).toBe(true))

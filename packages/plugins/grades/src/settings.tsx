@@ -1,7 +1,13 @@
 import { Award, Eye, Sparkles } from "lucide-react"
 import { hasSlice, type ProviderRuntimeSnapshot } from "@orahako/academic-sdk"
 import type { DerivedComponentProps, ObservableSource, SlotComponent } from "@orahako/sdk"
-import { Card, CardContent, Switch, ToggleGroup, ToggleGroupItem } from "@orahako/ui-primitives"
+import {
+  GroupedList,
+  GroupedListIcon,
+  Switch,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@orahako/ui-primitives"
 import type { GradesDictionary } from "./dictionary"
 import "./slots"
 import type { GpaDisplayMode, GradesSettingsStoreInstance } from "./store"
@@ -24,63 +30,66 @@ export const GradesSettingsPanel: SlotComponent<GradesSettingsPanelProps> = (pro
   const gpaDisplayMode = useStore((s) => s.gpaDisplayMode)
 
   return (
-    <Card data-grades-settings="" className="py-0">
-      <CardContent className="flex flex-col divide-y divide-border py-1">
-        <div className="flex items-center gap-3 py-3">
-          <Sparkles className="size-5 shrink-0 text-muted-foreground" />
-          <div className="flex flex-1 flex-col">
-            <span className="text-sm">{t("settings.gradeGacha")}</span>
-            <span className="text-xs text-muted-foreground">{t("settings.gradeGachaDesc")}</span>
-          </div>
-          <Switch
-            aria-label={t("settings.gradeGacha")}
-            checked={gradeGachaEnabled}
-            onCheckedChange={actions.setGradeGachaEnabled}
-          />
+    <GroupedList inset="icon" data-grades-settings="">
+      <div className="flex items-center gap-3 px-4 py-3">
+        <GroupedListIcon>
+          <Sparkles className="size-4" />
+        </GroupedListIcon>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] md:text-sm">{t("settings.gradeGacha")}</span>
+          <span className="text-xs text-muted-foreground">{t("settings.gradeGachaDesc")}</span>
         </div>
+        <Switch
+          aria-label={t("settings.gradeGacha")}
+          checked={gradeGachaEnabled}
+          onCheckedChange={actions.setGradeGachaEnabled}
+        />
+      </div>
 
-        <div className="flex items-center gap-3 py-3">
-          <Eye className="size-5 shrink-0 text-muted-foreground" />
-          <div className="flex flex-1 flex-col">
-            <span className="text-sm">{t("settings.gpaVisible")}</span>
-            <span className="text-xs text-muted-foreground">{t("settings.gpaVisibleDesc")}</span>
-          </div>
-          <Switch
-            aria-label={t("settings.gpaVisible")}
-            checked={gpaVisible}
-            onCheckedChange={actions.setGpaVisible}
-          />
+      <div className="flex items-center gap-3 px-4 py-3">
+        <GroupedListIcon>
+          <Eye className="size-4" />
+        </GroupedListIcon>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] md:text-sm">{t("settings.gpaVisible")}</span>
+          <span className="text-xs text-muted-foreground">{t("settings.gpaVisibleDesc")}</span>
         </div>
+        <Switch
+          aria-label={t("settings.gpaVisible")}
+          checked={gpaVisible}
+          onCheckedChange={actions.setGpaVisible}
+        />
+      </div>
 
-        <div className="flex items-center gap-3 py-3" data-grades-gpa-mode="">
-          <Award className="size-5 shrink-0 text-muted-foreground" />
-          <div className="flex flex-1 flex-col">
-            <span className="text-sm">{t("settings.gpaDisplayMode")}</span>
-            <span className="text-xs text-muted-foreground">
-              {t("settings.gpaDisplayModeDesc")}
-            </span>
-          </div>
-          <ToggleGroup
-            type="single"
-            value={gpaDisplayMode}
-            onValueChange={(value) => {
-              if (isGpaDisplayMode(value)) {
-                actions.setGpaDisplayMode(value)
-              }
-            }}
-            variant="outline"
-            size="sm"
-          >
-            <ToggleGroupItem value="initial" className="text-xs">
-              {t("settings.gpaModeInitial")}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="highest" className="text-xs">
-              {t("settings.gpaModeHighest")}
-            </ToggleGroupItem>
-          </ToggleGroup>
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3" data-grades-gpa-mode="">
+        <GroupedListIcon>
+          <Award className="size-4" />
+        </GroupedListIcon>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] md:text-sm">{t("settings.gpaDisplayMode")}</span>
+          <span className="text-xs text-muted-foreground">{t("settings.gpaDisplayModeDesc")}</span>
         </div>
-      </CardContent>
-    </Card>
+        <ToggleGroup
+          type="single"
+          value={gpaDisplayMode}
+          onValueChange={(value) => {
+            if (isGpaDisplayMode(value)) {
+              actions.setGpaDisplayMode(value)
+            }
+          }}
+          variant="outline"
+          size="sm"
+          className="ml-auto shrink-0"
+        >
+          <ToggleGroupItem value="initial" className="text-xs">
+            {t("settings.gpaModeInitial")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="highest" className="text-xs">
+            {t("settings.gpaModeHighest")}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+    </GroupedList>
   )
 }
 

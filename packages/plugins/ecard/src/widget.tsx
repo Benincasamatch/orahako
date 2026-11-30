@@ -106,20 +106,17 @@ export const EcardSummaryWidget: SlotComponent<EcardSummaryWidgetProps> = (props
     return (
       <a
         data-ecard-summary="compact"
+        data-overview-summary-item=""
         href={ecardHref}
         onClick={(event) => handleSpaClick(event, openEcard)}
         title={balance ? undefined : message}
-        className="flex min-w-0 flex-col gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-col gap-0.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         aria-busy={loading || initializing}
       >
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <CreditCard className="size-3.5 shrink-0" />
-          <span className="truncate">{t("ecard.title")}</span>
-        </span>
         {firstLoad ? (
-          <Skeleton className="h-6 w-14" aria-label={t("widget.loading")} />
+          <Skeleton className="h-5 w-14" aria-label={t("widget.loading")} />
         ) : balance ? (
-          <span className="text-base font-semibold tabular-nums">
+          <span className="text-[15px] leading-snug font-semibold text-foreground tabular-nums">
             ¥{balance.balance.toFixed(2)}
           </span>
         ) : (
@@ -127,6 +124,9 @@ export const EcardSummaryWidget: SlotComponent<EcardSummaryWidgetProps> = (props
             {t("widget.unavailableShort")}
           </span>
         )}
+        <span data-overview-summary-label="" className="truncate text-xs text-muted-foreground">
+          {t("ecard.title")}
+        </span>
         {isStale && (
           <span
             role="status"

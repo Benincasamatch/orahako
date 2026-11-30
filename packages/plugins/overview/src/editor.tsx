@@ -18,7 +18,6 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  Eye,
   EyeOff,
   GripVertical,
   Plus,
@@ -64,6 +63,9 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  GroupedList,
+  GroupedListIcon,
+  SettingsSection,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -72,6 +74,7 @@ import {
   SheetTitle,
   SheetTrigger,
   Skeleton,
+  Switch,
   useIsMobile,
 } from "@orahako/ui-primitives"
 import { isWidgetSupportedByProvider, OVERVIEW_PROFILE_WIDGET_ID } from "./page"
@@ -116,6 +119,7 @@ function SortablePreview({
   icon: Icon,
   first,
   last,
+  compact,
   t,
   onMove,
   onHide,
@@ -126,6 +130,7 @@ function SortablePreview({
   readonly icon: WidgetIcon
   readonly first: boolean
   readonly last: boolean
+  readonly compact: boolean
   readonly t: Translator<OverviewDictionary>
   readonly onMove: (direction: -1 | 1) => void
   readonly onHide: () => void
@@ -139,6 +144,75 @@ function SortablePreview({
     transition,
     isDragging,
   } = useSortable({ id })
+
+  if (compact) {
+    return (
+      <div
+        ref={setNodeRef}
+        style={{ transform: CSS.Transform.toString(transform), transition }}
+        className={cn(
+          "flex min-w-0 items-center gap-2.5 px-3 py-3",
+          isDragging && "relative z-10 rounded-xl bg-card opacity-75 shadow-sm"
+        )}
+      >
+        <button
+          ref={setActivatorNodeRef}
+          type="button"
+          className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/70 active:cursor-grabbing active:bg-muted"
+          {...attributes}
+          {...listeners}
+          aria-label={t("layout.drag", { title })}
+        >
+          <GripVertical className="size-4" />
+        </button>
+        <GroupedListIcon>
+          <Icon className="size-4" aria-hidden="true" />
+        </GroupedListIcon>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[15px] leading-snug font-medium text-foreground">
+            {title}
+          </span>
+          {description && (
+            <span className="truncate text-xs text-muted-foreground">{description}</span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-7 text-muted-foreground"
+            disabled={first}
+            onClick={() => onMove(-1)}
+            aria-label={t("layout.moveUp", { title })}
+          >
+            <ArrowUp className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-7 text-muted-foreground"
+            disabled={last}
+            onClick={() => onMove(1)}
+            aria-label={t("layout.moveDown", { title })}
+          >
+            <ArrowDown className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-7 text-muted-foreground hover:text-destructive"
+            onClick={onHide}
+            aria-label={t("layout.hide", { title })}
+          >
+            <EyeOff className="size-3.5" />
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -221,6 +295,7 @@ function EditableRegion({
   readonly onHide: (id: OverviewWidgetId) => void
 }) {
   const contextId = useId()
+  const compact = useIsMobile()
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -238,8 +313,11 @@ function EditableRegion({
   const regionTitle = region === "summary" ? t("layout.summary") : t("layout.content")
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby={`${contextId}-title`}>
-      <h2 id={`${contextId}-title`} className="text-sm font-medium">
+    <section className="flex flex-col gap-2 md:gap-3" aria-labelledby={`${contextId}-title`}>
+      <h2
+        id={`${contextId}-title`}
+        className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase md:px-0 md:text-sm md:text-foreground md:normal-case"
+      >
         {regionTitle}
       </h2>
       <DndContext
@@ -268,34 +346,63 @@ function EditableRegion({
         }}
       >
         <SortableContext items={items.map((item) => item.id)} strategy={rectSortingStrategy}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((item, index) => (
-              <SortablePreview
-                key={item.id}
-                id={item.id}
-                title={item.title}
-                description={item.description}
-                icon={item.icon}
-                first={index === 0}
-                last={index === items.length - 1}
-                t={t}
-                onMove={(direction) => {
-                  const target = items[index + direction]
-                  if (target) onMove(item.id, target.id)
-                }}
-                onHide={() => onHide(item.id)}
-              />
+          {items.length > 0 &&
+            (compact ? (
+              <GroupedList inset="edge">
+                {items.map((item, index) => (
+                  <SortablePreview
+                    key={item.id}
+                    id={item.id}
+                    title={item.title}
+                    description={item.description}
+                    icon={item.icon}
+                    first={index === 0}
+                    last={index === items.length - 1}
+                    compact
+                    t={t}
+                    onMove={(direction) => {
+                      const target = items[index + direction]
+                      if (target) onMove(item.id, target.id)
+                    }}
+                    onHide={() => onHide(item.id)}
+                  />
+                ))}
+              </GroupedList>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {items.map((item, index) => (
+                  <SortablePreview
+                    key={item.id}
+                    id={item.id}
+                    title={item.title}
+                    description={item.description}
+                    icon={item.icon}
+                    first={index === 0}
+                    last={index === items.length - 1}
+                    compact={false}
+                    t={t}
+                    onMove={(direction) => {
+                      const target = items[index + direction]
+                      if (target) onMove(item.id, target.id)
+                    }}
+                    onHide={() => onHide(item.id)}
+                  />
+                ))}
+              </div>
             ))}
-          </div>
         </SortableContext>
       </DndContext>
       {items.length === 0 && (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyTitle>{t("layout.regionEmpty")}</EmptyTitle>
-            <EmptyDescription>{t("layout.regionEmptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <Card className="py-6">
+          <CardContent>
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t("layout.regionEmpty")}</EmptyTitle>
+                <EmptyDescription>{t("layout.regionEmptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </CardContent>
+        </Card>
       )}
     </section>
   )
@@ -324,53 +431,63 @@ function AddLibrary({
   })
 
   const content = (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pb-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-1 pb-4">
       {(["summary", "content"] as const).map((region) => {
         const items = hidden.filter((item) => item.region === region)
         const regionLabel = region === "summary" ? t("layout.summary") : t("layout.content")
         return (
-          <section key={region} className="flex flex-col gap-3" aria-label={regionLabel}>
-            <h3 className="text-sm font-medium">{regionLabel}</h3>
+          <SettingsSection key={region} title={regionLabel}>
             {items.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("layout.allAdded")}</p>
+              <p className="px-1 text-xs text-muted-foreground">{t("layout.allAdded")}</p>
             ) : (
-              items.map(({ id, title, description, icon: Icon }) => (
-                <Card key={id} size="sm">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
+              <GroupedList inset="icon">
+                {items.map(({ id, title, description, icon: Icon }) => (
+                  <div key={id} className="flex items-center gap-3 px-4 py-3">
+                    <GroupedListIcon>
                       <Icon className="size-4" aria-hidden="true" />
-                      {title}
-                    </CardTitle>
-                    <CardDescription>{description}</CardDescription>
-                  </CardHeader>
-                  <CardFooter className="justify-between gap-3">
-                    <span className="text-xs text-muted-foreground">{t("layout.preview")}</span>
+                    </GroupedListIcon>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-[15px] font-medium text-foreground">
+                        {title}
+                      </span>
+                      {description && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {description}
+                        </span>
+                      )}
+                    </div>
                     <Button
-                      variant="outline"
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 shrink-0 rounded-full px-3 text-xs"
                       onClick={() => onAdd(id)}
                       aria-label={t("layout.addWidget", { title })}
                     >
-                      <Plus data-icon="inline-start" />
+                      <Plus className="size-3.5" />
                       {t("layout.add")}
                     </Button>
-                  </CardFooter>
-                </Card>
-              ))
+                  </div>
+                ))}
+              </GroupedList>
             )}
-          </section>
+          </SettingsSection>
         )
       })}
     </div>
   )
 
   const trigger = (
-    <Button variant="outline">
-      <Plus data-icon="inline-start" />
+    <Button
+      variant="secondary"
+      size="sm"
+      className="h-9 rounded-xl bg-card px-3 shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] hover:bg-muted/80 dark:shadow-none dark:ring-foreground/10"
+    >
+      <Plus className="size-4" />
       {t("layout.addWidgets")}
     </Button>
   )
   const close = (
-    <Button variant="outline" onClick={() => setOpen(false)}>
+    <Button variant="secondary" className="rounded-xl bg-card" onClick={() => setOpen(false)}>
       {t("layout.done")}
     </Button>
   )
@@ -451,23 +568,16 @@ function LayoutEditorBody({
   }
 
   return (
-    <div data-overview-editor="" className="flex min-w-0 flex-col gap-6">
-      <header className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{t("layout.editDescription")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => onSave(draft)}>
-            <Check data-icon="inline-start" />
-            {t("layout.save")}
-          </Button>
-          <Button variant="outline" onClick={onCancel}>
-            {t("layout.cancel")}
-          </Button>
+    <div data-overview-editor="" className="flex min-w-0 flex-col gap-5 md:gap-6">
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center gap-2">
           <Button
-            variant="ghost"
-            onClick={() => setDraft(createDefaultOverviewLayout(dynamicWidgets))}
+            size="sm"
+            className="h-9 flex-1 rounded-xl md:flex-none"
+            onClick={() => onSave(draft)}
           >
-            <RotateCcw data-icon="inline-start" />
-            {t("layout.reset")}
+            <Check className="size-4" />
+            {t("layout.save")}
           </Button>
           <AddLibrary
             layout={draft}
@@ -476,32 +586,46 @@ function LayoutEditorBody({
             t={t}
             onAdd={(id) => setVisibility(id, true)}
           />
-        </div>
-      </header>
-
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserRound className="size-4" aria-hidden="true" />
-            {t("layout.profile")}
-          </CardTitle>
-          <CardDescription>{t("layout.profileDescription")}</CardDescription>
-        </CardHeader>
-        <CardFooter>
           <Button
-            variant="outline"
-            aria-pressed={draft.profileVisible}
-            onClick={toggleProfileVisible}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-9 rounded-xl text-muted-foreground"
+            onClick={() => setDraft(createDefaultOverviewLayout(dynamicWidgets))}
+            aria-label={t("layout.reset")}
+            title={t("layout.reset")}
           >
-            {draft.profileVisible ? (
-              <Eye data-icon="inline-start" />
-            ) : (
-              <EyeOff data-icon="inline-start" />
-            )}
-            {t(draft.profileVisible ? "layout.profileShown" : "layout.profileHidden")}
+            <RotateCcw className="size-4" />
           </Button>
-        </CardFooter>
-      </Card>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="hidden h-9 rounded-xl text-muted-foreground md:inline-flex"
+            onClick={onCancel}
+          >
+            {t("layout.cancel")}
+          </Button>
+        </div>
+        <p className="px-1 text-xs text-muted-foreground">{t("layout.editDescription")}</p>
+      </div>
+
+      <GroupedList inset="none">
+        <div className="flex items-center gap-3 px-4 py-3">
+          <GroupedListIcon>
+            <UserRound className="size-4" aria-hidden="true" />
+          </GroupedListIcon>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[15px] font-medium text-foreground">{t("layout.profile")}</span>
+            <span className="text-xs text-muted-foreground">{t("layout.profileDescription")}</span>
+          </div>
+          <Switch
+            checked={draft.profileVisible}
+            onCheckedChange={toggleProfileVisible}
+            aria-label={t("layout.profile")}
+          />
+        </div>
+      </GroupedList>
 
       {(["summary", "content"] as const).map((region) => (
         <EditableRegion

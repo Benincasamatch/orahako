@@ -8,17 +8,7 @@ import type {
   SlotComponent,
   Translator,
 } from "@orahako/sdk"
-import {
-  Badge,
-  Button,
-  Card,
-  CardAction,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  ToggleGroupItem,
-} from "@orahako/ui-primitives"
+import { Badge, Button, ToggleGroupItem } from "@orahako/ui-primitives"
 import type { ExamsDictionary } from "./dictionary"
 import "./slots"
 import type { ExamsSettingsStoreInstance } from "./store"
@@ -107,33 +97,32 @@ function ExamWidgetPinCard({
   }
 
   return (
-    <Card data-exam-widget-card={widget} className="h-full">
-      <CardHeader>
-        <CardTitle>{name}</CardTitle>
-        <CardAction>
-          <Badge variant="secondary">{size}</Badge>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="mx-4 flex flex-1 items-center justify-center rounded-lg bg-muted/35 p-3">
+    <div
+      data-exam-widget-card={widget}
+      className="flex h-full flex-col gap-3 rounded-2xl bg-muted/45 p-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[15px] font-medium md:text-sm">{name}</span>
+        <Badge variant="secondary">{size}</Badge>
+      </div>
+      <div className="flex flex-1 items-center justify-center rounded-xl bg-background/70 p-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={previewSrc}
           alt={name}
           className={compact ? "h-auto w-48 max-w-full rounded-lg" : "h-auto w-full rounded-lg"}
         />
-      </CardContent>
-      <CardFooter>
-        <Button
-          type="button"
-          className="w-full"
-          disabled={adding}
-          onClick={() => void handleAddWidget()}
-        >
-          <Plus data-icon="inline-start" />
-          {adding ? t("desktopWidgets.adding") : t("desktopWidgets.add")}
-        </Button>
-      </CardFooter>
-    </Card>
+      </div>
+      <Button
+        type="button"
+        className="w-full"
+        disabled={adding}
+        onClick={() => void handleAddWidget()}
+      >
+        <Plus data-icon="inline-start" />
+        {adding ? t("desktopWidgets.adding") : t("desktopWidgets.add")}
+      </Button>
+    </div>
   )
 }
 

@@ -52,7 +52,10 @@ export const UserAgentDebugPanel: SlotComponent<UserAgentDebugPanelProps> = (pro
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between text-sm">
           <span>{t("requestUserAgent")}</span>
-          <Badge variant={customUserAgentEnabled ? "secondary" : "outline"} className="text-[10px]">
+          <Badge
+            variant="secondary"
+            className={customUserAgentEnabled ? "text-[10px]" : "text-[10px] text-muted-foreground"}
+          >
             {customUserAgentEnabled ? t("customUserAgentBadge") : t("defaultUserAgentBadge")}
           </Badge>
         </CardTitle>

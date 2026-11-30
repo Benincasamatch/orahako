@@ -54,7 +54,9 @@ export function FilterDrawer({
             {description ?? title}
           </DrawerDescription>
         </DrawerHeader>
-        <div className="px-4 pb-6">{children}</div>
+        <div className="overflow-y-auto px-4 pt-1 pb-6 [&_[data-slot=field-group]]:flex-col [&_[data-slot=field-group]]:items-stretch [&_[data-slot=field]]:w-full">
+          {children}
+        </div>
       </DrawerContent>
     </Drawer>
   )
@@ -70,7 +72,10 @@ export interface FilterOptionListProps {
 export function FilterOptionList({ items, value, onChange, className }: FilterOptionListProps) {
   return (
     <div
-      className={cn("flex max-h-[50vh] flex-col divide-y divide-border overflow-y-auto", className)}
+      className={cn(
+        "flex max-h-[50vh] flex-col divide-y divide-border/60 overflow-y-auto rounded-2xl bg-card shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10",
+        className
+      )}
     >
       {items.map((item) => {
         const active = item.value === value
@@ -80,12 +85,12 @@ export function FilterOptionList({ items, value, onChange, className }: FilterOp
             type="button"
             onClick={() => onChange(item.value)}
             className={cn(
-              "flex items-center gap-3 py-3 text-left text-sm transition-colors active:bg-muted/60",
-              active && "font-medium text-primary"
+              "flex items-center gap-3 px-4 py-3 text-left text-[15px] transition-colors active:bg-muted/60",
+              active && "font-semibold text-foreground"
             )}
           >
             <span className="flex-1">{item.label}</span>
-            {active && <Check className="size-4 shrink-0" />}
+            {active && <Check className="size-4 shrink-0 text-primary" />}
           </button>
         )
       })}

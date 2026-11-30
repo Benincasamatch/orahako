@@ -152,7 +152,7 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
 
   if (initializing) {
     return (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4">
         <Skeleton className="h-36 w-full" />
         <Skeleton className="h-24 w-full" />
       </div>
@@ -161,7 +161,7 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
 
   if (noAccount || !available) {
     return (
-      <div className="p-4">
+      <div>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -178,7 +178,7 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
 
   if (noAuth && !balance) {
     return (
-      <div className="p-4">
+      <div>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -205,7 +205,7 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
 
   if (!balance) {
     return (
-      <div className="p-4">
+      <div>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -222,7 +222,7 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4" data-ecard-page="">
+    <div className="flex flex-col gap-4" data-ecard-page="">
       <div className="hidden justify-end md:flex">
         <Button
           variant="outline"
@@ -241,7 +241,7 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
         </Alert>
       )}
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden py-0">
         <div className="bg-gradient-to-br from-primary/15 to-primary/5 p-6">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <CreditCard className="size-4" />
@@ -254,21 +254,21 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
             </span>
           </p>
         </div>
-        <CardContent className="flex flex-col gap-3 pt-4">
-          <div className="flex items-center justify-between border-b border-border pb-2 text-sm">
+        <CardContent className="flex flex-col divide-y divide-border/50 px-5 py-1">
+          <div className="flex items-center justify-between py-3 text-sm">
             <span className="text-muted-foreground">{t("ecard.cardNo")}</span>
             <span className="font-mono">{balance.cardNum}</span>
           </div>
-          <div className="flex items-center justify-between border-b border-border pb-2 text-sm">
+          <div className="flex items-center justify-between py-3 text-sm">
             <span className="text-muted-foreground">{t("ecard.validUntil")}</span>
             <span>{balance.availableDate}</span>
           </div>
-          <div className="flex items-center justify-between text-sm">
+          <div className="flex items-center justify-between py-3 text-sm">
             <span className="text-muted-foreground">{t("ecard.cardStatus")}</span>
             <span>{balance.cardStatusName}</span>
           </div>
           {updatedAt !== null && (
-            <p className="text-xs text-muted-foreground">
+            <p className="py-2.5 text-xs text-muted-foreground">
               {t("ecard.updatedAt", {
                 time: new Date(updatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US"),
               })}

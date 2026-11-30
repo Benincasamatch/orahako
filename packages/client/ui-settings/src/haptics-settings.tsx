@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Vibrate } from "lucide-react"
-import { Switch } from "@orahako/ui-primitives"
+import { GroupedListIcon, Switch } from "@orahako/ui-primitives"
 import type {
   DerivedComponentProps,
   NativeHapticsCapabilities,
@@ -44,8 +44,10 @@ export const HapticsSettingsSection: SlotComponent<HapticsSettingsProps> = (prop
 
   return (
     <div className="flex items-center gap-3 py-3">
-      <Vibrate className="size-5 shrink-0 text-muted-foreground" />
-      <span className="flex-1 text-sm">{t("haptics")}</span>
+      <GroupedListIcon>
+        <Vibrate className="size-4" />
+      </GroupedListIcon>
+      <span className="flex-1 text-[15px] md:text-sm">{t("haptics")}</span>
       <Switch
         checked={enabled}
         disabled={supported !== true}

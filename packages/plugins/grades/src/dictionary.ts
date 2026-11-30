@@ -106,10 +106,6 @@ export const gradesDictionary = defineDictionary({
       requiredEarned: "必修已得学分",
       totalEarned: "已修学分",
       toggleVisibility: "显示/隐藏绩点",
-      encourageA: "连风都放轻了脚步，怕打扰此刻的明亮。",
-      encourageB: "能听见自己的节奏了。很好听。",
-      encourageC: "步子缓下来的时候，恰好听见了风的低音。很美。",
-      encourageLow: "种子破土前，也听不见风声。它在安静地酝酿。",
       electiveEarned: "选修已得学分",
       degreeEarned: "学位课已得学分",
       requiredFailed: "必修未通过学分",
@@ -238,12 +234,6 @@ export const gradesDictionary = defineDictionary({
       requiredEarned: "Req. Credits",
       totalEarned: "Credits earned",
       toggleVisibility: "Show/hide GPA",
-      encourageA: "Even the wind softens its step, not wanting to disturb this quiet brightness.",
-      encourageB: "You can hear your own rhythm now. It sounds lovely.",
-      encourageC:
-        "When your steps slow down, you just happen to catch the low hum of the wind. Beautiful.",
-      encourageLow:
-        "A seed, before it breaks through the soil, hears no wind either. It is quietly gathering itself.",
       electiveEarned: "Ele. Credits",
       degreeEarned: "Deg. Credits",
       requiredFailed: "Req. Failed",

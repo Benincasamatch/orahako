@@ -137,23 +137,29 @@ export const CategoryPage: SlotComponent<CategoryPageProps> = (props) => {
   const description = props.resolveCategoryDescription(category, locale)
 
   return (
-    <div className="flex flex-col gap-6" data-page="settings-category" data-category={category.id}>
+    <div
+      className="flex flex-col gap-5 md:gap-6"
+      data-page="settings-category"
+      data-category={category.id}
+    >
       <div className="flex items-start gap-2">
         <a
           href={props.settingsHref}
           aria-label={t("backToSettings")}
           onClick={(event) => handleSpaClick(event, props.navigateToSettings)}
-          className="mt-0.5 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="mt-0.5 hidden rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:inline-flex"
         >
           <ChevronLeft className="size-5" />
         </a>
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <div className="rounded-lg bg-primary/10 p-2 text-primary">
+        <div className="flex min-w-0 flex-1 items-center gap-3 px-0.5 md:items-start md:px-0">
+          <div className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary md:flex">
             <Icon className="size-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold">{title}</h1>
-            {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+            <h1 className="hidden text-lg font-semibold tracking-tight md:block">{title}</h1>
+            {description && (
+              <p className="text-xs text-muted-foreground md:mt-0.5 md:text-sm">{description}</p>
+            )}
           </div>
         </div>
       </div>

@@ -302,6 +302,8 @@ function mountInteractiveDom() {
     "MutationObserver",
     "ResizeObserver",
     "CustomEvent",
+    "requestAnimationFrame",
+    "cancelAnimationFrame",
     "IS_REACT_ACT_ENVIRONMENT",
   ] as const
   const saved = new Map<string, unknown>()
@@ -406,6 +408,8 @@ function mountInteractiveDom() {
   Reflect.set(globalThis, "window", fakeWin)
   Reflect.set(globalThis, "document", docWithFactories)
   Reflect.set(globalThis, "getComputedStyle", fakeWin.getComputedStyle)
+  Reflect.set(globalThis, "requestAnimationFrame", fakeWin.requestAnimationFrame)
+  Reflect.set(globalThis, "cancelAnimationFrame", fakeWin.cancelAnimationFrame)
   Reflect.set(globalThis, "HTMLElement", MiniDomNode)
   Reflect.set(globalThis, "HTMLFormElement", class {})
   Reflect.set(globalThis, "HTMLInputElement", class {})

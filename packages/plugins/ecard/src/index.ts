@@ -125,7 +125,7 @@ export const ecardPlugin = definePlugin({
         descriptionKey: "widget.description",
         icon: CreditCard,
         region: "summary",
-        defaultVisible: true,
+        defaultVisible: false,
         order: 10,
         slice: "ecard",
         dictionary: ecardDictionary,

@@ -193,6 +193,31 @@ export const ProfileSummaryWidget: SlotComponent<ProfileSummaryWidgetProps> = (p
   const displayName = student.data?.name || session.username || t("widgets.profile.fallbackName")
   const initials = (student.data?.name || session.username || "--").slice(-2)
 
+  if (compact) {
+    return (
+      <div
+        data-overview-profile-card=""
+        className="flex min-w-0 flex-col gap-3 px-0.5 has-[>[data-overview-inline=pill]]:flex-row has-[>[data-overview-inline=pill]]:items-center"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3 py-0.5">
+          <Avatar className="size-10 shrink-0 shadow-xs ring-2 ring-background">
+            {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
+            <AvatarFallback className="text-sm font-medium">{initials}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[15px] leading-snug font-semibold text-foreground">
+              {displayName}
+            </div>
+            <div className="truncate text-xs text-muted-foreground">
+              {student.data?.department ?? session.username ?? ""}
+            </div>
+          </div>
+        </div>
+        {props.children}
+      </div>
+    )
+  }
+
   return (
     <Card data-overview-profile-card="">
       <CardHeader className="flex flex-row items-center gap-3">
@@ -278,19 +303,27 @@ export const WeekSummaryWidget: SlotComponent<WeekSummaryWidgetProps> = (props) 
   const effectiveWeek = schedule.liveWeek?.week ?? currentWeek.data?.week
 
   if (compact) {
+    const shortDate = schedule.date.length >= 10 ? schedule.date.slice(5) : schedule.date
     return (
-      <div data-overview-week-summary="compact" className="flex min-w-0 flex-col gap-1">
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Calendar className="size-3.5 shrink-0" />
-          <span className="truncate">{t("widgets.weekSummary.termLabel")}</span>
-        </span>
+      <div
+        data-overview-week-summary="compact"
+        data-overview-summary-item=""
+        className="flex min-w-0 flex-col gap-0.5"
+      >
+        <span className="sr-only">{t("widgets.weekSummary.termLabel")}</span>
         <OverviewQueryState queries={[currentWeek]} t={t} compact>
-          <span className="text-base font-semibold tabular-nums">
+          <span className="text-[15px] leading-snug font-semibold text-foreground tabular-nums">
             {effectiveWeek !== undefined
               ? t("widgets.weekSummary.currentWeek", { week: effectiveWeek })
               : t("queryState.unavailableShort")}
           </span>
         </OverviewQueryState>
+        <span
+          data-overview-summary-label=""
+          className="truncate text-xs text-muted-foreground tabular-nums"
+        >
+          {shortDate} · {weekdayLabel(t, schedule.weekday)}
+        </span>
       </div>
     )
   }

@@ -936,6 +936,7 @@ export const schedulePlugin = definePlugin({
         title: "日程",
         titleKey: "navTitle",
         primary: true,
+        mobileHeader: "compact",
         requiresProvider: false,
         dictionary: scheduleDictionary,
         children: SCHEDULE_PAGE_CHILDREN,

@@ -22,16 +22,13 @@ import {
   AlertDescription,
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   cn,
   Empty,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  Separator,
+  GroupedList,
+  SettingsSection,
   Skeleton,
 } from "@orahako/ui-primitives"
 import type { EpayDictionary } from "./dictionary"
@@ -170,7 +167,7 @@ export const EpayPage: SlotComponent<EpayPageProps> = (props) => {
 
   if (session.hasHydrated && !session.username) {
     return (
-      <div className="p-4">
+      <div>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -185,7 +182,7 @@ export const EpayPage: SlotComponent<EpayPageProps> = (props) => {
 
   if (noAuth && !records) {
     return (
-      <div className="p-4">
+      <div>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -213,7 +210,7 @@ export const EpayPage: SlotComponent<EpayPageProps> = (props) => {
 
   if (!records) {
     return (
-      <div className="p-4">
+      <div>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -230,7 +227,7 @@ export const EpayPage: SlotComponent<EpayPageProps> = (props) => {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4" data-epay-page="">
+    <div className="flex flex-col gap-5" data-epay-page="">
       <div className="hidden items-center justify-end gap-3 sm:flex">
         {updatedAt ? (
           <span className="text-xs text-muted-foreground">
@@ -261,25 +258,24 @@ export const EpayPage: SlotComponent<EpayPageProps> = (props) => {
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {t("epay.unpaidTitle")}
-            <span className="ml-2 text-sm font-normal text-muted-foreground">
-              {t("epay.unpaidCount", { count: unpaidCount })}
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection
+        title={`${t("epay.unpaidTitle")} · ${t("epay.unpaidCount", { count: unpaidCount })}`}
+      >
+        <GroupedList inset="edge">
           {unpaidCount === 0 && records.length > 0 ? (
-            <p className="text-sm text-muted-foreground">{t("epay.allPaid")}</p>
+            <p className="px-4 py-3.5 text-sm text-muted-foreground">{t("epay.allPaid")}</p>
           ) : unpaidCount > 0 ? (
-            <div className="flex flex-col gap-3">
+            <>
               {unpaid.map((item, idx) => (
-                <div key={`${item.id}-${idx}`} className="flex items-start justify-between gap-3">
+                <div
+                  key={`${item.id}-${idx}`}
+                  className="flex items-start justify-between gap-3 px-4 py-3.5"
+                >
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium break-words">{item.payName}</p>
-                    <p className="text-xs text-muted-foreground">{item.chargeYear}</p>
+                    <p className="text-[15px] font-medium break-words text-foreground">
+                      {item.payName}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{item.chargeYear}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 pt-0.5">
                     <Badge variant="destructive">{t("epay.statusUnpaid")}</Badge>
@@ -289,36 +285,33 @@ export const EpayPage: SlotComponent<EpayPageProps> = (props) => {
                   </div>
                 </div>
               ))}
-              <Separator />
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between px-4 py-3">
                 <span className="text-sm text-muted-foreground">{t("epay.unpaidTotal")}</span>
                 <span className="text-base font-bold text-destructive tabular-nums">
                   ¥{unpaidTotal.toFixed(2)}
                 </span>
               </div>
-            </div>
+            </>
           ) : null}
-        </CardContent>
-      </Card>
+        </GroupedList>
+      </SettingsSection>
 
       {paid.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("epay.paidTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col gap-2">
-              {paid.map((item, idx) => (
-                <div key={`${item.id}-${idx}`} className="flex items-start justify-between gap-3">
-                  <p className="text-sm break-words">{item.payName}</p>
-                  <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                    {t("epay.statusPaid")} · ¥{item.amountN}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <SettingsSection title={t("epay.paidTitle")}>
+          <GroupedList inset="edge">
+            {paid.map((item, idx) => (
+              <div
+                key={`${item.id}-${idx}`}
+                className="flex items-start justify-between gap-3 px-4 py-3.5"
+              >
+                <p className="text-[15px] break-words text-foreground">{item.payName}</p>
+                <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                  {t("epay.statusPaid")} · ¥{item.amountN}
+                </span>
+              </div>
+            ))}
+          </GroupedList>
+        </SettingsSection>
       )}
 
       {records.length === 0 && (

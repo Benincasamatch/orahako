@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { BarChart3 } from "lucide-react"
 import type { DerivedComponentProps, SlotComponentOwner } from "@orahako/sdk"
-import { Switch } from "@orahako/ui-primitives"
+import { GroupedListIcon, Switch } from "@orahako/ui-primitives"
 import type { AnalyticsDictionary } from "./dictionary"
 import type { AnalyticsConsentStore } from "./store"
 
@@ -29,9 +29,11 @@ export function AnalyticsSettingsToggle(props: AnalyticsSettingsToggleProps): Re
 
   return (
     <div className="flex items-center gap-3 py-3">
-      <BarChart3 className="size-5 shrink-0 text-muted-foreground" />
+      <GroupedListIcon>
+        <BarChart3 className="size-4" />
+      </GroupedListIcon>
       <div className="flex flex-1 flex-col">
-        <span className="text-sm">{t("settings.analyticsEnabled")}</span>
+        <span className="text-[15px] md:text-sm">{t("settings.analyticsEnabled")}</span>
         <span className="text-xs text-muted-foreground">{t("settings.analyticsDesc")}</span>
       </div>
       <Switch checked={consent} onCheckedChange={onConsentChange} />

@@ -1,4 +1,4 @@
-import { Calendar } from "lucide-react"
+import { Calendar, ChevronRight } from "lucide-react"
 import { compareExamStartTime, formatExamTime, isExamCompleted } from "@orahako/academic-kit"
 import {
   isProviderError,
@@ -13,11 +13,8 @@ import {
   AlertDescription,
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   cn,
+  SectionCard,
   Skeleton,
 } from "@orahako/ui-primitives"
 import type { ExamsDictionary } from "./dictionary"
@@ -63,118 +60,117 @@ export const UpcomingExamsWidget: SlotComponent<UpcomingExamsWidgetProps> = (pro
   const unsupported = hasErrorCode(error, ProviderErrorCode.FEATURE_NOT_SUPPORTED)
 
   return (
-    <Card data-overview-upcoming-exams="">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium">
-          <Calendar className="size-4 text-muted-foreground" />
-          {t("widgets.upcomingExams.title")}
-        </CardTitle>
+    <SectionCard
+      data-overview-upcoming-exams=""
+      title={t("widgets.upcomingExams.title")}
+      icon={<Calendar className="size-4 text-muted-foreground" />}
+      action={
         <button
           type="button"
           onClick={props.openExams}
-          className="rounded-sm p-1 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex items-center gap-0.5 rounded-sm text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Badge
-            variant="ghost"
-            className="h-auto px-0 font-normal text-muted-foreground hover:bg-transparent"
-          >
-            {t("widgets.upcomingExams.examCount", { count: upcomingExams.length })}
-          </Badge>
+          <span>{t("widgets.upcomingExams.examCount", { count: upcomingExams.length })}</span>
+          <ChevronRight className="size-3.5" />
         </button>
-      </CardHeader>
-      <CardContent className="px-5">
-        {examsQuery.data === undefined && examsQuery.isLoading ? (
-          <div className="flex flex-col gap-2" aria-label={t("widgets.upcomingExams.loading")}>
-            <Skeleton className="h-6 w-2/3" />
-            <Skeleton className="h-4 w-full" />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {error && (
-              <Alert>
-                <AlertDescription className="flex flex-wrap items-center gap-2">
-                  <span>
-                    {t(
-                      unsupported
-                        ? "widgets.upcomingExams.unsupported"
-                        : authExpired
-                          ? "widgets.upcomingExams.sessionExpired"
-                          : examsQuery.isStale || examsQuery.data !== undefined
-                            ? "widgets.upcomingExams.stale"
-                            : "widgets.upcomingExams.failed"
-                    )}
-                  </span>
-                  {!unsupported && !authExpired && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={examsQuery.isRefreshing}
-                      onClick={() => void examsQuery.refresh()}
-                    >
-                      {t("widgets.upcomingExams.retry")}
-                    </Button>
+      }
+    >
+      {examsQuery.data === undefined && examsQuery.isLoading ? (
+        <div className="flex flex-col gap-2" aria-label={t("widgets.upcomingExams.loading")}>
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-4 w-full" />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {error && (
+            <Alert>
+              <AlertDescription className="flex flex-wrap items-center gap-2">
+                <span>
+                  {t(
+                    unsupported
+                      ? "widgets.upcomingExams.unsupported"
+                      : authExpired
+                        ? "widgets.upcomingExams.sessionExpired"
+                        : examsQuery.isStale || examsQuery.data !== undefined
+                          ? "widgets.upcomingExams.stale"
+                          : "widgets.upcomingExams.failed"
                   )}
-                </AlertDescription>
-              </Alert>
-            )}
+                </span>
+                {!unsupported && !authExpired && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={examsQuery.isRefreshing}
+                    onClick={() => void examsQuery.refresh()}
+                  >
+                    {t("widgets.upcomingExams.retry")}
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
 
-            {examsQuery.data !== undefined && upcomingExams.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("widgets.upcomingExams.noExams")}</p>
-            )}
+          {examsQuery.data !== undefined && upcomingExams.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t("widgets.upcomingExams.noExams")}</p>
+          )}
 
-            {upcomingExams.length > 0 && (
-              <div className="flex flex-col divide-y divide-border/70">
-                {upcomingExams.map((exam, index) => {
-                  const dayDiff = computeExamDayDiff(exam, now, timeZone)
-                  return (
-                    <div
-                      key={`${exam.name}-${exam.startAt ?? ""}-${index}`}
-                      className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
-                    >
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-sm font-medium">{exam.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {[
-                            formatExamTime(exam),
-                            exam.examLocation,
-                            exam.seatNumber
-                              ? t("widgets.upcomingExams.seatNumber", { num: exam.seatNumber })
-                              : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </div>
-                      {dayDiff !== null && dayDiff >= 0 && (
-                        <Badge
-                          variant="ghost"
-                          className={cn(
-                            "shrink-0 px-0 font-normal text-muted-foreground hover:bg-transparent",
-                            dayDiff <= 1 && "font-medium text-primary"
+          {upcomingExams.length > 0 && (
+            <div className="flex flex-col divide-y divide-border/70">
+              {upcomingExams.map((exam, index) => {
+                const dayDiff = computeExamDayDiff(exam, now, timeZone)
+                return (
+                  <div
+                    key={`${exam.name}-${exam.startAt ?? ""}-${index}`}
+                    className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-[15px] font-medium text-foreground">
+                        {exam.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatExamTime(exam)}
+                      </span>
+                      {(exam.examLocation || exam.seatNumber) && (
+                        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                          {exam.examLocation && <span>{exam.examLocation}</span>}
+                          {exam.examLocation && exam.seatNumber && <span>·</span>}
+                          {exam.seatNumber && (
+                            <span className="whitespace-nowrap tabular-nums">
+                              {t("widgets.upcomingExams.seatNumber", { num: exam.seatNumber })}
+                            </span>
                           )}
-                        >
-                          {dayDiff === 0
-                            ? t("widgets.upcomingExams.examToday")
-                            : dayDiff === 1
-                              ? t("widgets.upcomingExams.examTomorrow")
-                              : t("widgets.upcomingExams.examInDays", { count: dayDiff })}
-                        </Badge>
+                        </div>
                       )}
                     </div>
-                  )
-                })}
-              </div>
-            )}
+                    {dayDiff !== null && dayDiff >= 0 && (
+                      <Badge
+                        variant="ghost"
+                        className={cn(
+                          "shrink-0 px-0 font-normal text-muted-foreground hover:bg-transparent",
+                          dayDiff <= 1 && "font-medium text-primary"
+                        )}
+                      >
+                        {dayDiff === 0
+                          ? t("widgets.upcomingExams.examToday")
+                          : dayDiff === 1
+                            ? t("widgets.upcomingExams.examTomorrow")
+                            : t("widgets.upcomingExams.examInDays", { count: dayDiff })}
+                      </Badge>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
 
-            {examsQuery.isStale && !error && (
-              <p role="status" className="text-xs text-muted-foreground">
-                {t("widgets.upcomingExams.stale")}
-              </p>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          {examsQuery.isStale && !error && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("widgets.upcomingExams.stale")}
+            </p>
+          )}
+        </div>
+      )}
+    </SectionCard>
   )
 }

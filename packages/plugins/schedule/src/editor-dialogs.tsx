@@ -717,7 +717,7 @@ function ScheduleAdjustmentsManagerContent({
             {hiddenOverrides.map((item) => (
               <section
                 key={item.courseKey}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border/60 p-3"
+                className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 p-3"
               >
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <div className="flex items-center gap-2">
@@ -749,13 +749,13 @@ function ScheduleAdjustmentsManagerContent({
             {modifiedOverrides.map((item) => (
               <section
                 key={item.courseKey}
-                className="flex flex-col gap-2 rounded-lg border border-border/60 p-3"
+                className="flex flex-col gap-2 rounded-xl bg-muted/50 p-3"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-sm">{item.name ?? item.originalName}</strong>
                   <Badge variant="secondary">{t("scheduleCustom.modifiedBadge")}</Badge>
                   {item.deliveryMode === "online" && (
-                    <Badge variant="outline">{t("schedule.deliveryOnline")}</Badge>
+                    <Badge variant="secondary">{t("schedule.deliveryOnline")}</Badge>
                   )}
                 </div>
                 {(item.classroom || item.note) && (
@@ -801,13 +801,10 @@ function ScheduleAdjustmentsManagerContent({
               {t("scheduleCustom.sectionCustom")}
             </h4>
             {customItems.map((item) => (
-              <section
-                key={item.id}
-                className="flex flex-col gap-2 rounded-lg border border-border/60 p-3"
-              >
+              <section key={item.id} className="flex flex-col gap-2 rounded-xl bg-muted/50 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-sm">{item.title}</strong>
-                  <Badge variant="outline">
+                  <Badge variant="secondary">
                     {t(
                       item.kind === "course"
                         ? "scheduleCustom.kindCourse"
@@ -878,7 +875,10 @@ function ScheduleAdjustmentsManagerContent({
             {ordered.map((patch) => {
               const patchIssues = issues.filter((issue) => issue.patchId === patch.id)
               return (
-                <section key={patch.id} className="flex flex-col gap-3 border-b pb-4">
+                <section
+                  key={patch.id}
+                  className="flex flex-col gap-3 border-b border-border/50 pb-4 last:border-b-0 last:pb-0"
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="text-sm">
                       {patch.kind === "day"
@@ -979,7 +979,7 @@ function ScheduleAdjustmentsManagerContent({
         )}
       </ResponsiveModalBody>
       <ResponsiveModalFooter>
-        <Button type="button" onClick={onClose}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           {t("scheduleEditor.close")}
         </Button>
       </ResponsiveModalFooter>
@@ -1024,14 +1024,17 @@ function ScheduleAdjustmentsConfirmationContent({
         </p>
         <ul className="flex flex-col gap-3">
           {affected.map((item) => (
-            <li key={item.id} className="flex flex-col gap-1 border-b pb-3 text-sm">
+            <li
+              key={item.id}
+              className="flex flex-col gap-1 border-b border-border/50 pb-3 text-sm last:border-b-0 last:pb-0"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <strong>
                   {item.kind === "day"
                     ? t("scheduleEditor.adjustDay")
                     : item.source.map((course) => course.name).join("、")}
                 </strong>
-                <Badge variant="outline">{translatePatchOperation(t, item.mode)}</Badge>
+                <Badge variant="secondary">{translatePatchOperation(t, item.mode)}</Badge>
               </div>
               <p className="text-muted-foreground">
                 {item.sourceDate}
