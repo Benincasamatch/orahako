@@ -19,7 +19,7 @@ import {
   type ScheduleTrace,
 } from "@orahako/academic-kit"
 import type { Translator } from "@orahako/sdk"
-import { BACK_PRIORITY, cn, useBackHandler } from "@orahako/ui-primitives"
+import { BACK_PRIORITY, cn, useBackHandler, useHaptics } from "@orahako/ui-primitives"
 import type { ScheduleDictionary } from "./dictionary"
 
 export interface ScheduleDragSurfaceProps {
@@ -57,10 +57,13 @@ const DRAG_ACTIVATION_PX = 6
 
 export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode {
   const { t } = props
+  const performHaptic = useHaptics()
   const latest = useRef(props)
+  const performHapticRef = useRef(performHaptic)
   useLayoutEffect(() => {
     latest.current = props
-  }, [props])
+    performHapticRef.current = performHaptic
+  }, [props, performHaptic])
 
   const root = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
@@ -114,13 +117,15 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
     let frame = 0
     let destination: ScheduleDrop | null = null
     let labelKey = ""
+    let lastSnappedSlot = ""
     let touchTarget: Element | null = null
 
     function positionOverlay(g: Gesture): void {
       const node = overlay.current
       if (!node || typeof window === "undefined") return
-      const left = Math.max(8, Math.min(g.x + 12, window.innerWidth - 204))
-      const top = Math.max(8, Math.min(g.y - 56, window.innerHeight - 96))
+      const width = node.offsetWidth || 192
+      const left = Math.max(8, Math.min(g.x - width / 2, window.innerWidth - width - 8))
+      const top = Math.max(8, Math.min(g.y - 76, window.innerHeight - 96))
       node.style.transform = `translate3d(${left}px, ${top}px, 0)`
     }
 
@@ -145,8 +150,12 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
       setTargetLabel(null)
       setEdgeDirection(0)
       labelKey = ""
+      lastSnappedSlot = ""
       if (commit && drop && latest.current.enabled) {
+        performHapticRef.current("confirm")
         latest.current.onDrop(drop)
+      } else if (commit && !drop && g.moved) {
+        performHapticRef.current("reject")
       }
     }
 
@@ -160,8 +169,10 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
         host.querySelectorAll<HTMLElement>(`[data-schedule-grid="${selectedWeek}"]`)
       ).find((el) => el.getBoundingClientRect().width > 0)
       destination = null
-      if (preview.current) preview.current.style.display = "none"
-      if (!grid) return
+      if (!grid) {
+        if (preview.current) preview.current.style.display = "none"
+        return
+      }
 
       const gridRect = grid.getBoundingClientRect()
       const hostRect = host.getBoundingClientRect()
@@ -187,6 +198,7 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
         if (edge && now - g.edgeAt >= 600) {
           g.edgeAt = now + 250
           if (selectedWeek + edge >= 1 && selectedWeek + edge <= totalWeeks) {
+            performHapticRef.current("segmentTick")
             latest.current.onShiftWeek(edge)
           }
         }
@@ -204,7 +216,15 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
         const top = Math.max(0, scrollRect?.top ?? 0)
         const bottom = Math.min(window.innerHeight, scrollRect?.bottom ?? window.innerHeight)
         if (g.x >= left && g.x <= right) {
-          const dy = g.y < top + 48 ? -10 : g.y > bottom - 48 ? 10 : 0
+          const EDGE_ZONE = 56
+          let dy = 0
+          if (g.y < top + EDGE_ZONE) {
+            const ratio = Math.min(1, Math.max(0, (top + EDGE_ZONE - g.y) / EDGE_ZONE))
+            dy = -(3 + ratio * 11)
+          } else if (g.y > bottom - EDGE_ZONE) {
+            const ratio = Math.min(1, Math.max(0, (g.y - (bottom - EDGE_ZONE)) / EDGE_ZONE))
+            dy = 3 + ratio * 11
+          }
           if (dy) (scrollParent ?? document.scrollingElement)?.scrollBy(0, dy)
         }
       }
@@ -269,10 +289,18 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
         if (key !== labelKey) {
           labelKey = key
           setTargetLabel({ date, section: start, valid })
+          const slotKey = `${date}:${start}`
+          if (valid && slotKey !== lastSnappedSlot) {
+            lastSnappedSlot = slotKey
+            performHapticRef.current("segmentFrequentTick")
+          }
         }
-      } else if (labelKey) {
-        labelKey = ""
-        setTargetLabel(null)
+      } else {
+        if (preview.current) preview.current.style.display = "none"
+        if (labelKey) {
+          labelKey = ""
+          setTargetLabel(null)
+        }
       }
     }
 
@@ -287,6 +315,7 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
       const g = gesture.current
       if (!g || g.active || !latest.current.enabled) return
       g.active = true
+      performHapticRef.current("dragStart")
       setActive(g.selection)
       if (typeof requestAnimationFrame === "function") {
         frame = requestAnimationFrame(animate)
@@ -558,11 +587,11 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
       <div
         ref={preview}
         style={{ display: "none" }}
-        className="pointer-events-none fixed z-50 rounded-md border-2 border-dashed shadow-sm"
+        className="pointer-events-none fixed z-50 rounded-xl border-2 border-dashed shadow-sm transition-[left,top,width,height,background-color,border-color] duration-100 ease-out"
       />
       <div
         ref={overlay}
-        className="pointer-events-none fixed top-0 left-0 z-50 flex w-48 flex-col gap-1 rounded-lg border border-primary/40 bg-popover/95 p-2.5 text-sm text-popover-foreground shadow-xl backdrop-blur-sm"
+        className="pointer-events-none fixed top-0 left-0 z-50 flex w-48 flex-col gap-1 rounded-2xl border border-border/60 bg-popover/95 p-2.5 text-sm text-popover-foreground shadow-xl backdrop-blur-md"
       >
         <span className="truncate font-medium">
           {active.kind === "day"
@@ -598,7 +627,12 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
     <>
       <div
         ref={root}
-        className={cn("flex min-h-0 flex-1 flex-col", props.editing && "select-none")}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          props.editing && "select-none",
+          props.enabled &&
+            "[&_[data-schedule-course]]:touch-none [&_[data-schedule-day]]:touch-none"
+        )}
         data-schedule-editing={props.editing || undefined}
         inert={props.editing && !props.enabled}
       >
