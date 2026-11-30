@@ -6,12 +6,16 @@ import {
   type AppearanceSnapshot,
   type ObservableSource,
   type PluginAppearanceService,
+  type PluginNativeService,
   type PluginStorageService,
 } from "@orahako/sdk"
 
 export const APPEARANCE_RUNTIME_PLUGIN_ID = "orahako.runtime.appearance"
 
 const STORAGE_KEY = "color-mode"
+const NATIVE_WEBVIEW_CAPABILITY = "native.webview@1"
+const LIGHT_THEME_COLOR = "#f4f4f6"
+const DARK_THEME_COLOR = "#1c1c1e"
 
 function isColorMode(value: unknown): value is AppearanceColorMode {
   return value === "light" || value === "dark" || value === "system"
@@ -33,9 +37,21 @@ function resolveSnapshot(colorMode: AppearanceColorMode, systemDark: boolean): A
   }
 }
 
-function syncDocumentDarkClass(isDark: boolean): void {
-  if (typeof document === "undefined" || !document.documentElement?.classList) return
-  document.documentElement.classList.toggle("dark", isDark)
+function syncDocumentDarkClass(isDark: boolean, native?: PluginNativeService): void {
+  if (typeof document !== "undefined" && document.documentElement?.classList) {
+    document.documentElement.classList.toggle("dark", isDark)
+    if (typeof document.querySelector === "function") {
+      const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+      if (themeColorMeta) {
+        themeColorMeta.setAttribute("content", isDark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR)
+      }
+    }
+  }
+  if (native?.isNative && native.capabilities.has(NATIVE_WEBVIEW_CAPABILITY)) {
+    void native.capabilities
+      .invoke(NATIVE_WEBVIEW_CAPABILITY, "setSystemBarAppearance", { isDark })
+      .catch(() => {})
+  }
 }
 
 export class AppearanceRegistry implements PluginAppearanceService {
@@ -48,7 +64,8 @@ export class AppearanceRegistry implements PluginAppearanceService {
 
   constructor(
     private readonly storage?: PluginStorageService,
-    initialColorMode: AppearanceColorMode = "system"
+    initialColorMode: AppearanceColorMode = "system",
+    private readonly native?: PluginNativeService
   ) {
     this.colorMode = initialColorMode
     this.systemDark = detectSystemPrefersDark()
@@ -58,7 +75,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
       getSnapshot: this.stateSource.getSnapshot,
       subscribe: this.stateSource.subscribe,
     }
-    syncDocumentDarkClass(initial.isDark)
+    syncDocumentDarkClass(initial.isDark, this.native)
     this.attachMediaListener()
     void this.hydrate()
   }
@@ -132,7 +149,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
 
   private publish(): void {
     const next = resolveSnapshot(this.colorMode, this.systemDark)
-    syncDocumentDarkClass(next.isDark)
+    syncDocumentDarkClass(next.isDark, this.native)
     this.stateSource.set(next)
   }
 }
@@ -147,9 +164,9 @@ export const appearanceRuntimePlugin = definePlugin({
     entry: "index.js",
     provides: ["appearance"],
   },
-  optionalInject: ["storage"] as const,
+  optionalInject: ["storage", "native"] as const,
   apply(ctx) {
-    const registry = new AppearanceRegistry(ctx.storage)
+    const registry = new AppearanceRegistry(ctx.storage, "system", ctx.native)
     ctx.set("appearance", registry)
     ctx.effect(() => () => {
       registry.dispose()

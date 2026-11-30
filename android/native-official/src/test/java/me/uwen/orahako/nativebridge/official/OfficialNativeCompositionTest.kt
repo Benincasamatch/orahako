@@ -88,7 +88,10 @@ class OfficialNativeCompositionTest {
             listOf("clearDirectory", "downloadApk", "exportTextFile", "installApk", "saveImageToGallery"),
             registry.describe()[0].methods,
         )
-        assertEquals(listOf("check", "initSafeArea"), registry.describe()[1].methods)
+        assertEquals(
+            listOf("check", "initSafeArea", "setSystemBarAppearance"),
+            registry.describe()[1].methods,
+        )
         assertEquals("https://example.test/help", registry.describe()[1].config["faqUrl"])
         assertEquals(listOf("getCapabilities", "perform"), registry.describe()[2].methods)
     }

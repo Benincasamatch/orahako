@@ -16,6 +16,9 @@ const config: CapacitorConfig = {
       resetWhenUpdate: true,
       appReadyTimeout: 15000,
     },
+    SystemBars: {
+      initialViewportFitValueHint: "cover",
+    },
   },
 }
 

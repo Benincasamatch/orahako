@@ -10,6 +10,7 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import me.uwen.orahako.nativebridge.NativeCapability
@@ -34,7 +35,7 @@ class WebViewCapability(
 
     override val id: String = ID
     override val version: Int = 1
-    override val methods: Set<String> = setOf("check", "initSafeArea")
+    override val methods: Set<String> = setOf("check", "initSafeArea", "setSystemBarAppearance")
 
     private val faqUrl: String = config.requiredString("faqUrl")
     private val minimumVersion: Int = config.requiredInt("minimumVersion")
@@ -59,6 +60,7 @@ class WebViewCapability(
             when (method) {
                 "check" -> check(payload, result)
                 "initSafeArea" -> initSafeArea(result)
+                "setSystemBarAppearance" -> setSystemBarAppearance(payload, result)
             }
         }
 
@@ -120,6 +122,19 @@ class WebViewCapability(
             }
         }
 
+        result.resolve(null)
+    }
+
+    private fun setSystemBarAppearance(payload: Map<String, Any?>, result: NativeInvokeResult) {
+        val isDark = payload["isDark"] as? Boolean ?: false
+        val window = host.activity?.window
+        if (window != null) {
+            host.runOnUiThread {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
+        }
         result.resolve(null)
     }
 
