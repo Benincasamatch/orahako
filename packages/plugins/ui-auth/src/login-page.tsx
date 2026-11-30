@@ -14,7 +14,7 @@ import type {
   PluginSlotRegistrySnapshot,
   SlotComponent,
 } from "@orahako/sdk"
-import { blurActiveElement, Checkbox, cn } from "@orahako/ui-primitives"
+import { blurActiveElement, Checkbox, cn, useHaptics } from "@orahako/ui-primitives"
 import { type AuthLoginMethodOwner } from "./slots"
 import type { AuthUiDictionary } from "./dictionary"
 import {
@@ -612,13 +612,15 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
     activeSchoolId ? state.bySchool[activeSchoolId] : undefined
   )
 
+  const performHaptic = useHaptics()
   const completeLoginWithTransition = useCallback(() => {
+    performHaptic("confirm")
     if (prefersReducedMotion()) {
       props.redirectAfterLogin()
       return
     }
     setLoginSucceeded(true)
-  }, [props])
+  }, [performHaptic, props])
 
   const selectLoginMethod = useCallback(
     (method: string): void => {
@@ -820,8 +822,10 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
         return
       }
 
+      performHaptic("reject")
       toast.error(t("login.errorLoginFailed"))
     } catch (err) {
+      performHaptic("reject")
       if (isCaptchaError(err)) {
         toast.error(t("login.errorCaptchaRequired"))
         await handleCheckCaptcha()
@@ -837,6 +841,7 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!username || !password) {
+      performHaptic("reject")
       toast.error(t("login.errorMissingCredentials"))
       return
     }

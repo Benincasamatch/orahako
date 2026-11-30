@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from "react"
+import { useHaptics } from "./haptics"
 
 export function useLongPress(onLongPress: () => void, ms = 500) {
+  const performHaptic = useHaptics()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stop = useCallback(() => {
@@ -14,9 +16,10 @@ export function useLongPress(onLongPress: () => void, ms = 500) {
     stop()
     timer.current = setTimeout(() => {
       timer.current = null
+      performHaptic("longPress")
       onLongPress()
     }, ms)
-  }, [onLongPress, ms, stop])
+  }, [onLongPress, ms, performHaptic, stop])
 
   useEffect(() => stop, [stop])
 

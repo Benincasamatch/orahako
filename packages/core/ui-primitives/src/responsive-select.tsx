@@ -10,6 +10,7 @@ import {
   DrawerTitle,
 } from "./drawer"
 import { FilterOptionList } from "./filter-drawer"
+import { useHaptics } from "./haptics"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select"
 import { useIsMobile } from "./use-mobile"
 import { cn } from "./utils"
@@ -43,13 +44,21 @@ export function ResponsiveSelect({
   ariaLabel,
 }: ResponsiveSelectProps) {
   const isMobile = useIsMobile()
+  const performHaptic = useHaptics()
   const [open, setOpen] = useState(false)
   const activeLabel = items.find((item) => item.value === value)?.label
   const DrawerRoot = nested ? DrawerNested : Drawer
 
+  const handleSelect = (nextValue: string) => {
+    if (nextValue !== value) {
+      performHaptic("segmentTick")
+    }
+    onValueChange(nextValue)
+  }
+
   if (!isMobile) {
     return (
-      <Select value={value} onValueChange={onValueChange}>
+      <Select value={value} onValueChange={handleSelect}>
         <SelectTrigger id={id} aria-label={ariaLabel} className={cn("w-full", className)}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
@@ -96,7 +105,7 @@ export function ResponsiveSelect({
               items={items}
               value={value}
               onChange={(nextValue) => {
-                onValueChange(nextValue)
+                handleSelect(nextValue)
                 setOpen(false)
               }}
             />

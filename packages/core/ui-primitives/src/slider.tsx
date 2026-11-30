@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Slider as SliderPrimitive } from "radix-ui"
 
+import { useHaptics } from "./haptics"
 import { cn } from "./utils"
 
 function Slider({
@@ -9,11 +10,31 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  haptics = true,
+  onValueChange,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
+}: React.ComponentProps<typeof SliderPrimitive.Root> & {
+  haptics?: boolean
+}) {
+  const performHaptic = useHaptics()
   const _values = React.useMemo(
     () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max]),
     [value, defaultValue, min, max]
+  )
+  const lastValuesRef = React.useRef<readonly number[]>(_values)
+
+  const handleValueChange = React.useCallback(
+    (next: number[]) => {
+      const prev = lastValuesRef.current
+      const changed =
+        next.length !== prev.length || next.some((item, index) => item !== prev[index])
+      lastValuesRef.current = next
+      if (haptics && changed) {
+        performHaptic("segmentFrequentTick")
+      }
+      onValueChange?.(next)
+    },
+    [haptics, onValueChange, performHaptic]
   )
 
   return (
@@ -23,6 +44,7 @@ function Slider({
       value={value}
       min={min}
       max={max}
+      onValueChange={handleValueChange}
       className={cn(
         "relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col",
         className

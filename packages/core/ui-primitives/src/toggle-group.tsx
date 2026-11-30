@@ -2,6 +2,7 @@ import * as React from "react"
 import { type VariantProps } from "class-variance-authority"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
+import { useHaptics } from "./haptics"
 import { toggleVariants } from "./toggle"
 import { cn, type CSSCustomProperties } from "./utils"
 
@@ -23,14 +24,27 @@ function ToggleGroup({
   size,
   spacing = 0,
   orientation = "horizontal",
+  haptics = true,
   style,
   children,
+  onValueChange,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
   VariantProps<typeof toggleVariants> & {
     spacing?: number
     orientation?: "horizontal" | "vertical"
+    haptics?: boolean
   }) {
+  const performHaptic = useHaptics()
+  const handleValueChange = React.useCallback(
+    (next: string & string[]) => {
+      if (haptics && (Array.isArray(next) || Boolean(next))) {
+        performHaptic("segmentTick")
+      }
+      ;(onValueChange as ((value: unknown) => void) | undefined)?.(next)
+    },
+    [haptics, onValueChange, performHaptic]
+  )
   const groupStyle: CSSCustomProperties = {
     "--gap": spacing,
     ...style,
@@ -48,7 +62,8 @@ function ToggleGroup({
         spacing > 0 && "gap-[--spacing(var(--gap))]",
         className
       )}
-      {...props}
+      {...(props as React.ComponentProps<typeof ToggleGroupPrimitive.Root>)}
+      onValueChange={handleValueChange as never}
     >
       <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation }}>
         {children}

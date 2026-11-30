@@ -15,6 +15,7 @@ import {
   BackLayerProvider,
   Button,
   cn,
+  HapticsProvider,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -577,8 +578,17 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     }
   }, [chrome.routeKey, useLargeMobileTitle])
 
+  const performHapticRef = useRef(props.performHaptic)
+  useEffect(() => {
+    performHapticRef.current = props.performHaptic
+  }, [props.performHaptic])
+
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") return
+    type ScrollEdge = "top" | "middle" | "bottom"
+    let lastEdge: ScrollEdge = "top"
+    let lastEdgeHapticAt = 0
+
     const syncScroll = () => {
       const y = window.scrollY
       setMobileScrolled(y > 24)
@@ -588,11 +598,27 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
           useLargeMobileTitle ? String(Math.min(1, Math.max(0, y / 24))) : "1"
         )
       }
+
+      const docEl = typeof document !== "undefined" ? document.documentElement : null
+      const maxScroll = docEl ? docEl.scrollHeight - window.innerHeight : 0
+      if (maxScroll <= 24) {
+        lastEdge = "top"
+        return
+      }
+      const edge: ScrollEdge = y <= 1 ? "top" : y >= maxScroll - 1 ? "bottom" : "middle"
+      if (edge !== "middle" && lastEdge === "middle") {
+        const now = Date.now()
+        if (now - lastEdgeHapticAt >= 260) {
+          lastEdgeHapticAt = now
+          performHapticRef.current("segmentTick")
+        }
+      }
+      lastEdge = edge
     }
     syncScroll()
     window.addEventListener("scroll", syncScroll, { passive: true })
     return () => window.removeEventListener("scroll", syncScroll)
-  }, [useLargeMobileTitle])
+  }, [chrome.routeKey, useLargeMobileTitle])
 
   const hasBackground = Boolean(backgroundImage || backgroundUrl)
   const outletTransitionMode = resolvePageOutletTransitionMode({
@@ -881,21 +907,23 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
 
   return (
     <BackLayerProvider registerBackHandler={props.registerBackHandler}>
-      <TooltipProvider>
-        <style data-shell-page-transition="">{PAGE_TRANSITION_STYLE}</style>
-        <BackgroundLayer
-          backgroundUrl={backgroundUrl}
-          hasBackground={hasBackground}
-          backgroundStyle={backgroundStyle}
-          overlayOpacity={overlayOpacity}
-          blurAmount={blurAmount}
-          cardStyle={cardStyle}
-          cardOpacity={cardOpacity}
-        />
-        {renderSlotChain("shell.gate", shellBody)}
-        {overlayNode}
-        <Toaster theme={isDark ? "dark" : "light"} />
-      </TooltipProvider>
+      <HapticsProvider perform={props.performHaptic}>
+        <TooltipProvider>
+          <style data-shell-page-transition="">{PAGE_TRANSITION_STYLE}</style>
+          <BackgroundLayer
+            backgroundUrl={backgroundUrl}
+            hasBackground={hasBackground}
+            backgroundStyle={backgroundStyle}
+            overlayOpacity={overlayOpacity}
+            blurAmount={blurAmount}
+            cardStyle={cardStyle}
+            cardOpacity={cardOpacity}
+          />
+          {renderSlotChain("shell.gate", shellBody)}
+          {overlayNode}
+          <Toaster theme={isDark ? "dark" : "light"} />
+        </TooltipProvider>
+      </HapticsProvider>
     </BackLayerProvider>
   )
 }

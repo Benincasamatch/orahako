@@ -2,6 +2,13 @@ export { cn, blurActiveElement, type CSSCustomProperties } from "./utils"
 export { useIsMobile, MOBILE_BREAKPOINT_QUERY } from "./use-mobile"
 export { useLongPress } from "./use-long-press"
 export {
+  HapticsProvider,
+  useHaptics,
+  type HapticsProviderProps,
+  type PerformHaptic,
+  type UiHapticEffect,
+} from "./haptics"
+export {
   BACK_PRIORITY,
   BackLayerProvider,
   BackLayer,

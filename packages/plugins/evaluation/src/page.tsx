@@ -54,6 +54,7 @@ import {
   Spinner,
   Textarea,
   useErrorToast,
+  useHaptics,
   useIsMobile,
 } from "@orahako/ui-primitives"
 import type { EvaluationDictionary } from "./dictionary"
@@ -129,6 +130,7 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
     Boolean(snap.provider?.slices.evaluation?.calculateEvaluationScore)
   )
   const isMobile = useIsMobile()
+  const performHaptic = useHaptics()
 
   const [detail, setDetail] = useState<EvaluationDetail | null>(null)
   const [selectedTask, setSelectedTask] = useState<EvaluationTask | null>(null)
@@ -253,9 +255,11 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
         teacherName: selectedTask.teacherName || "",
         sequence: Number(selectedTask.sequence),
       })
+      performHaptic("confirm")
       toast.success(t("evaluation.submit"))
       setDialogOpen(false)
     } catch (err: unknown) {
+      performHaptic("reject")
       const message = err instanceof Error && err.message ? err.message : t("updating")
       toast.error(message)
     } finally {
@@ -438,6 +442,7 @@ export const EvaluationPage: SlotComponent<EvaluationPageProps> = (props) => {
     setBatchProgressOpen(false)
     const success = results.filter((r) => r.status === "submitted").length
     const failed = results.filter((r) => r.status === "failed").length
+    performHaptic(failed === 0 && success > 0 ? "confirm" : "reject")
     toast.success(t("evaluation.batchSuccess", { success, failed }))
   }
 

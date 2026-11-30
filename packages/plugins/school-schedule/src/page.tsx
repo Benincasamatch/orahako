@@ -53,6 +53,7 @@ import {
   TabsList,
   TabsTrigger,
   useErrorToast,
+  useHaptics,
   useIsMobile,
   ValidatingList,
 } from "@orahako/ui-primitives"
@@ -121,6 +122,7 @@ function ClassRow({
   const subtitle = [cls.gradeDisplay, cls.departmentDisplay, cls.majorDisplay]
     .filter(Boolean)
     .join(" · ")
+  const performHaptic = useHaptics()
   const item: SelectedSchoolClass = {
     classId: cls.classId,
     className: cls.className,
@@ -159,7 +161,10 @@ function ClassRow({
         variant="ghost"
         size="icon-sm"
         className="shrink-0"
-        onClick={() => onToggleFavorite(item)}
+        onClick={() => {
+          performHaptic(isFavorite ? "toggleOff" : "toggleOn")
+          onToggleFavorite(item)
+        }}
         aria-label={isFavorite ? t("favoriteRemove") : t("favoriteAdd")}
       >
         <Star
@@ -188,6 +193,7 @@ function RoomRow({
   readonly onSelect: (selected: SelectedClassroom) => void
   readonly onToggleFavorite: (selected: SelectedClassroom) => void
 }): ReactNode {
+  const performHaptic = useHaptics()
   const unscheduled = room.isScheduled === false
   const subtitle = [room.campusDisplay, room.buildingDisplay, room.typeDisplay]
     .filter(Boolean)
@@ -230,7 +236,10 @@ function RoomRow({
         variant="ghost"
         size="icon-sm"
         className="shrink-0"
-        onClick={() => onToggleFavorite(item)}
+        onClick={() => {
+          performHaptic(isFavorite ? "toggleOff" : "toggleOn")
+          onToggleFavorite(item)
+        }}
         aria-label={isFavorite ? t("favoriteRemove") : t("favoriteAdd")}
       >
         <Star

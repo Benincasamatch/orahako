@@ -19,6 +19,7 @@ import {
   EmptyMedia,
   EmptyTitle,
   cn,
+  useHaptics,
 } from "@orahako/ui-primitives"
 import { CalendarOff, Layers } from "lucide-react"
 
@@ -177,6 +178,7 @@ export function ScheduleMobile({
     track.style.transform = "translateX(-100%)"
   }, [selectedWeek])
 
+  const performHaptic = useHaptics()
   const finishSettle = useCallback(() => {
     if (!animatingRef.current) return
     animatingRef.current = false
@@ -185,9 +187,11 @@ export function ScheduleMobile({
     pendingTargetRef.current = 0
     if (target === 1 && onNextWeek) {
       expectedWeekRef.current = safeWeek + 1
+      performHaptic("segmentTick")
       onNextWeek()
     } else if (target === -1 && onPrevWeek) {
       expectedWeekRef.current = safeWeek - 1
+      performHaptic("segmentTick")
       onPrevWeek()
     }
     if (target !== 0) {
@@ -202,7 +206,7 @@ export function ScheduleMobile({
         }
       }, 100)
     }
-  }, [onNextWeek, onPrevWeek, safeWeek])
+  }, [onNextWeek, onPrevWeek, performHaptic, safeWeek])
 
   const startSettle = useCallback(
     (target: -1 | 0 | 1) => {

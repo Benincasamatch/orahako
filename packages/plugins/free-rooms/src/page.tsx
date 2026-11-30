@@ -65,6 +65,7 @@ import {
   ResponsiveSelect,
   Switch,
   useErrorToast,
+  useHaptics,
   useIsMobile,
 } from "@orahako/ui-primitives"
 import {
@@ -459,6 +460,7 @@ function RoomAvailabilityCard({
 
 export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
   const { t, useStore, actions } = props
+  const performHaptic = useHaptics()
   const clockTick = props.useClockTick()
   const providerSnap = props.useProvider()
   const prefs = props.usePrefs()
@@ -759,6 +761,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                       "border border-foreground/[0.08] bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.03)] dark:border-foreground/[0.11] dark:bg-card dark:shadow-none"
                   )}
                   onClick={() => {
+                    if (!active) performHaptic("segmentTick")
                     if (item === "custom") {
                       actions.enterCustomSlot(activeSlot)
                     } else {
@@ -1230,7 +1233,8 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                         .join(" · "),
                     })
                   }
-                  onToggleFavorite={() =>
+                  onToggleFavorite={() => {
+                    performHaptic(favoriteCodeSet.has(item.room.code) ? "toggleOff" : "toggleOn")
                     props.toggleFavoriteRoom({
                       code: item.room.code,
                       name: item.room.name,
@@ -1244,7 +1248,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                         ? { classSeats: item.room.classSeats }
                         : {}),
                     })
-                  }
+                  }}
                   t={t}
                 />
               ))}
@@ -1269,7 +1273,8 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                         .join(" · "),
                     })
                   }
-                  onToggleFavorite={() =>
+                  onToggleFavorite={() => {
+                    performHaptic(favoriteCodeSet.has(item.room.code) ? "toggleOff" : "toggleOn")
                     props.toggleFavoriteRoom({
                       code: item.room.code,
                       name: item.room.name,
@@ -1283,7 +1288,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                         ? { classSeats: item.room.classSeats }
                         : {}),
                     })
-                  }
+                  }}
                   t={t}
                 />
               ))}

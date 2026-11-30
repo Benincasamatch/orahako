@@ -12,7 +12,7 @@ import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
 import type { Translator } from "@orahako/sdk"
-import { cn, useIsMobile } from "@orahako/ui-primitives"
+import { cn, useHaptics, useIsMobile } from "@orahako/ui-primitives"
 import type { ScheduleDictionary } from "./dictionary"
 import type { WidgetAssistantPosition } from "./stores"
 
@@ -163,6 +163,7 @@ export function WidgetDiscovery({
   onQuickAdd,
 }: WidgetDiscoveryProps): ReactNode {
   const isMobile = useIsMobile()
+  const performHaptic = useHaptics()
   const [viewport, setViewport] = useState(() => ({
     width: typeof window !== "undefined" ? window.innerWidth || 390 : 390,
     height: typeof window !== "undefined" ? window.innerHeight || 844 : 844,
@@ -344,6 +345,7 @@ export function WidgetDiscovery({
     clearLongPressTimer()
     longPressTimer.current = setTimeout(() => {
       longPressTriggered.current = true
+      performHaptic("longPress")
       hideAssistant()
     }, LONG_PRESS_MS)
   }
@@ -356,6 +358,7 @@ export function WidgetDiscovery({
       gesture.dragging = true
       didDrag.current = true
       clearLongPressTimer()
+      performHaptic("dragStart")
       setOpen(false)
     }
     if (!gesture.dragging) return
@@ -396,6 +399,7 @@ export function WidgetDiscovery({
       longPressTriggered.current = false
       return
     }
+    performHaptic("tap")
     openBubble()
   }
 

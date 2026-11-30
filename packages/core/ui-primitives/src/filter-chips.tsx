@@ -1,3 +1,4 @@
+import { useHaptics } from "./haptics"
 import { cn } from "./utils"
 
 export interface FilterChipItem {
@@ -13,13 +14,19 @@ export interface FilterChipsProps {
 }
 
 export function FilterChips({ items, value, onChange, className }: FilterChipsProps) {
+  const performHaptic = useHaptics()
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
       {items.map((item) => (
         <button
           key={item.value}
           type="button"
-          onClick={() => onChange(item.value)}
+          onClick={() => {
+            if (item.value !== value) {
+              performHaptic("segmentTick")
+            }
+            onChange(item.value)
+          }}
           className={cn(
             "rounded-full border px-3 py-1.5 text-sm transition-colors",
             item.value === value

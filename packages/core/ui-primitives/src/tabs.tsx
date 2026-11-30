@@ -2,12 +2,14 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
+import { useHaptics } from "./haptics"
 import { cn } from "./utils"
 
 function Tabs({
   className,
   orientation = "horizontal",
   swipeable = true,
+  haptics = true,
   value,
   defaultValue,
   onValueChange,
@@ -20,7 +22,9 @@ function Tabs({
 }: React.ComponentProps<typeof TabsPrimitive.Root> & {
   /** Enable touch left/right swipe switching between horizontal tabs (default: true). */
   swipeable?: boolean
+  haptics?: boolean
 }) {
+  const performHaptic = useHaptics()
   const isSwipeable = swipeable && orientation === "horizontal"
   const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue ?? "")
   const currentValue = value !== undefined ? value : uncontrolledValue
@@ -32,12 +36,15 @@ function Tabs({
 
   const handleValueChange = React.useCallback(
     (next: string) => {
+      if (haptics && next !== currentValue) {
+        performHaptic("segmentTick")
+      }
       if (value === undefined) {
         setUncontrolledValue(next)
       }
       onValueChange?.(next)
     },
-    [onValueChange, value]
+    [currentValue, haptics, onValueChange, performHaptic, value]
   )
 
   const getActivePanel = React.useCallback((): HTMLElement | null => {

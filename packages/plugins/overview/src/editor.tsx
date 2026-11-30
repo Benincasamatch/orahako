@@ -63,6 +63,7 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  useHaptics,
   GroupedList,
   GroupedListIcon,
   SettingsSection,
@@ -296,6 +297,7 @@ function EditableRegion({
 }) {
   const contextId = useId()
   const compact = useIsMobile()
+  const performHaptic = useHaptics()
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -339,8 +341,14 @@ function EditableRegion({
             onDragCancel: ({ active }) => t("layout.dragCancel", { title: titleFor(active.id) }),
           },
         }}
+        onDragStart={() => {
+          performHaptic("dragStart")
+        }}
         onDragEnd={({ active, over }) => {
           if (over && isOverviewWidgetId(active.id) && isOverviewWidgetId(over.id)) {
+            if (active.id !== over.id) {
+              performHaptic("confirm")
+            }
             onMove(active.id, over.id)
           }
         }}
