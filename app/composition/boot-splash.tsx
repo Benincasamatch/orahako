@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react"
 import styles from "./boot-splash.module.css"
-import { flightSilhouette } from "./boot-silhouettes"
+import {
+  FLIGHT_SPRITE_COLS,
+  FLIGHT_SPRITE_FRAME_HEIGHT,
+  FLIGHT_SPRITE_FRAME_WIDTH,
+  FLIGHT_SPRITE_ROWS,
+  flightSpriteDataUrl,
+} from "./boot-silhouettes"
 
 const SPEED_LINES = [
   {
@@ -126,11 +132,18 @@ export function BootSplash({ exiting = false, onExited }: BootSplashProps = {}) 
               </div>
             ))}
             <div className={styles.flyer}>
-              <svg className={styles.flyerSvg} viewBox="0 0 480 360">
-                <g transform="translate(0 35)">
-                  <path d={flightSilhouette} fill="currentColor" fillRule="evenodd" />
-                </g>
-              </svg>
+              <div className={styles.flyerRow}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- inline data URI sprite sheet animated on the GPU compositor thread */}
+                <img
+                  className={styles.flyerSprite}
+                  src={flightSpriteDataUrl}
+                  width={FLIGHT_SPRITE_FRAME_WIDTH * FLIGHT_SPRITE_COLS}
+                  height={FLIGHT_SPRITE_FRAME_HEIGHT * FLIGHT_SPRITE_ROWS}
+                  alt=""
+                  decoding="sync"
+                  draggable={false}
+                />
+              </div>
             </div>
           </div>
           <span className={styles.frameNumber}>∞</span>
