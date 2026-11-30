@@ -12,6 +12,15 @@ const SCAN_CONCURRENCY = 5
 
 export type BuildingScanStatus = "idle" | "scanning" | "ready" | "error"
 
+/** Mirrors a scan onto something that tracks progress; all hooks are optional. */
+export interface ScanActivity {
+  /** Called once the fetch plan is known; `toFetch` may be 0 when fully cached. */
+  planned(toFetch: number): void
+  settled(outcome: "ok" | "error"): void
+  /** The scan was superseded, reset or disposed before completing. */
+  abandoned(): void
+}
+
 export interface BuildingScanState {
   readonly scopeKey: string | null
   readonly status: BuildingScanStatus
@@ -74,6 +83,7 @@ export class BuildingScheduleScanner {
   private generation = 0
   private disposed = false
   private persistedLoaded = false
+  private activity: ScanActivity | null = null
 
   readonly state: ObservableSource<BuildingScanState> = this.stateSource
 
@@ -86,13 +96,21 @@ export class BuildingScheduleScanner {
   }
 
   reset(): void {
+    this.abandonCurrent()
     this.generation += 1
     this.stateSource.set(INITIAL_SCAN_STATE)
   }
 
   dispose(): void {
+    this.abandonCurrent()
     this.disposed = true
     this.generation += 1
+  }
+
+  private abandonCurrent(): void {
+    const current = this.activity
+    this.activity = null
+    current?.abandoned()
   }
 
   private async ensureHydrated(): Promise<void> {
@@ -139,11 +157,13 @@ export class BuildingScheduleScanner {
   async scanBuilding(options: {
     readonly scopeKey: string
     readonly rooms: readonly ClassroomInfo[]
+    readonly activity?: ScanActivity
     readonly fetchRoomSchedule: (code: string) => Promise<Course[]>
     readonly forceRefresh?: boolean
     readonly concurrency?: number
   }): Promise<void> {
-    if (this.disposed) return
+    this.abandonCurrent()
+    const activity = options.activity ?? null
     const currentGen = ++this.generation
     const { scopeKey, rooms, fetchRoomSchedule, forceRefresh = false } = options
     const concurrency = Math.max(1, options.concurrency ?? SCAN_CONCURRENCY)
@@ -233,6 +253,10 @@ export class BuildingScheduleScanner {
     }
 
     publish("scanning", cached?.updatedAt ?? null, null)
+    activity?.planned(toFetch.length)
+    // Only a scan that actually plans fetches is live; a fully cached scan
+    // returns above without ever registering and never reports `abandoned`.
+    this.activity = activity ?? null
 
     let cursor = 0
     let firstError: string | null = null
@@ -246,9 +270,11 @@ export class BuildingScheduleScanner {
           const courses = await fetchRoomSchedule(room.code)
           if (this.disposed || currentGen !== this.generation) return
           schedulesByRoom[room.code] = courses
+          activity?.settled("ok")
         } catch (error) {
           if (this.disposed || currentGen !== this.generation) return
           failedCodes.push(room.code)
+          activity?.settled("error")
           if (firstError === null) {
             firstError = error instanceof Error ? error.message : String(error)
           }
@@ -261,6 +287,7 @@ export class BuildingScheduleScanner {
     const workerCount = Math.min(concurrency, toFetch.length)
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
     if (this.disposed || currentGen !== this.generation) return
+    if (this.activity === activity) this.activity = null
 
     const completedAt = Date.now()
     const allFailed =

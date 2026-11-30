@@ -17,6 +17,7 @@ import {
   definePlugin,
   PLUGIN_API_VERSION,
   type PluginManifest,
+  type NetworkTaskHandle,
   type RouteLocation,
 } from "@orahako/sdk"
 import type {
@@ -85,6 +86,7 @@ const FREE_ROOMS_INJECT = [
   "provider",
   "session",
   "query",
+  "http",
 ] as const
 
 const freeRoomsManifest: PluginManifest = {
@@ -102,7 +104,7 @@ export const freeRoomsPlugin = definePlugin({
   manifest: freeRoomsManifest,
   inject: FREE_ROOMS_INJECT,
   apply(ctx) {
-    const { ui, router, i18n, storage, provider, session, query } = ctx
+    const { ui, router, i18n, storage, provider, session, query, http } = ctx
     i18n.register(freeRoomsDictionary)
     for (const [feature, policy] of Object.entries(FREE_ROOMS_QUERY_POLICIES)) {
       query.registerPolicy(feature, policy)
@@ -257,6 +259,28 @@ export const freeRoomsPlugin = definePlugin({
           const activeProvider = provider.getActive()
           return requireSlice(activeProvider, "schoolSchedule").getSchoolClassroomSchedule(code)
         },
+        // One scan is N classroom requests; surfaced as a single task so it
+        // survives leaving the page and shows done/total in the top bar.
+        activity: (() => {
+          let task: NetworkTaskHandle | undefined
+          return {
+            planned: (toFetch) => {
+              task = http.activity.beginTask({
+                label: i18n.translate(
+                  FREE_ROOMS_PLUGIN_ID,
+                  "scanningTask",
+                  i18n.locale.getSnapshot()
+                ),
+                total: toFetch,
+              })
+            },
+            settled: (outcome) => task?.report(outcome),
+            abandoned: () => {
+              task?.cancel()
+              task = undefined
+            },
+          }
+        })(),
       })
     }
 

@@ -542,6 +542,101 @@ describe("BuildingScheduleScanner concurrency, caching & cancellation", () => {
     expect(scanner2.getSnapshot().schedulesByRoom["RM-201"]?.[0]?.name).toBe("课程-RM-201")
     scanner2.dispose()
   })
+
+  it("mirrors a scan onto its activity: plans once, settles per room, abandons when superseded", async () => {
+    const storage = createMemoryStorage()
+    const events: string[] = []
+    const activity = {
+      planned: (toFetch: number) => events.push(`planned:${toFetch}`),
+      settled: (outcome: "ok" | "error") => events.push(`settled:${outcome}`),
+      abandoned: () => events.push("abandoned"),
+    }
+
+    const scanner = new BuildingScheduleScanner(storage)
+    await scanner.scanBuilding({
+      scopeKey: "ysu:2026-2027-1:act",
+      rooms: sampleRooms,
+      // RM-305 is unscheduled and never fetched; RM-201 fails.
+      fetchRoomSchedule: async (code) => {
+        if (code === "RM-201") throw new Error("boom")
+        return []
+      },
+      concurrency: 1,
+      activity,
+    })
+    // Planned for the two fetchable rooms; one ok, one error; nothing abandoned.
+    expect(events.filter((e) => !e.startsWith("settled")).sort()).toEqual(["planned:2"])
+    expect(events.filter((e) => e.startsWith("settled")).sort()).toEqual([
+      "settled:error",
+      "settled:ok",
+    ])
+    expect(events).not.toContain("abandoned")
+    // Fully cached → no plan, so nothing to show. (Re-scan cleanly first: the
+    // failed room above is not cached, so it would legitimately be re-fetched.)
+    events.length = 0
+    await scanner.scanBuilding({
+      scopeKey: "ysu:2026-2027-1:act",
+      rooms: sampleRooms,
+      fetchRoomSchedule: async () => [],
+      activity,
+    })
+    expect(events.filter((e) => e.startsWith("planned"))).toEqual(["planned:1"])
+    events.length = 0
+    await scanner.scanBuilding({
+      scopeKey: "ysu:2026-2027-1:act",
+      rooms: sampleRooms,
+      fetchRoomSchedule: async () => [],
+      activity,
+    })
+    expect(events).toEqual([])
+
+    // A second scan supersedes the first: the first is abandoned, the second plans.
+    events.length = 0
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+    const first = scanner.scanBuilding({
+      scopeKey: "ysu:2026-2027-1:race",
+      rooms: sampleRooms,
+      fetchRoomSchedule: async () => {
+        await gate
+        return []
+      },
+      concurrency: 1,
+      activity,
+    })
+    await scanner.scanBuilding({
+      scopeKey: "ysu:2026-2027-1:race",
+      rooms: sampleRooms,
+      fetchRoomSchedule: async () => [],
+      activity,
+    })
+    release()
+    await first
+    // The first scan yields at hydration before planning, so the second simply
+    // replaces it: one plan, two settled requests, nothing ever abandoned.
+    expect(events).toEqual(["planned:2", "settled:ok", "settled:ok"])
+
+    // A scan that already planned and is then reset (user leaves the page)
+    // reports `abandoned` exactly once.
+    events.length = 0
+    const { promise: held, resolve: letGo } = Promise.withResolvers<void>()
+    const pending = scanner.scanBuilding({
+      scopeKey: "ysu:2026-2027-1:held",
+      rooms: sampleRooms,
+      fetchRoomSchedule: async () => {
+        await held
+        return []
+      },
+      concurrency: 1,
+      activity,
+    })
+    await vi.waitFor(() => expect(events).toEqual(["planned:2"]))
+    scanner.reset()
+    expect(events).toEqual(["planned:2", "abandoned"])
+    letGo()
+    await pending
+    expect(events).toEqual(["planned:2", "abandoned"])
+    scanner.dispose()
+  })
 })
 
 let activeUnmount: (() => Promise<void>) | undefined
