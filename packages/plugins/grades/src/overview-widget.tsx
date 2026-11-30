@@ -182,9 +182,9 @@ export const RecentGradesWidget: SlotComponent<RecentGradesWidgetProps> = (props
 
   return (
     <Card data-overview-recent-grades="">
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2">
-          <GraduationCap className="size-4 text-primary" />
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
+        <CardTitle className="flex items-center gap-2 text-sm font-medium">
+          <GraduationCap className="size-4 text-muted-foreground" />
           {t("widgets.recentGrades.title")}
         </CardTitle>
         <div className="flex items-center gap-1">
@@ -212,7 +212,7 @@ export const RecentGradesWidget: SlotComponent<RecentGradesWidgetProps> = (props
           </Button>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-5">
         {gradesQuery.data === undefined && gradesQuery.isLoading ? (
           <div className="flex flex-col gap-2" aria-label={t("widgets.recentGrades.loading")}>
             <Skeleton className="h-6 w-2/3" />
@@ -254,13 +254,13 @@ export const RecentGradesWidget: SlotComponent<RecentGradesWidgetProps> = (props
             )}
 
             {recentScored.length > 0 && (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col divide-y divide-border/70">
                 {recentScored.map((grade, index) => (
                   <button
                     key={`${gradeKey(grade)}-${index}`}
                     type="button"
                     onClick={props.openGrades}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg border p-3 text-left transition-colors hover:bg-accent/50"
+                    className="flex w-full items-center justify-between gap-3 py-3.5 text-left outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-sm font-medium">{grade.courseName}</span>

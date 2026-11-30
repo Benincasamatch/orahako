@@ -602,9 +602,9 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
   return (
     <>
       <Card data-overview-today-courses="">
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="size-4 text-primary" />
+        <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
+          <CardTitle className="flex items-center gap-2 text-sm font-medium">
+            <BookOpen className="size-4 text-muted-foreground" />
             {t("overview.todayCourses.title")}
           </CardTitle>
           <a
@@ -616,7 +616,7 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
             <ChevronRight className="size-4" />
           </a>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-5">
           <OverviewScheduleQueryState queries={[scheduleQuery, currentWeekQuery]} t={t}>
             {noLiveWeek ? (
               <p className="text-sm text-muted-foreground">
@@ -625,7 +625,7 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
             ) : unifiedTodayItems.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("overview.noCoursesToday")}</p>
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col divide-y divide-border/70">
                 {unifiedTodayItems.map((item) => {
                   if (item.kind === "course") {
                     const { course, range } = item
@@ -638,14 +638,13 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
                         type="button"
                         onClick={() => openCourse(course)}
                         className={cn(
-                          "flex w-full cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
-                          isCurrent && "border-primary bg-primary/5",
-                          isPast && "opacity-50"
+                          "flex w-full cursor-pointer items-center gap-4 px-0 py-4 text-left transition-colors outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring",
+                          isPast && "text-muted-foreground"
                         )}
                       >
                         {range && (
-                          <span className="flex w-11 shrink-0 flex-col text-xs leading-tight text-muted-foreground">
-                            <span>{formatMinutesClock(range[0])}</span>
+                          <span className="flex w-12 shrink-0 flex-col gap-1 font-mono text-xs leading-tight text-muted-foreground tabular-nums">
+                            <span className="text-foreground">{formatMinutesClock(range[0])}</span>
                             <span>{formatMinutesClock(range[1])}</span>
                           </span>
                         )}
@@ -662,7 +661,13 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
                             {[course.teacher, course.classroom].filter(Boolean).join(" · ")}
                           </span>
                         </span>
-                        <Badge variant={isCurrent ? "default" : "outline"} className="shrink-0">
+                        <Badge
+                          variant="ghost"
+                          className={cn(
+                            "shrink-0 px-0 font-normal text-muted-foreground hover:bg-transparent",
+                            isCurrent && "font-medium text-primary"
+                          )}
+                        >
                           {isCurrent
                             ? t("overview.ongoingNow")
                             : t("overview.sectionRange", {
@@ -686,14 +691,13 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
                       href={props.scheduleHref}
                       onClick={(event) => handleSpaClick(event, props.openSchedule)}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
-                        isCurrent && "border-primary bg-primary/5",
-                        isPast && "opacity-50"
+                        "flex w-full items-center gap-4 px-0 py-4 text-left transition-colors outline-none first:pt-0 last:pb-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring",
+                        isPast && "text-muted-foreground"
                       )}
                     >
                       {range && (
-                        <span className="flex w-11 shrink-0 flex-col text-xs leading-tight text-muted-foreground">
-                          <span>{formatMinutesClock(range[0])}</span>
+                        <span className="flex w-12 shrink-0 flex-col gap-1 font-mono text-xs leading-tight text-muted-foreground tabular-nums">
+                          <span className="text-foreground">{formatMinutesClock(range[0])}</span>
                           <span>{formatMinutesClock(range[1])}</span>
                         </span>
                       )}
@@ -703,7 +707,13 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
                           {[entry.subtitle, entry.location].filter(Boolean).join(" · ")}
                         </span>
                       </span>
-                      <Badge variant={isCurrent ? "default" : "secondary"} className="shrink-0">
+                      <Badge
+                        variant="ghost"
+                        className={cn(
+                          "shrink-0 px-0 font-normal text-muted-foreground hover:bg-transparent",
+                          isCurrent && "font-medium text-primary"
+                        )}
+                      >
                         {isCurrent
                           ? t("overview.ongoingEventNow")
                           : entry.badge || t("schedule.personalTag")}

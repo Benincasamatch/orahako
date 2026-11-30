@@ -17,6 +17,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  cn,
   Skeleton,
 } from "@orahako/ui-primitives"
 import type { ExamsDictionary } from "./dictionary"
@@ -63,9 +64,9 @@ export const UpcomingExamsWidget: SlotComponent<UpcomingExamsWidgetProps> = (pro
 
   return (
     <Card data-overview-upcoming-exams="">
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2">
-          <Calendar className="size-4 text-primary" />
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
+        <CardTitle className="flex items-center gap-2 text-sm font-medium">
+          <Calendar className="size-4 text-muted-foreground" />
           {t("widgets.upcomingExams.title")}
         </CardTitle>
         <button
@@ -73,12 +74,15 @@ export const UpcomingExamsWidget: SlotComponent<UpcomingExamsWidgetProps> = (pro
           onClick={props.openExams}
           className="rounded-sm p-1 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Badge variant="secondary">
+          <Badge
+            variant="ghost"
+            className="h-auto px-0 font-normal text-muted-foreground hover:bg-transparent"
+          >
             {t("widgets.upcomingExams.examCount", { count: upcomingExams.length })}
           </Badge>
         </button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-5">
         {examsQuery.data === undefined && examsQuery.isLoading ? (
           <div className="flex flex-col gap-2" aria-label={t("widgets.upcomingExams.loading")}>
             <Skeleton className="h-6 w-2/3" />
@@ -120,13 +124,13 @@ export const UpcomingExamsWidget: SlotComponent<UpcomingExamsWidgetProps> = (pro
             )}
 
             {upcomingExams.length > 0 && (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col divide-y divide-border/70">
                 {upcomingExams.map((exam, index) => {
                   const dayDiff = computeExamDayDiff(exam, now, timeZone)
                   return (
                     <div
                       key={`${exam.name}-${exam.startAt ?? ""}-${index}`}
-                      className="flex items-center justify-between gap-2 rounded-lg border p-3"
+                      className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                     >
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="text-sm font-medium">{exam.name}</span>
@@ -144,8 +148,11 @@ export const UpcomingExamsWidget: SlotComponent<UpcomingExamsWidgetProps> = (pro
                       </div>
                       {dayDiff !== null && dayDiff >= 0 && (
                         <Badge
-                          variant={dayDiff <= 1 ? "default" : "secondary"}
-                          className="shrink-0"
+                          variant="ghost"
+                          className={cn(
+                            "shrink-0 px-0 font-normal text-muted-foreground hover:bg-transparent",
+                            dayDiff <= 1 && "font-medium text-primary"
+                          )}
                         >
                           {dayDiff === 0
                             ? t("widgets.upcomingExams.examToday")
