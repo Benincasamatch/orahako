@@ -40,6 +40,7 @@ export interface ScheduleSettingsState {
   readonly widgetShowNextDaySchedule: boolean
   readonly widgetAssistantHidden: boolean
   readonly widgetAssistantPosition: WidgetAssistantPosition | null
+  readonly widgetAssistantImage: string
   readonly classReminderEnabled: boolean
   readonly classReminderMinutes: number
   readonly classLiveUpdateEnabled: boolean
@@ -80,6 +81,7 @@ export const scheduleSettingsStore = defineStore({
     widgetShowNextDaySchedule: false,
     widgetAssistantHidden: false,
     widgetAssistantPosition: null,
+    widgetAssistantImage: "",
     classReminderEnabled: false,
     classReminderMinutes: 15,
     classLiveUpdateEnabled: false,
@@ -138,6 +140,11 @@ export const scheduleSettingsStore = defineStore({
     },
     setWidgetAssistantPosition(ctx, position: WidgetAssistantPosition | null) {
       ctx.set((prev) => ({ ...prev, widgetAssistantPosition: position }))
+    },
+    setWidgetAssistantImage(ctx, image: string) {
+      ctx.set((prev) =>
+        prev.widgetAssistantImage === image ? prev : { ...prev, widgetAssistantImage: image }
+      )
     },
     setClassReminderEnabled(ctx, enabled: boolean) {
       ctx.set((prev) =>

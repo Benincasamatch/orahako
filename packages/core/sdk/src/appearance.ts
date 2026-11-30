@@ -2,11 +2,18 @@ import type { ObservableSource } from "./observable"
 
 export type AppearanceColorMode = "light" | "dark" | "system"
 export type AppearanceResolvedColorMode = "light" | "dark"
+export type PullRefreshIndicatorMode = "default" | "spinner" | "custom"
+
+export interface PullRefreshIndicatorConfig {
+  readonly mode: PullRefreshIndicatorMode
+  readonly customSrc?: string
+}
 
 export interface AppearanceSnapshot {
   readonly colorMode: AppearanceColorMode
   readonly resolvedColorMode: AppearanceResolvedColorMode
   readonly isDark: boolean
+  readonly pullRefreshIndicator?: PullRefreshIndicatorConfig
 }
 
 export interface PluginAppearanceService {
@@ -15,4 +22,5 @@ export interface PluginAppearanceService {
   subscribe(listener: () => void): () => void
   setColorMode(colorMode: AppearanceColorMode): void
   toggleDark(): void
+  setPullRefreshIndicator?(config: PullRefreshIndicatorConfig): void
 }

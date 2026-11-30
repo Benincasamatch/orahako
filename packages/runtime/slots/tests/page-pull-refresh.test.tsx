@@ -242,7 +242,7 @@ async function mount(refresh: {
   const surface = container.find((node) => node.hasAttribute("data-ptr-root"))[0]
   const body = document.body as unknown as NodeStub
   const anchor = body.find((node) => node.hasAttribute("data-ptr-indicator"))[0]
-  const bubble = anchor.find((node) => node.getAttribute("class")?.includes("size-16") ?? false)[0]
+  const bubble = anchor.find((node) => node.hasAttribute("data-ptr-bubble"))[0]
   if (!surface || !anchor || !bubble) throw new Error("surface or indicator not rendered")
   return { root: container, surface, anchor, bubble, performHaptic }
 }

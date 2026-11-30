@@ -33,6 +33,7 @@ import {
 } from "./nav-helpers"
 import { PAGE_TRANSITION_STYLE, resolvePageOutletTransitionMode } from "./page-transition"
 import { BackgroundPage } from "./pages/background-page"
+import { PullRefreshPage, type PullRefreshPageInject } from "./pages/pull-refresh-page"
 import { buildThemePreviewDocument, ThemePage } from "./pages/theme-page"
 import {
   appearanceStore,
@@ -145,15 +146,40 @@ export const uiShellPlugin = definePlugin<
     const media = new BackgroundMediaController({
       isNative: () => ctx.native.isNative,
     })
+    const pullRefreshMedia = new BackgroundMediaController({
+      isNative: () => ctx.native.isNative,
+      fileKey: "pull-refresh-indicator",
+    })
+
+    const syncPullRefreshAppearance = (): void => {
+      const snap = store.source.getSnapshot()
+      const customSrc = pullRefreshMedia.urlSource.getSnapshot() ?? undefined
+      ctx.appearance?.setPullRefreshIndicator?.({
+        mode: snap.pullRefreshMode,
+        ...(snap.pullRefreshMode === "custom" && customSrc ? { customSrc } : {}),
+      })
+    }
 
     let lastBackgroundImage = store.source.getSnapshot().backgroundImage
+    let lastPullRefreshImage = store.source.getSnapshot().pullRefreshImage
     const unsubscribeStore = store.source.subscribe(() => {
-      const nextBackgroundImage = store.source.getSnapshot().backgroundImage
-      if (nextBackgroundImage === lastBackgroundImage) return
-      lastBackgroundImage = nextBackgroundImage
-      void media.syncToken(nextBackgroundImage)
+      const snap = store.source.getSnapshot()
+      if (snap.backgroundImage !== lastBackgroundImage) {
+        lastBackgroundImage = snap.backgroundImage
+        void media.syncToken(lastBackgroundImage)
+      }
+      if (snap.pullRefreshImage !== lastPullRefreshImage) {
+        lastPullRefreshImage = snap.pullRefreshImage
+        void pullRefreshMedia.syncToken(lastPullRefreshImage)
+      }
+      syncPullRefreshAppearance()
+    })
+    const unsubscribePullRefreshMedia = pullRefreshMedia.urlSource.subscribe(() => {
+      syncPullRefreshAppearance()
     })
     void media.syncToken(lastBackgroundImage)
+    void pullRefreshMedia.syncToken(lastPullRefreshImage)
+    syncPullRefreshAppearance()
 
     const appearanceSource: ObservableSource<AppearanceSnapshot | null> =
       ctx.appearance?.state ?? STATIC_NULL_APPEARANCE_SOURCE
@@ -174,7 +200,9 @@ export const uiShellPlugin = definePlugin<
 
     ctx.effect(() => () => {
       unsubscribeStore()
+      unsubscribePullRefreshMedia()
       media.dispose()
+      pullRefreshMedia.dispose()
       store.dispose()
     })
 
@@ -423,6 +451,27 @@ export const uiShellPlugin = definePlugin<
       BackgroundPage
     )
 
+    ctx.ui.registerPage(
+      {
+        id: "pull-refresh",
+        route: "pull-refresh",
+        title: "下拉刷新动画",
+        titleKey: "appearance.pullRefresh",
+        requiresProvider: false,
+        parent: "settings",
+        dictionary: shellDictionary,
+        store,
+        inject: (): PullRefreshPageInject => ({
+          hooks: {
+            pullRefreshUrl: pullRefreshMedia.urlSource,
+          },
+          savePullRefreshDataUrl: (dataUrl: string) => pullRefreshMedia.save(dataUrl),
+          removePullRefreshImage: () => pullRefreshMedia.remove(),
+        }),
+      },
+      PullRefreshPage
+    )
+
     ctx.slots.inject("settings.appearance", (slotCtx) =>
       slotCtx.slots.register(
         {
@@ -451,6 +500,10 @@ export const uiShellPlugin = definePlugin<
             backgroundHref: ctx.router.href({ route: "background" }),
             navigateToBackground: () => {
               ctx.router.push({ route: "background" })
+            },
+            pullRefreshHref: ctx.router.href({ route: "pull-refresh" }),
+            navigateToPullRefresh: () => {
+              ctx.router.push({ route: "pull-refresh" })
             },
           }),
         },

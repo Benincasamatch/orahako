@@ -398,6 +398,7 @@ describe("@orahako/runtime-ui", () => {
       colorMode: "dark",
       resolvedColorMode: "dark",
       isDark: true,
+      pullRefreshIndicator: { mode: "default" },
     })
 
     appearance.toggleDark()
@@ -405,6 +406,16 @@ describe("@orahako/runtime-ui", () => {
       colorMode: "light",
       resolvedColorMode: "light",
       isDark: false,
+      pullRefreshIndicator: { mode: "default" },
+    })
+
+    appearance.setPullRefreshIndicator?.({ mode: "spinner" })
+    expect(appearance.getSnapshot().pullRefreshIndicator).toEqual({ mode: "spinner" })
+
+    appearance.setPullRefreshIndicator?.({ mode: "custom", customSrc: "blob:custom-ptr" })
+    expect(appearance.getSnapshot().pullRefreshIndicator).toEqual({
+      mode: "custom",
+      customSrc: "blob:custom-ptr",
     })
 
     await vi.waitFor(() => expect(storageMap.get("color-mode")).toBe("light"))

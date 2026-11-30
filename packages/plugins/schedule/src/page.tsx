@@ -174,6 +174,7 @@ export interface SchedulePageInject {
     readonly currentWeek: ObservableSource<QuerySnapshot<CurrentWeek>>
     readonly termCalendar: ObservableSource<QuerySnapshot<TermCalendar>>
     readonly periods: ObservableSource<QuerySnapshot<ClassPeriod[]>>
+    readonly customAssistantUrl: ObservableSource<string | null>
   }
   readonly patchMutators: SchedulePatchMutators
   readonly upsertOverride: (scope: string, override: CourseOverride) => void
@@ -353,6 +354,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
   const currentWeekQuery = props.useCurrentWeek()
   const termCalendarQuery = props.useTermCalendar()
   const periodsQuery = props.usePeriods()
+  const customAssistantUrl = props.useCustomAssistantUrl()
 
   const weekOverride = useStore((s) => s.weekOverride)
   const termInput = useStore((s) => s.termInput)
@@ -2436,7 +2438,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
         hidden={settings.widgetAssistantHidden}
         position={settings.widgetAssistantPosition}
         suspended={editing || showOriginal || isStandalone}
-        assistantSrc={props.assistantSrc}
+        assistantSrc={customAssistantUrl || props.assistantSrc}
         widgetsSettingsHref={props.widgetsSettingsHref}
         t={t}
         onSetHidden={props.setWidgetAssistantHidden}

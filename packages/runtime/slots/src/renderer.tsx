@@ -14,12 +14,14 @@ import {
   pluginPageHref,
   resolveDictionaryMessage,
   type AppComposition,
+  type AppearanceSnapshot,
   type ChildrenSpec,
   type DefinedDictionary,
   type DictionaryMessages,
   type HapticEffect,
   type ObservableSource,
   type PagePullRefresh,
+  type PluginAppearanceService,
   type PluginHapticsService,
   type PluginI18nRegistryService,
   type PluginHostPreferenceSnapshot,
@@ -32,6 +34,7 @@ import {
   type PluginSlotRegistrySnapshot,
   type PluginUIRegistryService,
   type PluginUIServiceSnapshot,
+  type PullRefreshIndicatorConfig,
   type RenderPageOptions,
   type RenderSlotOptions,
   type RouteLocation,
@@ -92,6 +95,11 @@ const STATIC_EMPTY_PREFERENCE_SNAPSHOT: PluginHostPreferenceSnapshot = {}
 
 const STATIC_EMPTY_PREFERENCE_SOURCE: ObservableSource<PluginHostPreferenceSnapshot> = {
   getSnapshot: () => STATIC_EMPTY_PREFERENCE_SNAPSHOT,
+  subscribe: NOOP_SUBSCRIBE,
+}
+
+const STATIC_NULL_APPEARANCE_SOURCE: ObservableSource<AppearanceSnapshot | null> = {
+  getSnapshot: () => null,
   subscribe: NOOP_SUBSCRIBE,
 }
 
@@ -257,6 +265,7 @@ export interface ContributionOutletProps<Owner extends object = Record<string, n
   readonly onError?: (error: Error) => void
   /** Host haptics bridge; only contributions with `pullRefresh` consume it. */
   readonly performHaptic?: (effect: HapticEffect) => void
+  readonly pullRefreshIndicator?: PullRefreshIndicatorConfig
 }
 
 interface ContributionBoundaryProps {
@@ -313,12 +322,14 @@ function ContributionBody<Owner extends object>({
   slots,
   i18n,
   performHaptic,
+  pullRefreshIndicator,
 }: {
   readonly entry: RenderableContribution
   readonly owner?: Owner
   readonly slots?: PluginSlotRegistryService
   readonly i18n?: PluginI18nRegistryService
   readonly performHaptic?: (effect: HapticEffect) => void
+  readonly pullRefreshIndicator?: PullRefreshIndicatorConfig
 }): ReactNode {
   const hasChildrenSpec = Boolean(entry.children && Object.keys(entry.children).length > 0)
   const slotsSnapshot = useObservable(
@@ -510,7 +521,11 @@ function ContributionBody<Owner extends object>({
   const pullRefresh = entry.pullRefresh
   if (!pullRefresh) return content
   return (
-    <PullRefreshSurface refresh={pullRefresh} performHaptic={performHaptic ?? NOOP_HAPTIC}>
+    <PullRefreshSurface
+      refresh={pullRefresh}
+      performHaptic={performHaptic ?? NOOP_HAPTIC}
+      indicator={pullRefreshIndicator}
+    >
       {content}
     </PullRefreshSurface>
   )
@@ -524,6 +539,7 @@ export function ContributionOutlet<Owner extends object = Record<string, never>>
   errorFallback = null,
   onError,
   performHaptic,
+  pullRefreshIndicator,
 }: ContributionOutletProps<Owner>): ReactNode {
   const resetKey = `${entry.pluginId}:${entry.id}:${entry.generation ?? 0}`
   return (
@@ -535,6 +551,7 @@ export function ContributionOutlet<Owner extends object = Record<string, never>>
         slots={slots}
         i18n={i18n}
         performHaptic={performHaptic}
+        pullRefreshIndicator={pullRefreshIndicator}
       />
     </ContributionErrorBoundary>
   )
@@ -855,6 +872,18 @@ export function OrahakoApp({
     }
   }, [host.runtime])
 
+  const appearanceCandidate = host.runtime?.context?.get("appearance")
+  const appearanceStateSource: ObservableSource<AppearanceSnapshot | null> =
+    appearanceCandidate &&
+    typeof appearanceCandidate === "object" &&
+    "state" in appearanceCandidate &&
+    typeof (appearanceCandidate as PluginAppearanceService).state?.getSnapshot === "function" &&
+    typeof (appearanceCandidate as PluginAppearanceService).state?.subscribe === "function"
+      ? (appearanceCandidate as PluginAppearanceService).state
+      : STATIC_NULL_APPEARANCE_SOURCE
+  const appearanceSnapshot = useObservable(appearanceStateSource)
+  const pullRefreshIndicator = appearanceSnapshot?.pullRefreshIndicator
+
   const slotsSnapshot = useObservable(slots ? slots.state : STATIC_EMPTY_SLOTS_SOURCE)
   const uiSnapshot = useObservable(ui ? ui.state : STATIC_EMPTY_UI_SOURCE)
   const routeLocation = useObservable(router ? router.current : STATIC_ROOT_LOCATION_SOURCE)
@@ -1027,6 +1056,7 @@ export function OrahakoApp({
           slots={slots}
           i18n={i18n}
           performHaptic={performHaptic}
+          pullRefreshIndicator={pullRefreshIndicator}
           errorFallback={
             options?.fallback ?? <PageStatusView kind="error" locale={locale} i18n={i18n} />
           }
@@ -1040,6 +1070,7 @@ export function OrahakoApp({
       navRevision,
       navigation,
       performHaptic,
+      pullRefreshIndicator,
       slots,
       ui,
       uiSnapshot.pages,
@@ -1101,6 +1132,7 @@ export function OrahakoApp({
         slots={slots}
         i18n={i18n}
         performHaptic={performHaptic}
+        pullRefreshIndicator={pullRefreshIndicator}
         errorFallback={<PageStatusView kind="error" locale={locale} i18n={i18n} />}
       />
     ) : (

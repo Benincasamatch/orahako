@@ -8,6 +8,7 @@ import {
   type PluginAppearanceService,
   type PluginNativeService,
   type PluginStorageService,
+  type PullRefreshIndicatorConfig,
 } from "@orahako/sdk"
 
 export const APPEARANCE_RUNTIME_PLUGIN_ID = "orahako.runtime.appearance"
@@ -28,12 +29,19 @@ function detectSystemPrefersDark(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches
 }
 
-function resolveSnapshot(colorMode: AppearanceColorMode, systemDark: boolean): AppearanceSnapshot {
+const DEFAULT_PULL_REFRESH_INDICATOR: PullRefreshIndicatorConfig = { mode: "default" }
+
+function resolveSnapshot(
+  colorMode: AppearanceColorMode,
+  systemDark: boolean,
+  pullRefreshIndicator: PullRefreshIndicatorConfig
+): AppearanceSnapshot {
   const isDark = colorMode === "dark" || (colorMode === "system" && systemDark)
   return {
     colorMode,
     resolvedColorMode: isDark ? "dark" : "light",
     isDark,
+    pullRefreshIndicator,
   }
 }
 
@@ -59,6 +67,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
   private readonly stateSource: ReturnType<typeof createObservableSource<AppearanceSnapshot>>
   private colorMode: AppearanceColorMode
   private systemDark: boolean
+  private pullRefreshIndicator: PullRefreshIndicatorConfig = DEFAULT_PULL_REFRESH_INDICATOR
   private disposed = false
   private detachMedia: (() => void) | null = null
 
@@ -69,7 +78,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
   ) {
     this.colorMode = initialColorMode
     this.systemDark = detectSystemPrefersDark()
-    const initial = resolveSnapshot(this.colorMode, this.systemDark)
+    const initial = resolveSnapshot(this.colorMode, this.systemDark, this.pullRefreshIndicator)
     this.stateSource = createObservableSource<AppearanceSnapshot>(initial)
     this.state = {
       getSnapshot: this.stateSource.getSnapshot,
@@ -100,6 +109,24 @@ export class AppearanceRegistry implements PluginAppearanceService {
   toggleDark = (): void => {
     const current = this.stateSource.getSnapshot()
     this.setColorMode(current.isDark ? "light" : "dark")
+  }
+
+  setPullRefreshIndicator = (config: PullRefreshIndicatorConfig): void => {
+    if (this.disposed) return
+    const next: PullRefreshIndicatorConfig =
+      config.mode === "custom" && config.customSrc
+        ? { mode: "custom", customSrc: config.customSrc }
+        : config.mode === "spinner"
+          ? { mode: "spinner" }
+          : DEFAULT_PULL_REFRESH_INDICATOR
+    if (
+      this.pullRefreshIndicator.mode === next.mode &&
+      this.pullRefreshIndicator.customSrc === next.customSrc
+    ) {
+      return
+    }
+    this.pullRefreshIndicator = next
+    this.publish()
   }
 
   dispose(): void {
@@ -148,7 +175,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
   }
 
   private publish(): void {
-    const next = resolveSnapshot(this.colorMode, this.systemDark)
+    const next = resolveSnapshot(this.colorMode, this.systemDark, this.pullRefreshIndicator)
     syncDocumentDarkClass(next.isDark, this.native)
     this.stateSource.set(next)
   }

@@ -7,6 +7,23 @@ const STORE_NAME = "files"
 const BG_KEY = "background-image.jpg"
 const RENDERABLE_URL_RE = /^(https?:|blob:|data:|capacitor:|file:)/i
 
+function resolveStorageKey(baseKey: string, dataUrl?: string): string {
+  if (!dataUrl || /\.[a-z0-9]+$/i.test(baseKey)) return baseKey
+  const mimeMatch = /^data:image\/([a-z0-9.+-]+)/i.exec(dataUrl)
+  const subtype = mimeMatch?.[1]?.toLowerCase()
+  const ext =
+    subtype === "webp"
+      ? "webp"
+      : subtype === "gif"
+        ? "gif"
+        : subtype === "png"
+          ? "png"
+          : subtype === "svg+xml"
+            ? "svg"
+            : "jpg"
+  return `${baseKey}.${ext}`
+}
+
 export function isRenderableBackgroundUrl(value: string): boolean {
   return RENDERABLE_URL_RE.test(value)
 }
@@ -62,6 +79,7 @@ function openMediaDatabase(): Promise<IDBDatabase> {
 
 export interface BackgroundMediaOptions {
   readonly isNative: () => boolean
+  readonly fileKey?: string
 }
 
 export class BackgroundMediaController {
@@ -71,12 +89,14 @@ export class BackgroundMediaController {
     string,
     { readonly blob: Blob; readonly dataUrl: string }
   >()
+  private readonly fileKey: string
   private activeObjectUrl: string | null = null
   private syncedToken: string | null = null
   private generation = 0
   private disposed = false
 
   constructor(private readonly options: BackgroundMediaOptions) {
+    this.fileKey = options.fileKey ?? BG_KEY
     this.urlSource = {
       getSnapshot: this.internalSource.getSnapshot,
       subscribe: this.internalSource.subscribe,
@@ -84,17 +104,24 @@ export class BackgroundMediaController {
   }
 
   async save(dataUrl: string): Promise<string> {
+    const targetKey = resolveStorageKey(this.fileKey, dataUrl)
+    const previousKey =
+      this.syncedToken && !isRenderableBackgroundUrl(this.syncedToken) ? this.syncedToken : null
+    if (previousKey && previousKey !== targetKey) {
+      await this.deleteStoredKey(previousKey)
+    }
+
     if (this.options.isNative()) {
       const base64 = dataUrl.split(",")[1]
       if (!base64) throw new Error("Invalid background image data")
       await Filesystem.writeFile({
-        path: BG_KEY,
+        path: targetKey,
         data: base64,
         directory: Directory.Data,
         recursive: true,
       })
-      await this.syncToken(BG_KEY, { force: true })
-      return BG_KEY
+      await this.syncToken(targetKey, { force: true })
+      return targetKey
     }
 
     const blob = decodeDataUrlToBlob(dataUrl)
@@ -104,7 +131,7 @@ export class BackgroundMediaController {
       try {
         await new Promise<void>((resolve, reject) => {
           const tx = db.transaction(STORE_NAME, "readwrite")
-          tx.objectStore(STORE_NAME).put({ key: BG_KEY, blob, ts: Date.now() })
+          tx.objectStore(STORE_NAME).put({ key: targetKey, blob, ts: Date.now() })
           tx.oncomplete = () => resolve()
           tx.onerror = () => reject(tx.error)
         })
@@ -112,21 +139,38 @@ export class BackgroundMediaController {
         db.close()
       }
     } else {
-      this.memoryFallback.set(BG_KEY, { blob, dataUrl })
+      this.memoryFallback.set(targetKey, { blob, dataUrl })
     }
 
-    await this.syncToken(BG_KEY, { force: true })
-    return BG_KEY
+    await this.syncToken(targetKey, { force: true })
+    return targetKey
   }
 
   async remove(): Promise<void> {
+    const keyToDelete =
+      this.syncedToken && !isRenderableBackgroundUrl(this.syncedToken)
+        ? this.syncedToken
+        : this.fileKey
     this.generation += 1
     this.syncedToken = ""
-    this.memoryFallback.delete(BG_KEY)
+    await this.deleteStoredKey(keyToDelete)
+    if (keyToDelete !== this.fileKey) {
+      await this.deleteStoredKey(this.fileKey)
+    }
+
+    if (!this.disposed) {
+      this.internalSource.set(null)
+    }
+    this.revokeObjectUrl(this.activeObjectUrl)
+    this.activeObjectUrl = null
+  }
+
+  private async deleteStoredKey(key: string): Promise<void> {
+    this.memoryFallback.delete(key)
 
     if (this.options.isNative()) {
       try {
-        await Filesystem.deleteFile({ path: BG_KEY, directory: Directory.Data })
+        await Filesystem.deleteFile({ path: key, directory: Directory.Data })
       } catch {
         // Ignore missing file on delete.
       }
@@ -136,7 +180,7 @@ export class BackgroundMediaController {
         try {
           await new Promise<void>((resolve, reject) => {
             const tx = db.transaction(STORE_NAME, "readwrite")
-            tx.objectStore(STORE_NAME).delete(BG_KEY)
+            tx.objectStore(STORE_NAME).delete(key)
             tx.oncomplete = () => resolve()
             tx.onerror = () => reject(tx.error)
           })
@@ -147,12 +191,6 @@ export class BackgroundMediaController {
         // Ignore unavailable IndexedDB during teardown.
       }
     }
-
-    if (!this.disposed) {
-      this.internalSource.set(null)
-    }
-    this.revokeObjectUrl(this.activeObjectUrl)
-    this.activeObjectUrl = null
   }
 
   async syncToken(token: string, options?: { readonly force?: boolean }): Promise<void> {
@@ -174,7 +212,7 @@ export class BackgroundMediaController {
       return
     }
 
-    const loaded = await this.loadCurrentUrl()
+    const loaded = await this.loadCurrentUrl(token)
     if (this.disposed || currentGen !== this.generation) {
       if (loaded?.objectUrl) {
         this.revokeObjectUrl(loaded.objectUrl)
@@ -199,14 +237,15 @@ export class BackgroundMediaController {
     this.memoryFallback.clear()
   }
 
-  private async loadCurrentUrl(): Promise<{
+  private async loadCurrentUrl(storageKey: string): Promise<{
     readonly url: string
     readonly objectUrl: string | null
   } | null> {
+    const key = storageKey || this.fileKey
     if (this.options.isNative()) {
       try {
         const { uri } = await Filesystem.getUri({
-          path: BG_KEY,
+          path: key,
           directory: Directory.Data,
         })
         return { url: `${Capacitor.convertFileSrc(uri)}?t=${Date.now()}`, objectUrl: null }
@@ -223,7 +262,7 @@ export class BackgroundMediaController {
           const record = await new Promise<{ readonly blob?: Blob } | undefined>(
             (resolve, reject) => {
               const tx = db.transaction(STORE_NAME, "readonly")
-              const req = tx.objectStore(STORE_NAME).get(BG_KEY)
+              const req = tx.objectStore(STORE_NAME).get(key)
               req.onsuccess = () => resolve(req.result as { readonly blob?: Blob } | undefined)
               req.onerror = () => reject(req.error)
             }
@@ -239,7 +278,7 @@ export class BackgroundMediaController {
       }
     }
 
-    const mem = this.memoryFallback.get(BG_KEY)
+    const mem = this.memoryFallback.get(key)
     if (!mem) return null
     if (mem.dataUrl) {
       return { url: mem.dataUrl, objectUrl: null }

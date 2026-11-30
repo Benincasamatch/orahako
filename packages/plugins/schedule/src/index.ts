@@ -28,6 +28,7 @@ import {
   type ScheduleCalendarContext,
   type ScheduleEntry,
 } from "@orahako/sdk"
+import { AssistantMediaController } from "./assistant-media"
 import {
   CALENDAR_SYNC_CAPABILITY,
   ClassReminderAndWidgetController,
@@ -353,6 +354,15 @@ export const schedulePlugin = definePlugin({
     ctx.set("schedule", registry)
 
     const settingsStore = scheduleSettingsStore.create(storage)
+    const assistantMedia = new AssistantMediaController()
+    let lastAssistantImage = settingsStore.source.getSnapshot().widgetAssistantImage
+    const unsubscribeAssistantMedia = settingsStore.source.subscribe(() => {
+      const nextImage = settingsStore.source.getSnapshot().widgetAssistantImage
+      if (nextImage === lastAssistantImage) return
+      lastAssistantImage = nextImage
+      void assistantMedia.syncToken(nextImage)
+    })
+    void assistantMedia.syncToken(lastAssistantImage)
     const patchesStore = schedulePatchesStore.create(storage)
     const customizationsStore = scheduleCustomizationsStore.create(storage)
     const viewStore = scheduleViewStore.create()
@@ -957,6 +967,7 @@ export const schedulePlugin = definePlugin({
             currentWeek: pageCurrentWeekSource,
             termCalendar: pageTermCalendarSource,
             periods: periodsSource,
+            customAssistantUrl: assistantMedia.urlSource,
           },
           pluginId: SCHEDULE_PLUGIN_ID,
           patchMutators,
@@ -1145,8 +1156,13 @@ export const schedulePlugin = definePlugin({
             dictionary: scheduleDictionary,
             store: settingsStore,
             inject: (): ScheduleWidgetAssistantSettingsInject => ({
+              hooks: {
+                customAssistantUrl: assistantMedia.urlSource,
+              },
               isNative: () => native.isNative,
               assistantSrc: widgetAssistantSrc,
+              saveAssistantBlob: (blob) => assistantMedia.save(blob),
+              removeAssistantImage: () => assistantMedia.remove(),
             }),
           },
           ScheduleWidgetAssistantSettings
@@ -1221,6 +1237,8 @@ export const schedulePlugin = definePlugin({
 
     ctx.effect(() => async () => {
       disposed = true
+      unsubscribeAssistantMedia()
+      assistantMedia.dispose()
       for (const unsubscribe of baseSubscriptions) unsubscribe()
       detachPersonalSource()
       minuteClock.dispose()

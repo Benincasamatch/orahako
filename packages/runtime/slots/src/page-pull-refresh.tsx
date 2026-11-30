@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import type { HapticEffect, PagePullRefresh } from "@orahako/sdk"
+import type { HapticEffect, PagePullRefresh, PullRefreshIndicatorConfig } from "@orahako/sdk"
 
 const START_THRESHOLD_PX = 6
 const ARM_THRESHOLD_PX = 48
@@ -13,18 +13,20 @@ const INDICATOR_ASSET = "pull-refresh.webp"
 
 /**
  * Resolves the host indicator asset against the deployed base path. Returns
- * undefined during server rendering so the default spinner renders first.
+ * undefined during server rendering or when spinner mode is active.
  */
-function useIndicatorSrc(): string | undefined {
-  const [src, setSrc] = useState<string | undefined>(undefined)
+function useIndicatorSrc(indicator?: PullRefreshIndicatorConfig): string | undefined {
+  const [defaultSrc, setDefaultSrc] = useState<string | undefined>(undefined)
   useEffect(() => {
     try {
-      setSrc(new URL(INDICATOR_ASSET, document.baseURI).href)
+      setDefaultSrc(new URL(INDICATOR_ASSET, document.baseURI).href)
     } catch {
-      setSrc(undefined)
+      setDefaultSrc(undefined)
     }
   }, [])
-  return src
+  if (indicator?.mode === "spinner") return undefined
+  if (indicator?.mode === "custom" && indicator.customSrc) return indicator.customSrc
+  return defaultSrc
 }
 
 type Phase = "idle" | "pulling" | "armed" | "refreshing"
@@ -65,16 +67,18 @@ function hasScrolledAncestor(target: EventTarget | null): boolean {
 export function PullRefreshSurface({
   refresh,
   performHaptic,
+  indicator,
   children,
 }: {
   readonly refresh: PagePullRefresh
   readonly performHaptic: (effect: HapticEffect) => void
+  readonly indicator?: PullRefreshIndicatorConfig
   readonly children: ReactNode
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const anchorRef = useRef<HTMLDivElement>(null)
   const bubbleRef = useRef<HTMLDivElement>(null)
-  const indicatorSrc = useIndicatorSrc()
+  const indicatorSrc = useIndicatorSrc(indicator)
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
     setMounted(true)
@@ -264,7 +268,7 @@ export function PullRefreshSurface({
   }, [mounted])
 
   const refreshing = phase === "refreshing"
-  const indicator = (
+  const indicatorNode = (
     <div
       ref={anchorRef}
       data-ptr-indicator=""
@@ -273,7 +277,12 @@ export function PullRefreshSurface({
     >
       <div
         ref={bubbleRef}
-        className="flex size-16 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg will-change-transform"
+        data-ptr-bubble=""
+        className={
+          indicatorSrc
+            ? "flex size-16 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg will-change-transform"
+            : "flex size-11 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg will-change-transform"
+        }
         style={{
           opacity: 0,
           transform: `translateY(calc(-100% + ${INDICATOR_GAP_PX}px)) scale(0.7)`,
@@ -309,7 +318,7 @@ export function PullRefreshSurface({
       className="relative flex min-h-0 flex-1 flex-col"
       style={{ overscrollBehaviorY: "contain" }}
     >
-      {mounted ? createPortal(indicator, document.body) : null}
+      {mounted ? createPortal(indicatorNode, document.body) : null}
       {children}
     </div>
   )

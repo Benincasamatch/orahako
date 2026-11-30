@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
 import { toast } from "sonner"
 import {
   AlarmClock,
@@ -11,8 +11,10 @@ import {
   Plus,
   Radio,
   RefreshCw,
+  RotateCcw,
   Timer,
   Trash2,
+  Upload,
   Vibrate,
 } from "lucide-react"
 import { hasSlice, supportsPlugin, type ProviderRuntimeSnapshot } from "@orahako/academic-sdk"
@@ -31,7 +33,6 @@ import {
   Badge,
   Button,
   Card,
-  CardContent,
   cn,
   Empty,
   EmptyDescription,
@@ -319,9 +320,22 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
   )
 }
 
+const MAX_ASSISTANT_IMAGE_BYTES = 5 * 1024 * 1024
+const ALLOWED_ASSISTANT_IMAGE_TYPES = new Set([
+  "image/webp",
+  "image/gif",
+  "image/png",
+  "image/jpeg",
+])
+
 export interface ScheduleWidgetAssistantSettingsInject {
+  readonly hooks: {
+    readonly customAssistantUrl: ObservableSource<string | null>
+  }
   readonly isNative: () => boolean
   readonly assistantSrc: string
+  readonly saveAssistantBlob?: (blob: Blob) => Promise<string>
+  readonly removeAssistantImage?: () => Promise<void>
 }
 
 export type ScheduleWidgetAssistantSettingsProps = DerivedComponentProps<
@@ -337,15 +351,56 @@ export const ScheduleWidgetAssistantSettings: SlotComponent<
 > = (props) => {
   const { t, useStore, actions } = props
   const assistantHidden = useStore((s) => s.widgetAssistantHidden)
+  const customAssistantUrl = props.useCustomAssistantUrl()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [saving, setSaving] = useState(false)
 
   if (!props.isNative()) return null
 
+  const effectiveSrc = customAssistantUrl || props.assistantSrc
+
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file || !props.saveAssistantBlob) return
+    if (!ALLOWED_ASSISTANT_IMAGE_TYPES.has(file.type)) {
+      toast.error(t("desktopWidgets.assistantInvalidType"))
+      return
+    }
+    if (file.size > MAX_ASSISTANT_IMAGE_BYTES) {
+      toast.error(t("desktopWidgets.assistantTooLarge"))
+      return
+    }
+    setSaving(true)
+    try {
+      const token = await props.saveAssistantBlob(file)
+      actions.setWidgetAssistantImage(token)
+      toast.success(t("desktopWidgets.assistantSaved"))
+    } catch {
+      toast.error(t("desktopWidgets.assistantSaveError"))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleReset = async (): Promise<void> => {
+    setSaving(true)
+    try {
+      await props.removeAssistantImage?.()
+      actions.setWidgetAssistantImage("")
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
-    <Card className="py-0" data-schedule-widget-assistant-settings="">
-      <CardContent className="flex min-h-18 items-center gap-3 py-3">
-        <WidgetAssistantAvatar src={props.assistantSrc} className="size-11 shrink-0" />
+    <GroupedList inset="edge" data-schedule-widget-assistant-settings="">
+      <div className="flex min-h-18 items-center gap-3 px-4 py-3">
+        <WidgetAssistantAvatar src={effectiveSrc} className="size-11 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">{t("desktopWidgets.assistantToggle")}</span>
+          <span className="text-[15px] font-medium md:text-sm">
+            {t("desktopWidgets.assistantToggle")}
+          </span>
           <span className="text-xs text-muted-foreground">
             {t("desktopWidgets.assistantToggleDesc")}
           </span>
@@ -355,8 +410,49 @@ export const ScheduleWidgetAssistantSettings: SlotComponent<
           checked={!assistantHidden}
           onCheckedChange={(visible) => actions.setWidgetAssistantHidden(!visible)}
         />
-      </CardContent>
-    </Card>
+      </div>
+
+      {!assistantHidden && props.saveAssistantBlob && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <span className="text-xs text-muted-foreground">
+            {t("desktopWidgets.assistantCustomHint")}
+          </span>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/webp,image/gif,image/png,image/jpeg"
+              className="hidden"
+              onChange={(event) => void handleFileChange(event)}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={saving}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload data-icon="inline-start" />
+              {customAssistantUrl
+                ? t("desktopWidgets.assistantReplace")
+                : t("desktopWidgets.assistantUpload")}
+            </Button>
+            {customAssistantUrl && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={saving}
+                onClick={() => void handleReset()}
+              >
+                <RotateCcw data-icon="inline-start" />
+                {t("desktopWidgets.assistantReset")}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </GroupedList>
   )
 }
 

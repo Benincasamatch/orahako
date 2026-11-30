@@ -1,5 +1,12 @@
 import type { MouseEvent } from "react"
-import { ChevronRight, Image as ImageIcon, LayoutTemplate, Palette, Sun } from "lucide-react"
+import {
+  ChevronRight,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Palette,
+  RefreshCw,
+  Sun,
+} from "lucide-react"
 import {
   GroupedListIcon,
   ResponsiveSelect,
@@ -35,6 +42,8 @@ export interface AppearanceSettingsInject {
   readonly navigateToTheme: () => void
   readonly backgroundHref: string
   readonly navigateToBackground: () => void
+  readonly pullRefreshHref: string
+  readonly navigateToPullRefresh: () => void
 }
 
 export type AppearanceSettingsProps = DerivedComponentProps<
@@ -70,8 +79,15 @@ export const AppearanceSettingsSection: SlotComponent<AppearanceSettingsProps> =
   const preference = props.usePreference()
   const appearance = props.useAppearance()
   const fallbackColorMode = useStore((s) => s.colorMode)
+  const pullRefreshMode = useStore((s) => s.pullRefreshMode)
   const colorMode = appearance?.colorMode ?? fallbackColorMode
   const activeTheme = preference.activeTheme ?? getActiveTheme()
+  const pullRefreshLabel =
+    pullRefreshMode === "spinner"
+      ? t("appearance.pullRefreshSpinner")
+      : pullRefreshMode === "custom"
+        ? t("appearance.pullRefreshCustom")
+        : t("appearance.pullRefreshDefault")
 
   const activeShellId = preference.activeShell ?? props.getActiveShell() ?? props.getDefaultShell()
   const isDefaultShellActive =
@@ -184,6 +200,20 @@ export const AppearanceSettingsSection: SlotComponent<AppearanceSettingsProps> =
           <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
         </a>
       )}
+
+      <a
+        href={props.pullRefreshHref}
+        onClick={(event) => handleSpaClick(event, props.navigateToPullRefresh)}
+        className="flex min-w-0 items-center gap-3 py-3 transition-colors active:bg-muted/60"
+        data-settings-pull-refresh=""
+      >
+        <GroupedListIcon>
+          <RefreshCw className="size-4" />
+        </GroupedListIcon>
+        <span className="flex-1 text-[15px] md:text-sm">{t("appearance.pullRefresh")}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{pullRefreshLabel}</span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+      </a>
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { defineStore } from "@orahako/sdk"
+import { defineStore, type PullRefreshIndicatorMode } from "@orahako/sdk"
 
 export type CardStyle = "solid" | "translucent" | "glass"
 export type BackgroundStyle = "overlay" | "blur-overlay"
@@ -17,6 +17,8 @@ export interface AppearanceStoreState {
   readonly cardStyle: CardStyle
   readonly cardOpacity: number
   readonly sidebarWidth: number
+  readonly pullRefreshMode: PullRefreshIndicatorMode
+  readonly pullRefreshImage: string
 }
 
 export function clampSidebarWidth(width: number): number {
@@ -63,6 +65,8 @@ export const appearanceStore = defineStore({
     cardStyle: "solid",
     cardOpacity: 100,
     sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
+    pullRefreshMode: "default",
+    pullRefreshImage: "",
   }),
   persist: {
     key: "appearance",
@@ -96,6 +100,15 @@ export const appearanceStore = defineStore({
     },
     setSidebarWidth(ctx, width: number) {
       ctx.set((prev) => ({ ...prev, sidebarWidth: clampSidebarWidth(width) }))
+    },
+    setPullRefreshMode(ctx, pullRefreshMode: PullRefreshIndicatorMode) {
+      ctx.set((prev) => ({ ...prev, pullRefreshMode }))
+    },
+    setPullRefreshImage(ctx, pullRefreshImage: string) {
+      ctx.set((prev) => ({ ...prev, pullRefreshImage }))
+    },
+    resetPullRefresh(ctx) {
+      ctx.set((prev) => ({ ...prev, pullRefreshMode: "default", pullRefreshImage: "" }))
     },
     resetBackground(ctx) {
       ctx.set((prev) => ({
