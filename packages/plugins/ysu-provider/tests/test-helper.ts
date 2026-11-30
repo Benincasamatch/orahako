@@ -208,6 +208,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
 
   const activitySnapshot: NetworkActivitySnapshot = {
     active: [],
+    tasks: [],
     history: [],
     session: null,
     revision: 0,
@@ -228,6 +229,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
         registerLabeler: () => () => {},
         registerClassifier: () => () => {},
         beginRequest: () => () => {},
+        beginTask: () => ({ id: 0, report: () => {}, reportBytes: () => {}, cancel: () => {} }),
+        reportTask: () => {},
       },
     },
     storage: {

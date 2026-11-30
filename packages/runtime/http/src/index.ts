@@ -13,6 +13,8 @@ import {
   type NetworkActivitySink,
   type NetworkActivitySnapshot,
   type ObservableSource,
+  type PluginHttpActivityService,
+  type PluginHttpRegistryService,
   type PluginHttpService,
   type ScopedPluginService,
 } from "@orahako/sdk"
@@ -88,6 +90,13 @@ function beginActivity(
     } catch {
       // Instrumentation must never break the transport.
     }
+    if (req.task !== undefined) {
+      try {
+        sink?.reportTask(req.task, outcome ?? "ok")
+      } catch {
+        // Same isolation as above.
+      }
+    }
   }
 }
 
@@ -95,10 +104,17 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError"
 }
 
-export class StatelessHttpService implements ScopedPluginService<PluginHttpService> {
+export class StatelessHttpService
+  implements ScopedPluginService<PluginHttpService>, PluginHttpRegistryService
+{
   readonly recorder = new HttpActivityRecorder()
 
   constructor(private readonly options: HttpServiceOptions = {}) {}
+
+  /** Host/kernel-facing view; plugins get a scoped copy via `[PLUGIN_SERVICE_SCOPE]`. */
+  get activity(): PluginHttpActivityService {
+    return this.recorder
+  }
 
   dispose(): void {
     this.recorder.dispose()
@@ -137,6 +153,8 @@ export class StatelessHttpService implements ScopedPluginService<PluginHttpServi
         state,
         getSnapshot: this.recorder.getSnapshot,
         beginRequest: this.recorder.beginRequest,
+        reportTask: this.recorder.reportTask,
+        beginTask: this.recorder.beginTask,
         subscribe: scopedSubscribe,
         registerLabeler: (labeler) =>
           trackPluginRegistration(consumerCtx, () => this.recorder.registerLabeler(labeler)),

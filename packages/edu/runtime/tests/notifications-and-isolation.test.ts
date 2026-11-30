@@ -69,6 +69,7 @@ function createStubHttpPlugin() {
     apply(ctx) {
       const activityState = createObservableSource<NetworkActivitySnapshot>({
         active: [],
+        tasks: [],
         history: [],
         session: null,
         revision: 0,
@@ -86,6 +87,8 @@ function createStubHttpPlugin() {
           getSnapshot: activityState.getSnapshot,
           subscribe: activityState.subscribe,
           beginRequest: () => () => {},
+          beginTask: () => ({ id: 0, report: () => {}, reportBytes: () => {}, cancel: () => {} }),
+          reportTask: () => {},
           registerLabeler: () => () => {},
           registerClassifier: () => () => {},
         },

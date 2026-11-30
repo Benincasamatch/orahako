@@ -373,6 +373,35 @@ describe("@orahako/ui-network-activity", () => {
         finishReq3("ok")
       })
 
+      // Tasks render in every density, with no active request underneath.
+      const download = http.activity.beginTask({ label: "安装示例插件", total: 1 })
+      download.reportBytes(40, 100)
+      const scan = http.activity.beginTask({ label: "扫描逸夫楼", total: 12 })
+      scan.report()
+      scan.report("error")
+      const renderStrip = (): string =>
+        renderToStaticMarkup(<ContributionOutlet entry={stripEntry!} slots={slots} i18n={i18n} />)
+      // Debug density is still active from above.
+      expect(renderStrip()).toContain("安装示例插件 40%")
+
+      await act(async () => {
+        sharedStore.actions.setDensity("detailed")
+      })
+      const detailedTasks = renderStrip()
+      expect(detailedTasks).toContain("安装示例插件 40%")
+      expect(detailedTasks).toContain("扫描逸夫楼 2/12")
+
+      // Compact shows the first task plus a count, and settled tasks disappear.
+      await act(async () => {
+        sharedStore.actions.setDensity("compact")
+      })
+      const compactTasks = renderStrip()
+      expect(compactTasks).toContain("安装示例插件 40%")
+      expect(compactTasks).toContain("+1")
+      for (let i = 0; i < 10; i += 1) scan.report()
+      download.report("ok")
+      expect(renderStrip()).not.toContain("data-network-task")
+
       // Compact mode shows a brief checkmark animation when requests complete cleanly, then hides
       await act(async () => {
         sharedStore.actions.setDensity("compact")

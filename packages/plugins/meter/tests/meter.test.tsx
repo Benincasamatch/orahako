@@ -265,6 +265,7 @@ function makeEncryptedHttp(
 
   const emptyActivity = createObservableSource({
     active: [],
+    tasks: [],
     history: [],
     session: null,
     revision: 0,
@@ -344,6 +345,8 @@ function makeEncryptedHttp(
       getSnapshot: emptyActivity.getSnapshot,
       subscribe: emptyActivity.subscribe,
       beginRequest: () => () => {},
+      beginTask: () => ({ id: 0, report: () => {}, reportBytes: () => {}, cancel: () => {} }),
+      reportTask: () => {},
       registerLabeler: () => () => {},
       registerClassifier: () => () => {},
     },

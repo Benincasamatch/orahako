@@ -69,6 +69,7 @@ function createFakeHttp(handler: (req: HttpRequest) => Promise<HttpResponse> | H
   const requests: HttpRequest[] = []
   const activityState = createObservableSource<NetworkActivitySnapshot>({
     active: [],
+    tasks: [],
     history: [],
     session: null,
     revision: 0,
@@ -83,6 +84,8 @@ function createFakeHttp(handler: (req: HttpRequest) => Promise<HttpResponse> | H
       getSnapshot: activityState.getSnapshot,
       subscribe: activityState.subscribe,
       beginRequest: () => () => {},
+      beginTask: () => ({ id: 0, report: () => {}, reportBytes: () => {}, cancel: () => {} }),
+      reportTask: () => {},
       registerLabeler: () => () => {},
       registerClassifier: () => () => {},
     },

@@ -62,6 +62,7 @@ function createTestRuntimeEnvironment(options?: {
   const classifiers = new Set<(url: string) => NetworkActivityCategory | undefined>()
   const activitySnapshot: NetworkActivitySnapshot = {
     active: [],
+    tasks: [],
     history: [],
     session: null,
     revision: 0,
@@ -86,6 +87,8 @@ function createTestRuntimeEnvironment(options?: {
         return () => classifiers.delete(fn)
       },
       beginRequest: () => () => {},
+      beginTask: () => ({ id: 0, report: () => {}, reportBytes: () => {}, cancel: () => {} }),
+      reportTask: () => {},
     },
     [PLUGIN_SERVICE_SCOPE](ctx) {
       const scopedActivity: PluginHttpActivityService = {
@@ -103,6 +106,8 @@ function createTestRuntimeEnvironment(options?: {
             return () => classifiers.delete(fn)
           }),
         beginRequest: () => () => {},
+        beginTask: () => ({ id: 0, report: () => {}, reportBytes: () => {}, cancel: () => {} }),
+        reportTask: () => {},
       }
       return {
         send: scopedHttp.send,

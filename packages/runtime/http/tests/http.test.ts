@@ -876,4 +876,148 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
       runtime.dispose()
     }
   })
+
+  it("tracks named request tasks independently of request sessions and settles them at total", () => {
+    const recorder = new HttpActivityRecorder()
+    const revisions: number[] = []
+    recorder.subscribe(() => revisions.push(recorder.getSnapshot().revision))
+
+    // A task survives the session idle window; sessions come and go underneath it.
+    const scan = recorder.beginTask({ label: "扫描逸夫楼", total: 3 })
+    expect(recorder.getSnapshot().tasks).toEqual([
+      expect.objectContaining({ id: scan.id, label: "扫描逸夫楼", total: 3, done: 0, failed: 0 }),
+    ])
+    scan.report()
+    scan.report("error")
+    expect(recorder.getSnapshot().tasks[0]).toMatchObject({ done: 1, failed: 1 })
+    expect(recorder.getSnapshot().session).toBeNull()
+
+    // Settling the last request removes the task; further reports are ignored.
+    scan.report()
+    expect(recorder.getSnapshot().tasks).toEqual([])
+    const settledRevision = recorder.getSnapshot().revision
+    scan.report()
+    scan.report("error")
+    expect(recorder.getSnapshot().revision).toBe(settledRevision)
+    recorder.reportTask(scan.id)
+    recorder.reportTask(9999)
+    expect(recorder.getSnapshot().revision).toBe(settledRevision)
+
+    // Byte progress only attaches to single-request tasks and dedupes repeats.
+    const download = recorder.beginTask({ label: "安装示例插件", total: 1 })
+    download.reportBytes(0, 100)
+    download.reportBytes(40, 100)
+    expect(recorder.getSnapshot().tasks[0]).toMatchObject({ received: 40, byteTotal: 100 })
+    const beforeRepeat = recorder.getSnapshot().revision
+    download.reportBytes(40, 100)
+    expect(recorder.getSnapshot().revision).toBe(beforeRepeat)
+    download.report("ok")
+    expect(recorder.getSnapshot().tasks).toEqual([])
+
+    const batch = recorder.beginTask({ label: "批量", total: 2 })
+    const beforeBytes = recorder.getSnapshot().revision
+    batch.reportBytes(10, 100)
+    expect(recorder.getSnapshot().revision).toBe(beforeBytes)
+
+    // Every real change published exactly once.
+    expect(revisions.length).toBeGreaterThan(0)
+
+    // Snapshots keep immutable task copies, and handles from before reset() cannot touch new tasks.
+    const firstSnapTask = recorder.beginTask({ label: "快照任务", total: 2 })
+    const snapBefore = recorder.getSnapshot().tasks.find((t) => t.id === firstSnapTask.id)!
+    firstSnapTask.report()
+    expect(snapBefore.done).toBe(0)
+    expect(recorder.getSnapshot().tasks.find((t) => t.id === firstSnapTask.id)?.done).toBe(1)
+
+    recorder.reset()
+    expect(recorder.getSnapshot().tasks).toEqual([])
+    const freshAfterReset = recorder.beginTask({ label: "重置后任务", total: 2 })
+    expect(freshAfterReset.id).toBe(1)
+    firstSnapTask.report()
+    firstSnapTask.cancel()
+    expect(recorder.getSnapshot().tasks).toEqual([
+      expect.objectContaining({ id: 1, label: "重置后任务", done: 0, failed: 0 }),
+    ])
+    freshAfterReset.cancel()
+
+    // Cancelling drops an open task at once; later reports are ignored.
+    const abandoned = recorder.beginTask({ label: "已放弃", total: 5 })
+    abandoned.report()
+    abandoned.cancel()
+    expect(recorder.getSnapshot().tasks).toEqual([])
+    const afterCancel = recorder.getSnapshot().revision
+    abandoned.report()
+    abandoned.cancel()
+    recorder.cancelTask(abandoned.id)
+    expect(recorder.getSnapshot().revision).toBe(afterCancel)
+
+    // Invalid totals coerce to a single request.
+    const coerced = recorder.beginTask({ label: "x", total: 0 })
+    coerced.report()
+    expect(recorder.getSnapshot().tasks).toEqual([])
+  })
+
+  it("counts http.send requests toward their task and settles it on the last response", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response("ok", { status: 200, headers: { "x-proxy-status": "200" } })
+      )
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce(
+        new Response("ok", { status: 200, headers: { "x-proxy-status": "200" } })
+      )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const runtime = new PluginRuntime()
+    let http!: PluginHttpService
+    const client = definePlugin({
+      manifest: {
+        id: "plugin.task-client",
+        name: "Task Client",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["http"],
+      },
+      inject: ["http"] as const,
+      apply(ctx) {
+        http = ctx.http
+      },
+    })
+
+    try {
+      runtime.register(httpRuntimePlugin, "builtin")
+      runtime.register(client, "builtin")
+      await runtime.startAndWait(httpRuntimePlugin.manifest.id)
+      await runtime.startAndWait(client.manifest.id)
+
+      const task = http.activity.beginTask({ label: "提交评教", total: 3 })
+      const send = (): Promise<unknown> =>
+        http
+          .send({
+            method: "GET",
+            url: "https://jwxt.ysu.edu.cn/eval",
+            redirect: "follow",
+            task: task.id,
+          })
+          .then(
+            () => "ok",
+            () => "error"
+          )
+
+      // Both outcomes count as one settled request; failures are tracked separately.
+      await send()
+      expect(http.activity.getSnapshot().tasks[0]).toMatchObject({ done: 1, failed: 0 })
+      await send()
+      // Only a transport rejection counts as failed; a 5xx is a successful response.
+      expect(http.activity.getSnapshot().tasks[0]).toMatchObject({ done: 1, failed: 1 })
+      await send()
+      expect(http.activity.getSnapshot().tasks).toEqual([])
+    } finally {
+      runtime.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
 })

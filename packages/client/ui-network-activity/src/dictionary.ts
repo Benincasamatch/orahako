@@ -5,6 +5,9 @@ export const networkActivityDictionary = defineDictionary({
     live: "加载中",
     summary: "本轮 {count} 次请求 · 总 {total} · 最慢 {slowest} {duration}",
     failed: " · {count} 个失败",
+    taskBytes: "{label} {percent}%",
+    taskCount: "{label} {done}/{total}",
+    tasks: "{count} 个任务进行中",
     status: {
       loading: "加载中",
       ok: "完成",
@@ -52,6 +55,9 @@ export const networkActivityDictionary = defineDictionary({
     live: "Loading",
     summary: "{count} requests · {total} total · slowest {slowest} {duration}",
     failed: " · {count} failed",
+    taskBytes: "{label} {percent}%",
+    taskCount: "{label} {done}/{total}",
+    tasks: "{count} tasks in progress",
     status: {
       loading: "Loading",
       ok: "Done",

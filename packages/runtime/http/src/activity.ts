@@ -5,6 +5,8 @@ import type {
   NetworkActivityRecord,
   NetworkActivitySession,
   NetworkActivitySnapshot,
+  NetworkTaskHandle,
+  NetworkTaskSpec,
   ObservableSource,
   PluginHttpActivityService,
 } from "@orahako/sdk"
@@ -20,6 +22,7 @@ const emptySnapshot = (): NetworkActivitySnapshot => ({
   active: [],
   history: [],
   session: null,
+  tasks: [],
   revision: 0,
 })
 
@@ -28,6 +31,15 @@ interface MutableGroup {
   endedAt: number
   category: NetworkActivityCategory
   label?: string
+}
+
+interface MutableTask extends NetworkTaskSpec {
+  id: number
+  done: number
+  failed: number
+  received?: number
+  byteTotal?: number
+  startedAt: number
 }
 
 interface MutableSession {
@@ -56,6 +68,8 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
   private nextId = 1
   private nextLabelerId = 1
   private nextClassifierId = 1
+  private nextTaskId = 1
+  private readonly tasks = new Map<number, MutableTask>()
   private revision = 0
   private generation = 0
   private session: MutableSession | null = null
@@ -108,6 +122,67 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
     return () => {
       this.listeners.delete(listener)
     }
+  }
+  beginTask = (spec: NetworkTaskSpec): NetworkTaskHandle => {
+    const NOOP: NetworkTaskHandle = {
+      id: 0,
+      report: () => {},
+      reportBytes: () => {},
+      cancel: () => {},
+    }
+    if (this.disposed) return NOOP
+    const total = Number.isSafeInteger(spec.total) && spec.total > 0 ? spec.total : 1
+    const id = this.nextTaskId++
+    const generation = this.generation
+    this.tasks.set(id, {
+      id,
+      label: spec.label,
+      total,
+      done: 0,
+      failed: 0,
+      startedAt: performance.now(),
+    })
+    this.publish()
+    return {
+      id,
+      report: (outcome = "ok") => {
+        if (this.disposed || generation !== this.generation) return
+        this.reportTask(id, outcome)
+      },
+      reportBytes: (received, byteTotal) => {
+        if (this.disposed || generation !== this.generation) return
+        this.reportTaskBytes(id, received, byteTotal)
+      },
+      cancel: () => {
+        if (this.disposed || generation !== this.generation) return
+        this.cancelTask(id)
+      },
+    }
+  }
+
+  /** Removes an open task without waiting for its remaining requests. */
+  cancelTask = (id: number): void => {
+    if (this.tasks.delete(id)) this.publish()
+  }
+
+  /** Counts a settled request toward `id`; unknown or finished tasks are ignored. */
+  reportTask = (id: number, outcome: NetworkActivityOutcome = "ok"): void => {
+    const task = this.tasks.get(id)
+    if (!task || task.done + task.failed >= task.total) return
+    if (outcome === "ok") task.done += 1
+    else task.failed += 1
+    if (task.done + task.failed >= task.total) this.tasks.delete(id)
+    this.publish()
+  }
+
+  private reportTaskBytes(id: number, received: number, byteTotal?: number): void {
+    const task = this.tasks.get(id)
+    if (!task || task.total !== 1 || task.done + task.failed >= task.total) return
+    const next = Number.isFinite(received) && received >= 0 ? received : 0
+    if (task.received === next && task.byteTotal === byteTotal) return
+    task.received = next
+    if (byteTotal !== undefined && byteTotal > 0) task.byteTotal = byteTotal
+    this.publish()
   }
 
   beginRequest = (url: string, method: "GET" | "POST"): FinishRequest => {
@@ -192,6 +267,8 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
     this.nextId = 1
     this.nextLabelerId = 1
     this.nextClassifierId = 1
+    this.tasks.clear()
+    this.nextTaskId = 1
   }
 
   dispose(): void {
@@ -240,6 +317,7 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
       active: Array.from(this.active.values()),
       history: this.history,
       session: this.session ? this.snapshotSession(this.session) : null,
+      tasks: Array.from(this.tasks.values(), (task) => ({ ...task })),
       revision: this.revision,
     }
     for (const listener of Array.from(this.listeners)) {

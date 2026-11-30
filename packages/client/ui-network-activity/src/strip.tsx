@@ -5,6 +5,7 @@ import type {
   NetworkActivityCategory,
   NetworkActivityOutcome,
   NetworkActivitySnapshot,
+  NetworkTask,
   ObservableSource,
   PluginLocale,
   SlotComponent,
@@ -157,6 +158,17 @@ function monotonicNow(): number {
   return typeof performance === "undefined" ? Date.now() : performance.now()
 }
 
+/** Byte progress for single-request tasks, request count for batches. */
+function taskLabel(t: Translator<NetworkActivityDictionary>, task: NetworkTask): string {
+  const percent =
+    task.byteTotal !== undefined && task.byteTotal > 0 && task.received !== undefined
+      ? Math.min(100, Math.round((task.received / task.byteTotal) * 100))
+      : undefined
+  if (percent !== undefined) return t("taskBytes", { label: task.label, percent })
+  const done = task.done + task.failed
+  return t("taskCount", { label: task.label, done, total: task.total })
+}
+
 export interface NetworkActivityStripInject {
   readonly translateExternal: (key: string, locale: PluginLocale) => string
   readonly hooks: {
@@ -179,7 +191,9 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   const showCompletionCheck = useStore((state) => state.showCompletionCheck)
   const snapshot = useActivity()
   const hasActive = snapshot.active.length > 0
-  const needsTick = hasActive && (density !== "compact" || showTiming)
+  const tasks = snapshot.tasks
+  const hasTasks = tasks.length > 0
+  const needsTick = (hasActive || hasTasks) && (density !== "compact" || showTiming)
   const [now, setNow] = useState(monotonicNow)
   const [summaryVisible, setSummaryVisible] = useState(false)
   const [compactDoneVisible, setCompactDoneVisible] = useState(false)
@@ -224,6 +238,18 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   const showSummary = !hasActive && summaryVisible && session !== null && session.count > 0
 
   if (density === "compact") {
+    if (hasTasks) {
+      return (
+        <span
+          data-network-task=""
+          className="pointer-events-none inline-flex min-w-0 items-center gap-1 text-[11px] leading-none text-muted-foreground tabular-nums"
+        >
+          <Loader2 className="size-3 shrink-0 animate-spin" />
+          <span className="max-w-[9rem] truncate">{taskLabel(t, tasks[0]!)}</span>
+          {tasks.length > 1 && <span className="shrink-0">+{tasks.length - 1}</span>}
+        </span>
+      )
+    }
     if (!hasActive) {
       if (!compactDoneVisible || !showCompletionCheck) return null
       return (
@@ -275,7 +301,7 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   }
 
   if (density === "debug") {
-    if (!hasActive && !showSummary) return null
+    if (!hasActive && !hasTasks && !showSummary) return null
     const flow = buildFlow(snapshot, now)
     const flowStart = flow[0]?.startedAt ?? now
     return (
@@ -302,6 +328,15 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
                   : null}
             </span>
           </div>
+          {hasTasks && (
+            <div className="mb-1 flex flex-col gap-0.5 border-b border-border/30 pb-1">
+              {tasks.map((task) => (
+                <span key={task.id} className="truncate tabular-nums" data-network-task="">
+                  {t("status.loading")} · {taskLabel(t, task)}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="flex flex-col">
             {flow.map((row) => (
               <div
@@ -338,7 +373,7 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
     )
   }
 
-  if (!hasActive && !showSummary) return null
+  if (!hasActive && !hasTasks && !showSummary) return null
 
   const visible = snapshot.active.slice(0, MAX_VISIBLE_REQUESTS)
   const hidden = snapshot.active.length - visible.length
@@ -346,10 +381,15 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   return (
     <div className="pointer-events-none absolute inset-x-0 top-full z-20 h-0">
       <div className="absolute inset-x-0 top-0 flex h-5 items-center gap-2 overflow-hidden border-b border-border/20 bg-background/50 px-4 text-[11px] leading-none text-muted-foreground backdrop-blur-[2px] md:px-6">
-        {hasActive ? (
+        {hasActive || hasTasks ? (
           <>
             <Loader2 className="size-3 shrink-0 animate-spin" />
             <span className="shrink-0 font-medium">{t("live")}</span>
+            {tasks.map((task) => (
+              <span key={task.id} className="shrink-0 tabular-nums" data-network-task="">
+                {taskLabel(t, task)}
+              </span>
+            ))}
             <span className="flex min-w-0 items-center gap-2 overflow-hidden">
               {visible.map((entry) => (
                 <span
