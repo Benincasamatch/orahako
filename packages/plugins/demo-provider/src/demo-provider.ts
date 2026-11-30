@@ -53,12 +53,19 @@ import {
 export const DEMO_DEFAULT_USERNAME = "20260101"
 export const DEMO_DEFAULT_PASSWORD = "demo"
 
+export interface RestoredDemoSession {
+  readonly authenticated: boolean
+  readonly username?: string | null
+}
+
 export interface CreateDemoProviderOptions {
   readonly onLogout?: () => void
+  readonly resolveRestoredSession?: () => RestoredDemoSession
 }
 
 export function createDemoProvider(options?: CreateDemoProviderOptions): SchoolProvider {
   let authenticated = false
+  let explicitlyLoggedOut = false
   let currentUsername = DEMO_DEFAULT_USERNAME
   let pendingMfaUsername: string | null = null
   const completedEvaluationGroups = new Set<string>(
@@ -69,8 +76,17 @@ export function createDemoProvider(options?: CreateDemoProviderOptions): SchoolP
 
   const completeLogin = (username: string): void => {
     authenticated = true
+    explicitlyLoggedOut = false
     currentUsername = username.trim() || DEMO_DEFAULT_USERNAME
     pendingMfaUsername = null
+  }
+
+  const restoreSessionIfPresent = (): void => {
+    if (authenticated || explicitlyLoggedOut) return
+    const restored = options?.resolveRestoredSession?.()
+    if (restored?.authenticated) {
+      completeLogin(restored.username ?? DEMO_DEFAULT_USERNAME)
+    }
   }
 
   const authSlice: AuthSlice = {
@@ -116,6 +132,7 @@ export function createDemoProvider(options?: CreateDemoProviderOptions): SchoolP
       }
     },
     async checkAuthStatus(): Promise<AuthStatus> {
+      restoreSessionIfPresent()
       return { authenticated }
     },
     isAuthenticated(): boolean {
@@ -289,19 +306,24 @@ export function createDemoProvider(options?: CreateDemoProviderOptions): SchoolP
       evaluation: evaluationSlice,
       schoolSchedule: schoolScheduleSlice,
     },
-    async initialize(): Promise<void> {},
+    async initialize(): Promise<void> {
+      restoreSessionIfPresent()
+    },
     async reset(): Promise<void> {
       authenticated = false
+      explicitlyLoggedOut = true
       pendingMfaUsername = null
     },
     async logout(): Promise<void> {
       authenticated = false
+      explicitlyLoggedOut = true
       pendingMfaUsername = null
       options?.onLogout?.()
     },
     async dispose(): Promise<void> {},
     async relogin(): Promise<boolean> {
       authenticated = true
+      explicitlyLoggedOut = false
       return true
     },
   })

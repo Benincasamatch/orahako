@@ -87,6 +87,13 @@ export const demoProviderPlugin = definePlugin({
     const unregister = providers.registerProvider(DEMO_SCHOOL_ID, () =>
       createDemoProvider({
         onLogout: teardownDemoAndReload,
+        resolveRestoredSession: () => {
+          const snap = session.getSnapshot()
+          if (snap.activeSchoolId === DEMO_SCHOOL_ID && snap.isAuthenticated) {
+            return { authenticated: true, username: snap.username }
+          }
+          return { authenticated: false }
+        },
       })
     )
 

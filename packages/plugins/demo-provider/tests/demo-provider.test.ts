@@ -71,4 +71,28 @@ describe("@orahako/plugin-demo-provider", () => {
     const pendingAfter = await evaluation.getPendingEvaluations("term-end")
     expect(pendingAfter.length).toBe(0)
   })
+
+  it("restores authenticated session after reload without triggering session expiry", async () => {
+    let hydrated = false
+    const provider = createDemoProvider({
+      resolveRestoredSession: () =>
+        hydrated ? { authenticated: true, username: "20269999" } : { authenticated: false },
+    })
+
+    // Initialize before session hydration completes
+    await provider.initialize()
+    const auth = getSlice(provider, "auth")!
+    expect(auth.isAuthenticated()).toBe(false)
+
+    // Session hydrates and ui-auth runs checkAuthStatus
+    hydrated = true
+    expect((await auth.checkAuthStatus()).authenticated).toBe(true)
+    expect(auth.isAuthenticated()).toBe(true)
+    const profile = await getSlice(provider, "studentProfile")!.getStudentInfo()
+    expect(profile.studentId).toBe("20269999")
+
+    // Explicit logout must stay logged out even if session snapshot has not cleared yet
+    await provider.logout()
+    expect((await auth.checkAuthStatus()).authenticated).toBe(false)
+  })
 })
