@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core"
+import type { ObservableSource } from "./observable"
 
 export interface NativeCapabilityDescriptor {
   readonly id: string
@@ -111,6 +112,17 @@ export type HapticEffect =
 
 export interface NativeHapticsCapabilities {
   readonly hasVibrator: boolean
+}
+
+/** App-wide semantic haptics with a persisted user preference. */
+export interface PluginHapticsService {
+  /** Whether the user has enabled in-app haptic feedback. */
+  readonly enabled: ObservableSource<boolean>
+  isEnabled(): boolean
+  setEnabled(enabled: boolean): void
+  /** Fire-and-forget feedback; silently does nothing when disabled or unsupported. */
+  perform(effect: HapticEffect): void
+  getCapabilities(): Promise<NativeHapticsCapabilities | null>
 }
 
 export const NATIVE_HAPTICS_CAPABILITY = "native.haptics@1"

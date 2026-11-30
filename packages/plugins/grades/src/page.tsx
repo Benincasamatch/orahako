@@ -13,7 +13,12 @@ import type {
   QuerySnapshot,
   SessionSnapshot,
 } from "@orahako/academic-sdk"
-import type { DerivedComponentProps, ObservableSource, SlotComponent } from "@orahako/sdk"
+import type {
+  DerivedComponentProps,
+  HapticEffect,
+  ObservableSource,
+  SlotComponent,
+} from "@orahako/sdk"
 import {
   Badge,
   Button,
@@ -88,6 +93,7 @@ export interface GradesPageInject {
     readonly view: ObservableSource<GradesViewState>
   }
   readonly viewActions: GradesViewStoreInstance["actions"]
+  readonly performHaptic: (effect: HapticEffect) => void
   readonly searchByCourseName: (courseName: string) => Promise<void>
   readonly fetchGradeAnalytics: (
     params: GradeAnalyticsQueryOptions
@@ -206,7 +212,10 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
         picks.push(toPendingGrade(picked))
       }
     }
-    if (picks.length > 0) setPlayItems(picks)
+    if (picks.length > 0) {
+      props.performHaptic("gestureStart")
+      setPlayItems(picks)
+    }
   }
 
   const terms = useMemo(
@@ -286,6 +295,7 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
   }
 
   async function handleOpenGradeDetail(grade: Grade): Promise<void> {
+    props.performHaptic("tap")
     setSelectedGrade(grade)
     setDetailOpen(true)
     setStatsResult(null)
@@ -801,6 +811,7 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
         gradeScale={gradeScale}
         onCommit={() => props.commitGachaPending(session.username)}
         onClose={() => setGachaOpen(false)}
+        performHaptic={props.performHaptic}
         t={t}
       />
       <GradeGachaModal
@@ -809,6 +820,7 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
         gradeScale={gradeScale}
         isPlay
         onClose={() => setPlayItems(null)}
+        performHaptic={props.performHaptic}
         t={t}
       />
     </div>

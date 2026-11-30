@@ -4,6 +4,7 @@ import {
   resolveContributionText,
   type AppearanceColorMode,
   type AppearanceSnapshot,
+  type HapticEffect,
   type ObservableSource,
   type PluginHostPreferenceSnapshot,
   type PluginLocale,
@@ -114,7 +115,7 @@ export const manifest: PluginManifest = {
 export const uiShellPlugin = definePlugin<
   readonly ["ui", "slots", "router", "navigation", "i18n", "storage", "native", "packageRuntime"],
   ShellPluginConfig,
-  readonly ["appearance"]
+  readonly ["appearance", "haptics"]
 >({
   manifest,
   inject: [
@@ -127,7 +128,7 @@ export const uiShellPlugin = definePlugin<
     "native",
     "packageRuntime",
   ] as const,
-  optionalInject: ["appearance"] as const,
+  optionalInject: ["appearance", "haptics"] as const,
   configSchema: {
     type: "object",
     properties: {
@@ -361,6 +362,7 @@ export const uiShellPlugin = definePlugin<
             appearance: appearanceSource,
           },
           setColorMode,
+          performHaptic: (effect: HapticEffect) => ctx.haptics?.perform(effect),
           getAppName,
           getStartupPreference: () =>
             ctx.packageRuntime.preferenceState?.getSnapshot().startupPage ??

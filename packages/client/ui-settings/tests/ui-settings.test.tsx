@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 import { PluginHost, PluginRuntime } from "@orahako/kernel"
 import {
+  createObservableSource,
   defineDictionary,
   definePlugin,
   defineStore,
@@ -9,6 +10,9 @@ import {
   validatePluginManifest,
   type CompositionSource,
   type HttpRequest,
+  type PluginHapticsService,
+  type PluginNativeCapabilityService,
+  type PluginNativeService,
 } from "@orahako/sdk"
 import { ToggleGroupItem } from "@orahako/ui-primitives"
 import { StatelessHttpService } from "@orahako/runtime-http"
@@ -281,6 +285,57 @@ describe("@orahako/ui-settings", () => {
       },
     })
 
+    const nativeStub = definePlugin({
+      manifest: {
+        id: "test.native",
+        name: "Native Stub",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "runtime",
+        entry: "index.js",
+        provides: ["native"],
+      },
+      apply(ctx) {
+        ctx.set("native", {
+          isNative: true,
+          capabilities: {
+            list: () => [],
+            has: () => false,
+            acquire: async () => async () => {},
+            invoke: (async () => ({})) as PluginNativeCapabilityService["invoke"],
+          },
+          saveImage: async () => ({ uri: "" }),
+          requestNotificationPermission: async () => false,
+          requestExactAlarmPermission: async () => false,
+          requestBatteryOptimizationExemption: async () => false,
+        } satisfies PluginNativeService)
+      },
+    })
+
+    const hapticsEnabled = createObservableSource(true)
+    const hapticsStub = definePlugin({
+      manifest: {
+        id: "test.haptics",
+        name: "Haptics Stub",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "runtime",
+        entry: "index.js",
+        inject: ["native"],
+        provides: ["haptics"],
+      },
+      inject: ["native"] as const,
+      apply(ctx) {
+        ctx.set("haptics", {
+          enabled: hapticsEnabled,
+          isEnabled: () => hapticsEnabled.getSnapshot(),
+          setEnabled: () => {},
+          perform: () => {},
+          getCapabilities: async () => ({ hasVibrator: true }),
+        } satisfies PluginHapticsService)
+      },
+    })
+
     const source: CompositionSource = {
       appVersion: "0.16.0",
       appBuild: "test-settings",
@@ -301,6 +356,8 @@ describe("@orahako/ui-settings", () => {
           { id: "orahako.runtime.navigation", protected: true },
           { id: "orahako.runtime.settings", protected: true },
           { id: "orahako.runtime.http", protected: true },
+          { id: "test.native", protected: true },
+          { id: "test.haptics", protected: true },
           { id: "test.shell", protected: true },
           { id: SETTINGS_PLUGIN_ID, protected: true },
           { id: "example.contributor" },
@@ -315,6 +372,8 @@ describe("@orahako/ui-settings", () => {
         navigationRuntimePlugin,
         settingsRegistryPlugin,
         httpStub,
+        nativeStub,
+        hapticsStub,
         mockShell,
         uiSettingsPlugin,
         contributor,
@@ -345,6 +404,8 @@ describe("@orahako/ui-settings", () => {
     expect(settingsHtml).toMatch(/data-state="on"[^>]*>[^<]*STARTUP_SCHEDULE/)
     expect(settingsHtml).toContain("APPEARANCE_CONTRIB")
     expect(settingsHtml).toContain("GENERAL_CONTRIB")
+    expect(settingsHtml).toContain("触感反馈")
+    expect(settingsHtml).not.toContain("试震")
     expect(settingsHtml).toContain("ACCOUNT_CONTRIB")
     expect(settingsHtml).toContain("通知渠道")
     expect(settingsHtml).toContain("管理推送渠道")

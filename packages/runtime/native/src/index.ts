@@ -22,6 +22,14 @@ export {
   type NativeLifecycleConfig,
   type NativeWebViewLifecycleOptions,
 } from "./lifecycle"
+export {
+  createHapticsService,
+  HAPTICS_RUNTIME_PLUGIN_ID,
+  hapticsRuntimePlugin,
+  hapticsStore,
+  type HapticsState,
+  type HapticsStore,
+} from "./haptics"
 
 export const NATIVE_FILES_CAPABILITY = "native.files@1"
 export const NOTIFICATIONS_CORE_CAPABILITY = "notifications.core@1"

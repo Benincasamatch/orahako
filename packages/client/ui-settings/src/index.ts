@@ -10,6 +10,8 @@ import {
 } from "@orahako/sdk"
 import "./slots-declare"
 import { settingsDictionary } from "./dictionary"
+import { HapticsDebugPanel } from "./haptics-debug-panel"
+import { HapticsSettingsSection } from "./haptics-settings"
 import { UserAgentDebugPanel } from "./debug-panel"
 import { CategoryPage, categoryPageChildren } from "./pages/category-page"
 import { SettingsPage, settingsPageChildren } from "./pages/settings-page"
@@ -58,7 +60,7 @@ function readDefaultBrowserUserAgent(): string {
 export const uiSettingsPlugin = definePlugin({
   manifest,
   inject: ["ui", "slots", "settings", "router", "i18n", "storage", "http"] as const,
-  optionalInject: ["packageRuntime"] as const,
+  optionalInject: ["packageRuntime", "native", "haptics"] as const,
   apply(ctx) {
     const store = settingsStore.create(ctx.storage)
     ctx.effect(() => () => {
@@ -174,6 +176,44 @@ export const uiSettingsPlugin = definePlugin({
         UserAgentDebugPanel
       )
     )
+
+    const haptics = ctx.haptics
+    if (ctx.native?.isNative === true && haptics) {
+      ctx.slots.inject("settings.general", (slotCtx) =>
+        slotCtx.slots.register(
+          {
+            id: "settings-haptics",
+            slot: "settings.general",
+            order: 5,
+            dictionary: settingsDictionary,
+            inject: () => ({
+              hooks: { enabled: haptics.enabled },
+              setEnabled: haptics.setEnabled,
+              perform: haptics.perform,
+              getCapabilities: haptics.getCapabilities,
+            }),
+          },
+          HapticsSettingsSection
+        )
+      )
+
+      ctx.slots.inject("debug.panels", (slotCtx) =>
+        slotCtx.slots.register(
+          {
+            id: "settings-haptics-debug",
+            slot: "debug.panels",
+            order: 30,
+            dictionary: settingsDictionary,
+            inject: () => ({
+              hooks: { enabled: haptics.enabled },
+              perform: haptics.perform,
+              getCapabilities: haptics.getCapabilities,
+            }),
+          },
+          HapticsDebugPanel
+        )
+      )
+    }
   },
 })
 

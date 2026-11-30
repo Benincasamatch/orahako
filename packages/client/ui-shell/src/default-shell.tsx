@@ -37,6 +37,7 @@ import type {
   AppearanceColorMode,
   AppearanceSnapshot,
   DerivedComponentProps,
+  HapticEffect,
   ObservableSource,
   PluginLocale,
   PluginHostPreferenceSnapshot,
@@ -93,6 +94,7 @@ export interface DefaultShellInject {
     readonly appearance: ObservableSource<AppearanceSnapshot | null>
   }
   readonly setColorMode: (colorMode: AppearanceColorMode) => void
+  readonly performHaptic: (effect: HapticEffect) => void
   readonly getAppName: (locale: PluginLocale) => string
   readonly getStartupPreference: () => string
   readonly resolveChrome: (
@@ -289,10 +291,12 @@ function MobileBottomNav({
   tabs,
   hasBackground,
   ariaLabel,
+  performHaptic,
 }: {
   readonly tabs: readonly ShellMobileTab[]
   readonly hasBackground: boolean
   readonly ariaLabel: string
+  readonly performHaptic: (effect: HapticEffect) => void
 }) {
   const navRef = useRef<HTMLElement>(null)
 
@@ -342,7 +346,10 @@ function MobileBottomNav({
           <a
             key={`${tab.pluginId}:${tab.id}`}
             href={tab.href}
-            onClick={(event) => handleSpaClick(event, tab.onNavigate)}
+            onClick={(event) => {
+              if (!tab.isActive) performHaptic("segmentTick")
+              handleSpaClick(event, tab.onNavigate)
+            }}
             className={cn(
               "flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
               tab.isActive ? "text-primary" : "text-muted-foreground"
@@ -504,7 +511,10 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                           >
                             <a
                               href={item.href}
-                              onClick={(event) => handleSpaClick(event, item.onNavigate)}
+                              onClick={(event) => {
+                                if (!item.isActive) props.performHaptic("segmentTick")
+                                handleSpaClick(event, item.onNavigate)
+                              }}
                             >
                               <Icon />
                               <span>{item.title}</span>
@@ -535,7 +545,10 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                           >
                             <a
                               href={item.href}
-                              onClick={(event) => handleSpaClick(event, item.onNavigate)}
+                              onClick={(event) => {
+                                if (!item.isActive) props.performHaptic("segmentTick")
+                                handleSpaClick(event, item.onNavigate)
+                              }}
                             >
                               <Icon />
                               <span>{item.title}</span>
@@ -681,6 +694,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
           tabs={chrome.mobileTabs}
           hasBackground={hasBackground}
           ariaLabel={t("shell.primaryNav")}
+          performHaptic={props.performHaptic}
         />
       )}
     </SidebarProvider>

@@ -7,7 +7,12 @@ import {
   type Grade,
   type GradeAnalyticsQueryOptions,
 } from "@orahako/academic-sdk"
-import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
+import {
+  definePlugin,
+  PLUGIN_API_VERSION,
+  type HapticEffect,
+  type PluginManifest,
+} from "@orahako/sdk"
 import { gradesDictionary, type GradesDictionary } from "./dictionary"
 import type { GachaTier, GradeLetterCandidate } from "./gpa-band"
 import {
@@ -103,7 +108,7 @@ export const gradesPlugin = definePlugin({
     "query",
     "notifications",
   ] as const,
-  optionalInject: ["overview"] as const,
+  optionalInject: ["overview", "haptics"] as const,
   apply(ctx) {
     const {
       ui,
@@ -117,6 +122,7 @@ export const gradesPlugin = definePlugin({
       query,
       notifications,
       overview,
+      haptics,
     } = ctx
 
     i18n.register(gradesDictionary)
@@ -337,6 +343,7 @@ export const gradesPlugin = definePlugin({
             view: viewStore.source,
           },
           viewActions: viewStore.actions,
+          performHaptic: (effect: HapticEffect) => haptics?.perform(effect),
           searchByCourseName: async (nextCourseName: string) => {
             const trimmed = nextCourseName.trim()
             if (trimmed === pageGradesController.getParams()) {

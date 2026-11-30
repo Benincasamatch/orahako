@@ -3,7 +3,7 @@ import confetti from "canvas-confetti"
 import { Sparkles, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import type { ProviderGradeScale } from "@orahako/academic-sdk"
-import type { Translator } from "@orahako/sdk"
+import type { HapticEffect, Translator } from "@orahako/sdk"
 import { BACK_PRIORITY, Button, cn, useBackHandler } from "@orahako/ui-primitives"
 import type { GradesDictionary } from "./dictionary"
 import { resolveGradeLetter, tierOfLetter, type GachaTier } from "./gpa-band"
@@ -44,6 +44,15 @@ const TIER_STYLE: Readonly<Record<GachaTier, { ring: string; text: string; aura:
 
 const SPRING = { type: "spring", stiffness: 260, damping: 26 } as const
 const FLIP_SPRING = { type: "spring", stiffness: 200, damping: 22 } as const
+
+const TIER_HAPTIC: Readonly<Record<GachaTier, HapticEffect>> = {
+  aplus: "confirm",
+  a: "toggleOn",
+  b: "segmentTick",
+  c: "tap",
+  d: "reject",
+  f: "reject",
+}
 
 function findCardElement(key: string): HTMLElement | null {
   if (typeof document === "undefined" || typeof document.querySelector !== "function") {
@@ -204,6 +213,7 @@ export interface GradeGachaModalProps {
   readonly isPlay?: boolean
   readonly onCommit?: () => void
   readonly onClose: () => void
+  readonly performHaptic: (effect: HapticEffect) => void
   readonly t: Translator<GradesDictionary>
 }
 
@@ -214,6 +224,7 @@ export function GradeGachaModal({
   isPlay = false,
   onCommit,
   onClose,
+  performHaptic,
   t,
 }: GradeGachaModalProps): ReactNode {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
@@ -225,17 +236,20 @@ export function GradeGachaModal({
   const allFlipped = pending.length > 0 && pending.every((item) => flipped.has(item.key))
 
   function flip(key: string, el: HTMLElement | null): void {
+    performHaptic("segmentTick")
     setFlipped((prev) => new Set(prev).add(key))
     const item = pending.find((entry) => entry.key === key)
     if (item) {
-      setTimeout(
-        () => fireTierConfetti(tierOfLetter(resolveGradeLetter(item, gradeScale)), el),
-        400
-      )
+      const tier = tierOfLetter(resolveGradeLetter(item, gradeScale))
+      setTimeout(() => {
+        performHaptic(TIER_HAPTIC[tier])
+        fireTierConfetti(tier, el)
+      }, 400)
     }
   }
 
   function flipAll(): void {
+    performHaptic("confirm")
     setFlipped(new Set(pending.map((item) => item.key)))
     setTimeout(() => {
       for (const item of pending) {
@@ -319,7 +333,13 @@ export function GradeGachaModal({
             transition={{ ...SPRING, delay: 0.15 }}
           >
             {allFlipped ? (
-              <Button type="button" onClick={close}>
+              <Button
+                type="button"
+                onClick={() => {
+                  performHaptic("confirm")
+                  close()
+                }}
+              >
                 {t("gacha.collect")}
               </Button>
             ) : (

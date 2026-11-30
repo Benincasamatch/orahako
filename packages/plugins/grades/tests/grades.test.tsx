@@ -568,7 +568,7 @@ describe("@orahako/plugin-grades export discipline, gacha store & runtime integr
       "query",
       "notifications",
     ])
-    expect(gradesPlugin.optionalInject).toEqual(["overview"])
+    expect(gradesPlugin.optionalInject).toEqual(["overview", "haptics"])
   })
 
   it("maintains per-username gacha revealed keys in gradeGachaStore without cross-account leakage", async () => {

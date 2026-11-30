@@ -22,6 +22,7 @@ export const platformBundle = defineBundle({
     { id: "orahako.runtime.settings", protected: true },
     { id: "orahako.runtime.http", protected: true },
     { id: "orahako.runtime.native", protected: true },
+    { id: "orahako.runtime.haptics", protected: true },
     { id: "orahako.runtime.native-lifecycle", protected: true },
     { id: "orahako.runtime.widgets", protected: true },
     { id: "orahako.runtime.assets", protected: true },

@@ -3,7 +3,7 @@ import type { HttpRequest, HttpResponse, PluginHttpService } from "./http"
 import type { PluginI18nService } from "./i18n"
 import type { PluginManifest } from "./manifest"
 import type { MarketplaceIndex } from "./market"
-import type { PluginNativeService } from "./native"
+import type { PluginHapticsService, PluginNativeService } from "./native"
 import type { PluginNavigationService } from "./navigation"
 import type { ObservableSource } from "./observable"
 import type { PluginRouterService } from "./router"
@@ -134,6 +134,7 @@ export interface OrahakoServiceMap {
   storage: PluginStorageService
   http: PluginHttpService
   native: PluginNativeService
+  haptics: PluginHapticsService
   widgets: PluginWidgetService
   assets: PluginAssetService
   plugins: PluginInstallerService
