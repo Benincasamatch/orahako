@@ -66,8 +66,17 @@ class MiniDomNode {
   defaultView: unknown = undefined
   activeElement: unknown = null
   nodeValue?: string
-  readonly style: Record<string, string> = {}
+  body: MiniDomNode | null = null
+  readonly style: Record<string, string> = Object.assign(Object.create(null), {
+    setProperty(name: string, value: string): void {
+      Reflect.set(this, name, value)
+    },
+  })
   readonly attributes = new Map<string, string>()
+  getBoundingClientRect(): { top: number } {
+    return { top: 0 }
+  }
+
   private rawText = ""
 
   constructor(nodeType: number, nodeName: string) {
@@ -169,6 +178,8 @@ function mountInteractiveDom() {
     event: undefined,
     HTMLIFrameElement: class {},
     location: { reload: vi.fn() },
+    addEventListener: () => {},
+    removeEventListener: () => {},
   }
   const doc = new MiniDomNode(9, "#document")
   doc.defaultView = fakeWin
@@ -195,6 +206,7 @@ function mountInteractiveDom() {
     },
   })
 
+  doc.body = docWithFactories.createElement("body")
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
   ;(globalThis as Record<string, unknown>).window = fakeWin
   ;(globalThis as Record<string, unknown>).document = docWithFactories
@@ -1394,6 +1406,103 @@ describe("OrahakoApp root component (root slot, shell selection/fallback, Kernel
     expect(dom.container.textContent).toContain("BetaWindow")
     expect(dom.container.textContent).toContain("WindowFallback")
     expect(dom.container.textContent).toContain("MissingFallback")
+
+    activeUnmount = undefined
+    await dom.unmount()
+    host.dispose()
+  })
+
+  it("wraps pages that declare pullRefresh in the host gesture surface; pages without it stay unwrapped", async () => {
+    const dom = mountInteractiveDom()
+    activeUnmount = dom.unmount
+
+    const shellPlugin = definePlugin({
+      manifest: {
+        id: "orahako.shell.ptr",
+        name: "PTR Shell",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "shell",
+        entry: "index.js",
+      },
+      inject: ["ui"],
+      apply(ctx) {
+        ctx.ui.registerShell({ id: "default", name: "Default" }, (props) => (
+          <div data-shell="host">{props.children}</div>
+        ))
+      },
+    })
+    const pagesPlugin = definePlugin({
+      manifest: {
+        id: "example.ptr-pages",
+        name: "PTR Pages",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["ui"],
+      },
+      inject: ["ui"] as const,
+      apply(ctx) {
+        ctx.ui.registerPage(
+          {
+            id: "feed",
+            route: "feed",
+            primary: true,
+            requiresProvider: false,
+            pullRefresh: { onRefresh: () => {} },
+          },
+          () => <p>FEED</p>
+        )
+        ctx.ui.registerPage({ id: "static", route: "static", requiresProvider: false }, () => (
+          <p>STATIC</p>
+        ))
+      },
+    })
+
+    const source: CompositionSource = {
+      appVersion: "0.16.0",
+      appBuild: "test-ptr-page",
+      composition: {
+        id: "test.ptr-page",
+        version: 1,
+        defaults: { shell: "orahako.shell.ptr:default", landing: "feed" },
+        plugins: [
+          { id: "orahako.runtime.slots", protected: true },
+          { id: "orahako.runtime.ui", protected: true },
+          { id: "orahako.runtime.i18n", protected: true },
+          { id: "orahako.runtime.router", protected: true, config: { initialHref: "/" } },
+          { id: "orahako.runtime.navigation", protected: true },
+          { id: "orahako.shell.ptr", protected: true },
+          { id: "example.ptr-pages" },
+        ],
+      },
+      plugins: [
+        slotRegistryPlugin,
+        uiRegistryPlugin,
+        i18nRegistryPlugin,
+        routerRuntimePlugin,
+        navigationRuntimePlugin,
+        shellPlugin,
+        pagesPlugin,
+      ],
+    }
+    const host = new PluginHost(source, { platformModules: {} })
+    await host.bootstrap()
+
+    await dom.render(<OrahakoApp host={host} />)
+    const html = (): string => dom.container.toHtml()
+    expect(html()).toContain("FEED")
+    expect(html()).toContain('data-ptr-root=""')
+    // No haptics service is registered: the surface must still mount without throwing.
+    expect(html()).toContain('data-ptr-state="idle"')
+
+    const router = host.runtime.context.get("router") as PluginRouter
+    await act(async () => {
+      router.push("/?route=static")
+    })
+    expect(html()).toContain("STATIC")
+    expect(html()).not.toContain("data-ptr-root")
 
     activeUnmount = undefined
     await dom.unmount()

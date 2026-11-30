@@ -108,6 +108,19 @@ the corresponding slice. Pages without a `capability` do not undergo this Provid
 the school's `supportedPlugins` allowlist still applies. `providerIndependent` keeps the plugin
 running even when that allowlist omits it.
 
+Pages opt into touch pull-to-refresh declaratively with `pullRefresh`. The host owns the
+gesture, indicator and threshold haptics, so the page component supplies only the refresh work:
+
+```ts
+ctx.ui.registerPage(
+  { id: "index", route: "example", pullRefresh: { onRefresh: () => refetch() } },
+  ExamplePage
+)
+```
+
+A rejected `onRefresh` is swallowed by the host, so surface failures from the page itself
+(for example a toast). Set `haptics: false` when the page drives its own completion feedback.
+
 ## UI and derived props
 
 Page, Shell, Slot and settings components receive derived props, not `ctx`.

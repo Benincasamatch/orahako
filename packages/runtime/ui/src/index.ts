@@ -210,6 +210,7 @@ export class PluginUIRegistry
       ...(spec.children !== undefined ? { children: spec.children } : {}),
       ...(resolvedStore !== undefined ? { store: resolvedStore } : {}),
       ...(boundInject !== undefined ? { inject: boundInject } : {}),
+      ...(spec.pullRefresh !== undefined ? { pullRefresh: spec.pullRefresh } : {}),
       component: resolvedComponent as SlotComponent<never>,
       generation: ++this.generation,
     }

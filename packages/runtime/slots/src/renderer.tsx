@@ -17,7 +17,10 @@ import {
   type ChildrenSpec,
   type DefinedDictionary,
   type DictionaryMessages,
+  type HapticEffect,
   type ObservableSource,
+  type PagePullRefresh,
+  type PluginHapticsService,
   type PluginI18nRegistryService,
   type PluginHostPreferenceSnapshot,
   type PluginLocale,
@@ -37,6 +40,7 @@ import {
   type SlotName,
   type StoreInstance,
 } from "@orahako/sdk"
+import { PullRefreshSurface } from "./page-pull-refresh"
 
 const SOURCE_HOOK_CACHE = new WeakMap<
   ObservableSource<never>,
@@ -56,6 +60,7 @@ const EMPTY_UI_SNAPSHOT: PluginUIServiceSnapshot = {
 }
 
 const NOOP_UNSUBSCRIBE = () => {}
+const NOOP_HAPTIC = (): void => {}
 const NOOP_SUBSCRIBE = () => NOOP_UNSUBSCRIBE
 
 const STATIC_EMPTY_SLOTS_SOURCE: ObservableSource<PluginSlotRegistrySnapshot> = {
@@ -239,6 +244,7 @@ export interface RenderableContribution {
   readonly store?: unknown
   readonly inject?: (ctx: Context) => unknown
   readonly component: SlotComponent<never>
+  readonly pullRefresh?: PagePullRefresh
   readonly generation?: number
 }
 
@@ -249,6 +255,8 @@ export interface ContributionOutletProps<Owner extends object = Record<string, n
   readonly i18n?: PluginI18nRegistryService
   readonly errorFallback?: ReactNode
   readonly onError?: (error: Error) => void
+  /** Host haptics bridge; only contributions with `pullRefresh` consume it. */
+  readonly performHaptic?: (effect: HapticEffect) => void
 }
 
 interface ContributionBoundaryProps {
@@ -304,11 +312,13 @@ function ContributionBody<Owner extends object>({
   owner,
   slots,
   i18n,
+  performHaptic,
 }: {
   readonly entry: RenderableContribution
   readonly owner?: Owner
   readonly slots?: PluginSlotRegistryService
   readonly i18n?: PluginI18nRegistryService
+  readonly performHaptic?: (effect: HapticEffect) => void
 }): ReactNode {
   const hasChildrenSpec = Boolean(entry.children && Object.keys(entry.children).length > 0)
   const slotsSnapshot = useObservable(
@@ -496,7 +506,14 @@ function ContributionBody<Owner extends object>({
   }
 
   const TargetComponent = entry.component as (props: Record<string, unknown>) => ReactNode
-  return <TargetComponent {...synthesizedProps} />
+  const content = <TargetComponent {...synthesizedProps} />
+  const pullRefresh = entry.pullRefresh
+  if (!pullRefresh) return content
+  return (
+    <PullRefreshSurface refresh={pullRefresh} performHaptic={performHaptic ?? NOOP_HAPTIC}>
+      {content}
+    </PullRefreshSurface>
+  )
 }
 
 export function ContributionOutlet<Owner extends object = Record<string, never>>({
@@ -506,11 +523,19 @@ export function ContributionOutlet<Owner extends object = Record<string, never>>
   i18n,
   errorFallback = null,
   onError,
+  performHaptic,
 }: ContributionOutletProps<Owner>): ReactNode {
   const resetKey = `${entry.pluginId}:${entry.id}:${entry.generation ?? 0}`
   return (
     <ContributionErrorBoundary resetKey={resetKey} fallback={errorFallback} onError={onError}>
-      <ContributionBody key={resetKey} entry={entry} owner={owner} slots={slots} i18n={i18n} />
+      <ContributionBody
+        key={resetKey}
+        entry={entry}
+        owner={owner}
+        slots={slots}
+        i18n={i18n}
+        performHaptic={performHaptic}
+      />
     </ContributionErrorBoundary>
   )
 }
@@ -684,6 +709,15 @@ function isPluginNavigationService(value: unknown): value is PluginNavigationSer
   )
 }
 
+function isPluginHapticsService(value: unknown): value is PluginHapticsService {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "perform" in value &&
+    typeof value.perform === "function"
+  )
+}
+
 function isStartingPluginState(entry: unknown): boolean {
   return (
     typeof entry === "object" && entry !== null && "status" in entry && entry.status === "starting"
@@ -813,6 +847,13 @@ export function OrahakoApp({
   const navigation =
     host.navigation ??
     (isPluginNavigationService(runtimeNavigationCandidate) ? runtimeNavigationCandidate : undefined)
+
+  const performHaptic = useMemo(() => {
+    return (effect: HapticEffect): void => {
+      const candidate = host.runtime?.context?.get("haptics")
+      if (isPluginHapticsService(candidate)) candidate.perform(effect)
+    }
+  }, [host.runtime])
 
   const slotsSnapshot = useObservable(slots ? slots.state : STATIC_EMPTY_SLOTS_SOURCE)
   const uiSnapshot = useObservable(ui ? ui.state : STATIC_EMPTY_UI_SOURCE)
@@ -985,13 +1026,24 @@ export function OrahakoApp({
           owner={{}}
           slots={slots}
           i18n={i18n}
+          performHaptic={performHaptic}
           errorFallback={
             options?.fallback ?? <PageStatusView kind="error" locale={locale} i18n={i18n} />
           }
         />
       )
     },
-    [i18n, isRuntimeLoading, locale, navRevision, navigation, slots, ui, uiSnapshot.pages]
+    [
+      i18n,
+      isRuntimeLoading,
+      locale,
+      navRevision,
+      navigation,
+      performHaptic,
+      slots,
+      ui,
+      uiSnapshot.pages,
+    ]
   )
 
   const rootContributions = slots ? slots.select("root") : []
@@ -1048,6 +1100,7 @@ export function OrahakoApp({
         owner={{}}
         slots={slots}
         i18n={i18n}
+        performHaptic={performHaptic}
         errorFallback={<PageStatusView kind="error" locale={locale} i18n={i18n} />}
       />
     ) : (

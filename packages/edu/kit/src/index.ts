@@ -19,6 +19,7 @@ export {
   parseAcademicDateTime,
 } from "./time"
 export { getAcademicClock, resolveAcademicWeek, type AcademicClock } from "./academic-time"
+export { refreshActiveQueries, type RefreshableQueryService } from "./refresh"
 export { createMinuteClockSource, createParameterizedQuerySource } from "./schedule-sources"
 export {
   COURSE_BG_CLASSES,

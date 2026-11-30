@@ -32,6 +32,19 @@ export interface PageSpec<
    * No Context is passed so contributions cannot escape their plugin scope.
    */
   readonly inject?: () => ValidInject<I>
+  /**
+   * Declarative pull-to-refresh for touch layouts. The host owns the gesture,
+   * indicator and threshold haptics; the page only supplies the refresh work.
+   * Rejected refreshes are swallowed here, so the page must report its own errors.
+   */
+  readonly pullRefresh?: PagePullRefresh
+}
+
+/** Refresh work bound to a page's declared pull-to-refresh gesture. */
+export interface PagePullRefresh {
+  readonly onRefresh: () => Promise<void> | void
+  /** Whether the gesture fires threshold and completion haptics. Defaults to true. */
+  readonly haptics?: boolean
 }
 
 export interface PluginPageContribution {
@@ -50,6 +63,7 @@ export interface PluginPageContribution {
   readonly children?: ChildrenSpec
   readonly store?: unknown
   readonly inject?: (ctx: Context) => unknown
+  readonly pullRefresh?: PagePullRefresh
   readonly component: SlotComponent<never>
   readonly generation: number
 }
