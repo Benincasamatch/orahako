@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> **依赖与 API 原则**：为保证代码简洁和项目先进，引入新库前检查最新稳定版，旧依赖及时升级；优先采用平台新 API / 新方法，必须保留兼容手段时及时报告原因并给出建议。
+
 本文件面向在本仓库工作的 AI agent。产品说明见 [README.md](README.md)，插件边界见 [PLUGIN_ARCHITECTURE.md](PLUGIN_ARCHITECTURE.md)，清单、SDK 示例和包格式见 [API v1 SDK](packages/core/sdk/README.md)。
 
 当前项目处于开发阶段，请以项目代码，架构实现之 “干净，优雅” 为首要目标，而不是尝试兜底与向前兼容。为了达到这个首要目标，你有足够高的自由度，可将其作为自己的项目看待。
