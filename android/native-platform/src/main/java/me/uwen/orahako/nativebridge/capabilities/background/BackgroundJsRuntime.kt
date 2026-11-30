@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
@@ -472,7 +471,6 @@ class AndroidBackgroundHostBridge(
     }
 
     override suspend fun ensureNotificationChannel(specJson: String): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val spec = JSONObject(specJson)
         val id = spec.optString("id", "").trim()
         val name = spec.optString("name", "").trim()
@@ -596,13 +594,11 @@ class AndroidBackgroundHostBridge(
         }
         val channelId = target.optString("channelId", "").takeIf { it.isNotEmpty() } ?: return 0
         var count = 0
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            for (active in manager.activeNotifications) {
-                if (active.notification.channelId == channelId) {
-                    if (active.tag != null) manager.cancel(active.tag, active.id)
-                    else manager.cancel(active.id)
-                    count += 1
-                }
+        for (active in manager.activeNotifications) {
+            if (active.notification.channelId == channelId) {
+                if (active.tag != null) manager.cancel(active.tag, active.id)
+                else manager.cancel(active.id)
+                count += 1
             }
         }
         return count

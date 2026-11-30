@@ -191,9 +191,7 @@ class NotificationsCoreCapability(
 
     private fun requestIgnoreBatteryOptimization(result: NativeInvokeResult) {
         val context = host.context
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-            !isIgnoringBatteryOptimizations(context)
-        ) {
+        if (!isIgnoringBatteryOptimizations(context)) {
             try {
                 context.startActivity(
                     Intent(
@@ -246,16 +244,13 @@ class NotificationsCoreCapability(
         val context = host.context
         val channelId = payload.string("channelId")
         try {
-            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && channelId != null) {
+            val intent = if (channelId != null) {
                 Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     .putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            } else {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            } else {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.parse("package:${context.packageName}"))
             }
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             result.resolve(mapOf("opened" to true))
@@ -384,7 +379,7 @@ class NotificationsCoreCapability(
         if (id != null) {
             if (tag != null) manager.cancel(tag, id) else manager.cancel(id)
             cancelled = 1
-        } else if (channelId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        } else if (channelId != null) {
             for (active in manager.activeNotifications) {
                 if (active.notification.channelId == channelId) {
                     if (active.tag != null) manager.cancel(active.tag, active.id)
@@ -483,7 +478,6 @@ internal fun canScheduleExactAlarms(context: Context): Boolean {
 }
 
 internal fun isIgnoringBatteryOptimizations(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
     val powerManager = context.getSystemService(PowerManager::class.java) ?: return false
     return powerManager.isIgnoringBatteryOptimizations(context.packageName)
 }

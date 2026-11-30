@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
-import android.os.Build
 import android.provider.Settings
 
 /**
@@ -61,7 +60,6 @@ object NotificationChannels {
      * @return true when the channel was created by this call.
      */
     fun ensure(context: Context, spec: NotificationChannelSpec): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         val created = manager.getNotificationChannel(spec.id) == null
 
@@ -90,9 +88,6 @@ object NotificationChannels {
 
     /** Inspects one channel's actual OS-effective state. */
     fun inspect(context: Context, channelId: String): NotificationChannelStatus {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return NotificationChannelStatus(id = channelId, exists = false)
-        }
         val manager = context.getSystemService(NotificationManager::class.java)
             ?: return NotificationChannelStatus(id = channelId, exists = false)
         val channel = manager.getNotificationChannel(channelId)
@@ -102,7 +97,6 @@ object NotificationChannels {
 
     /** Inspects every notification channel currently registered for this app. */
     fun inspectAll(context: Context): List<NotificationChannelStatus> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return emptyList()
         val manager = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
         return manager.notificationChannels.map(::toStatus)
     }

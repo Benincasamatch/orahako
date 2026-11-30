@@ -120,7 +120,7 @@ class OrahakoNativePlugin : Plugin() {
             return
         }
         val payload = call.getObject("payload")
-            ?.let { jsonValueToKotlin(it) as Map<String, Any?> }
+            ?.let { jsonObjectToMap(it) }
             ?: emptyMap()
 
         try {

@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
@@ -105,10 +104,6 @@ class AndroidWidgetsController(
 
     override fun requestPin(widgetId: String, onResult: (Boolean) -> Unit) {
         val declaration = catalog.resolve(widgetId)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            onResult(false)
-            return
-        }
         val manager = AppWidgetManager.getInstance(context)
         if (!manager.isRequestPinAppWidgetSupported) {
             onResult(false)

@@ -4,13 +4,13 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -86,7 +86,11 @@ private class AndroidPositionRequest(
 
     private val handler = Handler(Looper.getMainLooper())
     private val settled = AtomicBoolean(false)
-    private val listeners = ArrayList<LocationListener>()
+    private val listeners = ArrayList<LocationListenerCompat>()
+    private val request = LocationRequestCompat.Builder(0L)
+        .setMinUpdateIntervalMillis(0L)
+        .setMinUpdateDistanceMeters(0f)
+        .build()
 
     fun start() {
         val manager = manager
@@ -94,24 +98,13 @@ private class AndroidPositionRequest(
             for (provider in providers) {
                 val listener = Listener()
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        manager.requestLocationUpdates(
-                            provider,
-                            0L,
-                            0f,
-                            ContextCompat.getMainExecutor(context),
-                            listener,
-                        )
-                    } else {
-                        @Suppress("DEPRECATION")
-                        manager.requestLocationUpdates(
-                            provider,
-                            0L,
-                            0f,
-                            listener,
-                            Looper.getMainLooper(),
-                        )
-                    }
+                    LocationManagerCompat.requestLocationUpdates(
+                        manager,
+                        provider,
+                        request,
+                        ContextCompat.getMainExecutor(context),
+                        listener,
+                    )
                     listeners.add(listener)
                 } catch (_: Exception) {
                     // A provider that cannot be subscribed is dropped; remaining
@@ -137,7 +130,7 @@ private class AndroidPositionRequest(
         if (manager != null) {
             for (listener in listeners) {
                 try {
-                    manager.removeUpdates(listener)
+                    LocationManagerCompat.removeUpdates(manager, listener)
                 } catch (_: Exception) {
                     // The provider may already be gone; nothing left to release.
                 }
@@ -147,17 +140,10 @@ private class AndroidPositionRequest(
         if (deliver) onResult(location?.let { it.toFix() })
     }
 
-    private inner class Listener : LocationListener {
+    private inner class Listener : LocationListenerCompat {
         override fun onLocationChanged(location: Location) {
             finish(location, deliver = true)
         }
-
-        override fun onProviderDisabled(provider: String) = Unit
-
-        override fun onProviderEnabled(provider: String) = Unit
-
-        @Deprecated("Deprecated by the Android platform", ReplaceWith(""))
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
     }
 }
 
@@ -171,18 +157,12 @@ private fun Location.toFix(): LocationFix = LocationFix(
     longitude = longitude,
     accuracyMeters = if (hasAccuracy()) accuracy.toDouble() else 0.0,
     altitudeMeters = if (hasAltitude()) altitude else null,
-    altitudeAccuracyMeters = if (
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && hasVerticalAccuracy()
-    ) {
+    altitudeAccuracyMeters = if (hasVerticalAccuracy()) {
         verticalAccuracyMeters.toDouble()
     } else {
         null
     },
     headingDegrees = if (hasBearing()) bearing.toDouble() else null,
-    speedMetersPerSecond = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> if (hasSpeed()) speed.toDouble() else null
-        speed > 0f -> speed.toDouble()
-        else -> null
-    },
+    speedMetersPerSecond = if (hasSpeed()) speed.toDouble() else null,
     timestampMillis = if (time > 0L) time else System.currentTimeMillis(),
 )

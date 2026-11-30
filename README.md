@@ -33,7 +33,7 @@ API v1 将通用契约与内核、运行时服务、教务能力、客户端 UI�
 
 原生端直接访问学校系统；Web 端经同源 EdgeOne 边缘函数按域名白名单转发。官方插件不提供集中存储教务数据的业务后端。Android 的教务凭据使用系统安全存储；Web 没有同等安全存储保证。
 
-Android 要求 7.0（API 24）及以上，系统 WebView 至少为 Chromium 111；Web 端要求 Chromium 内核高于 119。
+Android 要求 8.0（API 26）及以上，系统 WebView 至少为 Chromium 111；Web 端要求 Chromium 内核高于 119。
 
 ## 开发与验证
 

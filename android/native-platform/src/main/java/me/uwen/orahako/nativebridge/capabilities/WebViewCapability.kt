@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.util.TypedValue
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -20,6 +19,7 @@ import me.uwen.orahako.nativebridge.NativeCapabilityHost
 import me.uwen.orahako.nativebridge.NativeInvokeResult
 import me.uwen.orahako.nativebridge.requiredInt
 import me.uwen.orahako.nativebridge.requiredString
+import me.uwen.orahako.nativebridge.readPackageInfo
 
 /**
  * WebView version advisory and safe-area inset correction.
@@ -126,15 +126,7 @@ class WebViewCapability(
     private fun getWebViewMajorVersion(context: Context): Int? {
         for (packageName in WEBVIEW_PACKAGES) {
             try {
-                val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    context.packageManager.getPackageInfo(
-                        packageName,
-                        PackageManager.PackageInfoFlags.of(0),
-                    )
-                } else {
-                    @Suppress("DEPRECATION")
-                    context.packageManager.getPackageInfo(packageName, 0)
-                }
+                val info = readPackageInfo(context, packageName)
                 return parseMajorVersion(info.versionName)
             } catch (_: PackageManager.NameNotFoundException) {
                 continue

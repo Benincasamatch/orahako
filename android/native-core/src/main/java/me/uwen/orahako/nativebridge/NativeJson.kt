@@ -11,6 +11,11 @@ internal fun jsonValueToKotlin(value: Any?): Any? = when (value) {
     else -> value
 }
 
+/** Converts a JSON object into the flat map accepted by capability payloads. */
+@Suppress("UNCHECKED_CAST")
+internal fun jsonObjectToMap(value: JSONObject): Map<String, Any?> =
+    jsonValueToKotlin(value) as Map<String, Any?>
+
 /**
  * Converts plain Kotlin values into values accepted by JSObject/JSONArray.
  *

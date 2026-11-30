@@ -116,7 +116,6 @@ internal object WebViewInsets {
     }
 
     private fun webViewMajorVersion(): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return 0
         val versionName = WebView.getCurrentWebViewPackage()?.versionName ?: return 0
         return versionName.substringBefore('.').toIntOrNull() ?: 0
     }

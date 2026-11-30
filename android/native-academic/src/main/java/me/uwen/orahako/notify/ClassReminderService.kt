@@ -10,8 +10,10 @@ import android.media.AudioAttributes
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellationException
@@ -94,8 +96,7 @@ class ClassReminderService : Service() {
                 .putExtra(ClassAlarmReceiver.EXTRA_ALARM_ID, alarm.getString("alarmId"))
                 .putExtra(ClassAlarmReceiver.EXTRA_ALARM_TIME, alarm.getLong("alarmTime"))
             return try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
-                else context.startService(intent)
+                context.startForegroundService(intent)
                 true
             } catch (e: RuntimeException) {
                 // Includes Android 12+ ForegroundServiceStartNotAllowedException and
@@ -212,22 +213,37 @@ class ClassReminderService : Service() {
                     .notify("class:$id", 0, notification)
             }
             if (!alarm.optBoolean("vibrationEnabled", false)) return false
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager)
+                    .defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
             if (!vibrator.hasVibrator() ||
                 !claimDelivery(context, id, start, expiry)) return false
             vibrateReminder(vibrator)
             return true
         }
 
-        @Suppress("DEPRECATION")
         private fun vibrateReminder(vibrator: Vibrator) {
-            val pattern = longArrayOf(0, 450, 140, 600, 140, 800)
-            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createWaveform(
-                    pattern, intArrayOf(0, 255, 0, 255, 0, 255), -1
-                ), attributes)
-            } else vibrator.vibrate(pattern, -1, attributes)
+            val effect = VibrationEffect.createWaveform(
+                longArrayOf(0, 450, 140, 600, 140, 800),
+                intArrayOf(0, 255, 0, 255, 0, 255),
+                -1,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                vibrator.vibrate(
+                    effect,
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(
+                    effect,
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+                )
+            }
         }
     }
 

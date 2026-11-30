@@ -87,9 +87,10 @@ class NativeCompanionConfig private constructor(
                 )
             }
 
-            val config = when (val parsed = entry.opt("config")) {
-                null, JSONObject.NULL -> emptyMap()
-                is JSONObject -> jsonValueToKotlin(parsed) as Map<String, Any?>
+            val parsed = entry.opt("config")
+            val config = when {
+                parsed == null || parsed === JSONObject.NULL -> emptyMap()
+                parsed is JSONObject -> jsonObjectToMap(parsed)
                 else -> throw NativeCapabilityCompositionException(
                     "Capability config in $ASSET_NAME must be an object: $reference"
                 )

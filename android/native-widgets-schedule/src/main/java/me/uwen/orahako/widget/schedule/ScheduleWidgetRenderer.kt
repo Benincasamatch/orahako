@@ -524,7 +524,7 @@ class ScheduleWidgetRenderer(private val showTomorrow: Boolean) : NativeWidgetRe
                 } else {
                     academicAllowed &&
                         course.weekDay == weekday &&
-                        (course.weeks.isEmpty() || week!! in course.weeks)
+                        (course.weeks.isEmpty() || week in course.weeks)
                 }
             }.sortedWith(
                 compareBy<WidgetCourse>({ sortKeyMinutes(it) }, { it.startSection }, { it.name })

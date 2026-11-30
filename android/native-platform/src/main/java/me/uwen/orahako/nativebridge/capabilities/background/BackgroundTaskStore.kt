@@ -142,14 +142,14 @@ internal object BackgroundTaskStore {
         while (keys.hasNext()) {
             val key = keys.next()
             val value = obj.opt(key)
-            map[key] = when (value) {
-                JSONObject.NULL, null -> null
-                is JSONObject -> jsonObjectToMap(value)
-                is org.json.JSONArray -> (0 until value.length()).map { idx ->
+            map[key] = when {
+                value == null || value === JSONObject.NULL -> null
+                value is JSONObject -> jsonObjectToMap(value)
+                value is org.json.JSONArray -> (0 until value.length()).map { idx ->
                     val item = value.opt(idx)
-                    when (item) {
-                        JSONObject.NULL, null -> null
-                        is JSONObject -> jsonObjectToMap(item)
+                    when {
+                        item == null || item === JSONObject.NULL -> null
+                        item is JSONObject -> jsonObjectToMap(item)
                         else -> item
                     }
                 }

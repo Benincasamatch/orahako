@@ -19,6 +19,7 @@ interface NativeCompositionProvider {
  * Instantiates a Kotlin `object` (through its `INSTANCE` field) or a Java/Kotlin
  * class with an accessible no-argument constructor.
  */
+@Suppress("UNCHECKED_CAST")
 internal fun <T : Any> instantiateCompositionSingleton(
     type: Class<*>,
     contract: Class<T>,
@@ -39,5 +40,5 @@ internal fun <T : Any> instantiateCompositionSingleton(
             error,
         )
     }
-    return contract.cast(instance)
+    return instance as T
 }

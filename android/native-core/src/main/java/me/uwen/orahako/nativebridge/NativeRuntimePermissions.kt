@@ -2,7 +2,7 @@ package me.uwen.orahako.nativebridge
 
 import android.app.Activity
 import android.content.pm.PackageManager
-import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
@@ -60,51 +60,26 @@ internal object NativeRuntimePermissions {
 internal class PermissionRequestFragment : Fragment() {
 
     private var callback: ((Boolean) -> Unit)? = null
-    private var requested = false
-    private var requestCode = 0
 
-    @Suppress("DEPRECATION")
-    fun request(permissions: Array<String>, callback: (Boolean) -> Unit) {
-        this.callback = callback
-        requested = true
-        requestCode = nextRequestCode()
-        requestPermissions(permissions, requestCode)
+    private val launcher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        complete(grants.isNotEmpty() && grants.values.all { it })
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray,
-    ) {
-        if (!requested || requestCode != this.requestCode) return
-        requested = false
-        val granted = grantResults.isNotEmpty() &&
-            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-        val settled = callback
+    fun request(permissions: Array<String>, callback: (Boolean) -> Unit) {
+        this.callback = callback
+        launcher.launch(permissions)
+    }
+
+    private fun complete(granted: Boolean) {
+        val settled = callback ?: return
         callback = null
         runCatching {
             parentFragmentManager.beginTransaction()
                 .remove(this)
                 .commitAllowingStateLoss()
         }
-        settled?.invoke(granted)
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        retainInstance = true
-    }
-
-    private companion object {
-        private const val FIRST_REQUEST_CODE = 4701
-        private var nextCode = FIRST_REQUEST_CODE
-
-        @Synchronized
-        fun nextRequestCode(): Int {
-            val code = nextCode
-            nextCode = if (nextCode >= 65535) FIRST_REQUEST_CODE else nextCode + 1
-            return code
-        }
+        settled(granted)
     }
 }

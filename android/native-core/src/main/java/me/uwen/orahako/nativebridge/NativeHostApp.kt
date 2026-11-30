@@ -73,8 +73,7 @@ object NativeHostApp {
     }
 
     /** Version name of the installed host package, used in outbound User-Agent strings. */
-    @Suppress("DEPRECATION")
     fun versionName(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        readPackageInfo(context, context.packageName).versionName
     }.getOrNull().orEmpty()
 }
