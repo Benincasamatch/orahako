@@ -59,7 +59,7 @@ describe("official composition", () => {
     })
     expect(configs.get("orahako.runtime.navigation")).toEqual({ fallbackHref: "/" })
     expect(configs.get("orahako.analytics")).toEqual({
-      endpoint: "https://api.welain.com/apps/ciallo",
+      endpoint: "https://api.welain.com/ciallo/app",
       appId: "orahako",
       appVersion: officialCompositionSource.appVersion,
     })

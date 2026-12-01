@@ -657,7 +657,7 @@ describe("@orahako/ui-analytics", () => {
 
     try {
       runtime.register(analyticsPlugin, "builtin", {
-        endpoint: "https://api.welain.com/apps/ciallo",
+        endpoint: "https://api.welain.com/ciallo/app",
         appId: "orahako",
         appVersion: "3.0.0",
       })
@@ -666,7 +666,7 @@ describe("@orahako/ui-analytics", () => {
       await Promise.resolve()
 
       const service = runtime.context.get("analytics") as PluginAnalyticsService
-      expect(service.endpoint).toBe("https://api.welain.com/apps/ciallo")
+      expect(service.endpoint).toBe("https://api.welain.com/ciallo/app")
       expect(service.consent.getSnapshot()).toBe(false)
 
       const settingsEntry = slots.select("settings.general")[0]!
@@ -696,7 +696,7 @@ describe("@orahako/ui-analytics", () => {
       expect(service.consent.getSnapshot()).toBe(true)
       expect(fetchMock).toHaveBeenCalledTimes(1)
       const [calledUrl, calledInit] = fetchMock.mock.calls[0]!
-      expect(calledUrl).toBe("https://api.welain.com/apps/ciallo")
+      expect(calledUrl).toBe("https://api.welain.com/ciallo/app")
       const firstLaunchPayload = JSON.parse(String(calledInit?.body))
       expect(firstLaunchPayload).toMatchObject({
         app: "orahako",
