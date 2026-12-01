@@ -89,7 +89,6 @@ next-env.d.ts
 # Claude Code
 .claude/
 .agents/
-/docs/
 capacitor_*_*doc.md
 skills-lock.json
 

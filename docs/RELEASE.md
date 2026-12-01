@@ -1,0 +1,49 @@
+# 发布流程与版本规范
+
+## 版本号
+
+- **Web 版本**（`package.json`）：SemVer，按预发布标识自动映射更新通道（客户端层级包含：`stable < beta < canary`）：
+  - `stable`（稳定版）：无预发布后缀，如 `0.16.0`
+  - `beta`（预览版）：`-beta.*` / `-rc.*`，如 `0.16.0-beta.1`、`0.16.0-rc.1`
+  - `canary`（金丝雀）：`-alpha.*` / `-canary.*` 等其他预发布后缀，如 `0.16.0-canary.1`、`0.16.0-alpha.1`
+- **APK versionName**（`android/app/build.gradle`）：独立 SemVer，如 `1.6.0`。
+- **APK versionCode**：`major*1000000 + minor*10000 + patch*100 + stageCode`
+  - stable：`99`
+  - alpha N：`1..19`
+  - beta N：`20 + N`（`21..49`）
+  - rc N：`50 + N`（`51..98`）
+
+## 更新说明模板
+
+```markdown
+## 更新说明
+
+### 新功能
+
+- **标题加粗**：描述功能是什么、用户如何使用
+
+### Bug 修复
+
+- **标题加粗**：详细描述问题原因和修复方案
+
+### 改进
+
+- **标题加粗**：描述改动了什么、带来了什么好处
+
+**Full Changelog**: https://github.com/Youwenqwq/orahako/compare/v{PREV}...v{CURR}
+```
+
+- 分类顺序固定为：新功能 → Bug 修复 → 改进；没有内容时省略该分类。
+- Bug 修复写清技术根因；功能与改进写清用户可见行为。
+- 末尾保留 `**Full Changelog**` 链接。
+
+## 发布步骤
+
+1. 按需更新独立管理的版本号：Web 版本修改 `package.json`；只有 Android 壳自身发生变化时，才修改 `android/app/build.gradle` 的 `versionName` / `versionCode`。双方版本互不联动，发布 Web 或 OTA 不要机械递增 Android 壳版本。无论双方是否有更新，Release Actions 都按当前 tag 全量构建 Web 与 APK 产物。
+2. 运行 `pnpm run typecheck`。
+3. 运行 `./scripts/release.sh`：预检（stable 必须来自 `main`、工作区干净、提交已推送、tag 不存在）→ 创建草稿 → 编辑 notes → 发布。
+4. 用 `gh run watch` 等待 `.github/workflows/release.yml` 完成。
+5. 用 `gh release view` 确认 `dist.zip` 与 `app-release-*.apk` 已上传，且 `/api/version` 已同步最新通道元数据。
+6. 发布后修改 notes 时，重新运行 `release.yml` 以同步 `/api/version`；草稿阶段的编辑不会触发构建。
+
+GitHub Release 仅保存不可变构建产物（`dist.zip`、`app-release-*.apk`），OTA 更新清单由 EdgeOne `/api/version`（`STATS_KV` 按 `stable` / `beta` / `canary` 通道独立存储，写入由 `RELEASE_TOKEN` 鉴权）实时合成，与 `scripts/deploy-website.sh` 静态部署解耦。

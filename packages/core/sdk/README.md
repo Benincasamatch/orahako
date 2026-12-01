@@ -40,10 +40,11 @@ The manifest must use `apiVersion: 1`:
 ```
 
 `kind` is one of `runtime`, `provider`, `feature`, `theme` or `shell`. `id` uses
-lowercase dot-separated segments and `version` is SemVer. `entry`, `styles` and
-`icon` are safe relative paths inside the ZIP. Optional fields are `description`,
-`author`, `homepage`, `categories`, `requires`, `provides`, `configSchema`,
-`nativeCapabilities`, `required` and `providerIndependent`.
+lowercase dot-separated segments and `version` is SemVer. `entry`, `background`,
+`styles` and `icon` are safe relative paths inside the ZIP. Optional fields are
+`background`, `description`, `author`, `homepage`, `categories`, `formFactors`,
+`requires`, `provides`, `configSchema`, `nativeCapabilities`, `hosts`, `required`
+and `providerIndependent`.
 
 The kernel rejects unsafe paths, duplicate files, missing declared files and
 invalid UTF-8 in the manifest. Default limits are 20 MiB for the ZIP, 8 MiB per
@@ -56,9 +57,18 @@ file, 32 MiB total uncompressed, 512 files and 64 KiB for `manifest.json`.
 - `configSchema` is JSON Schema draft-07. The kernel validates configuration and
   applies schema defaults; an external ZIP starts with an empty configuration
   object before validation.
-- `nativeCapabilities` names versioned capabilities such as
-  `native.geolocation@1`. Installation checks the composition allowlist;
-  the ability to call the capability still depends on the host build and permissions.
+- `nativeCapabilities` names unique namespaced versioned capabilities in the
+  `<namespace>.<name>@<version>` form (such as `native.geolocation@1`; bare names
+  like `geolocation@1` are rejected by manifest validation and `pack`). Installation
+  checks the composition allowlist; calling the capability still depends on the host
+  build and permissions.
+- `hosts` lists unique lowercase external hostnames (without scheme, port, or path,
+  such as `["seat.ysu.edu.cn"]`) that the plugin communicates with. It is surfaced
+  in the install confirmation dialog and plugin detail view for user transparency
+  (and Web proxy review); it is informational metadata, not a network sandbox.
+- `formFactors` optionally restricts target layouts (`"desktop"` / `"mobile"`).
+- `background` declares an optional standalone headless JS entry bundled as IIFE
+  for `background.tasks@1` (QuickJS).
 
 ZIPs with any `apiVersion` other than `1` are rejected by the kernel.
 
@@ -139,6 +149,12 @@ the plugin; it does not receive a full Cordis `Context`. The sole `ui-renderer` 
 `ui-renderer` is the only module allowed to bridge observable state to React
 (`useSyncExternalStore`). Components should remain ordinary, testable React
 functions and should not use business React contexts or direct `useSWR`.
+
+When waiting for an optional slot declared by another plugin (such as
+`shell.header.actions`), use `ctx.slots.inject(slotName, () => { ... })`. The
+callback takes **no arguments** — capture `ctx` from `apply` directly. See
+[docs/UI_GUIDELINES.md](../../../docs/UI_GUIDELINES.md) for visual, layout,
+primitive selection, and haptics conventions.
 
 ## Shell replacement and host preferences
 
@@ -226,9 +242,11 @@ translation keys.
 
 ## HTTP and native boundaries
 
-Call `ctx.http.send` for platform transport and register middleware with
-`ctx.on("http/request", handler)` or `ctx.on("http/response", handler)` in
-`apply`. The runtime uses the explicit `runHttpRequestPipeline` and
+Call `ctx.http.send` for platform transport (including `FormData` request bodies)
+and register middleware with `ctx.on("http/request", handler)` or
+`ctx.on("http/response", handler)` in `apply`. Long-running network or download
+tasks can report progress to the shared top-bar activity strip via `ctx.http.activity`.
+The runtime uses the explicit `runHttpRequestPipeline` and
 `runHttpResponsePipeline` helpers around transport, with the effective request supplied to
 response handlers. These local pipelines do not modify Cordis prototypes. A handler can return
 a replacement; returning `undefined` preserves the current value.
@@ -318,8 +336,8 @@ in `orahako-plugin-registry`; community plugins open a Pull Request against
 `orahako-plugin-registry` after running `pnpm run ingest`, `pnpm run validate`, and
 `pnpm run check:immutable`. Merging the Registry `main` branch automatically syncs the compact
 schema-v1 index to EdgeOne `STATS_KV`, authenticated by the independent `REGISTRY_TOKEN`. The app
-reads `https://orahako.welain.com/api/plugins` first and falls back to the Registry GitHub Raw
-index. ZIPs remain on the Registry GitHub Raw URLs declared by `zipUrl`; they are not copied to
+reads `https://orahako.welain.com/api/plugins` first and falls back to the Registry `index` branch
+on GitHub Raw. ZIPs remain on the Registry GitHub Raw URLs declared by `zipUrl`; they are not copied to
 EdgeOne. Third-party GitHub indexes retain jsDelivr-first behavior with Raw fallback.
 
 ## Verification

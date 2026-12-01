@@ -1,0 +1,86 @@
+# Orahako UI/UX 设计与组件规范
+
+本文件汇总 Orahako 官方 Shell、内置插件与外部插件的界面共识。写新页面、改造交互或做视觉审计前先读本文件。
+
+**阅读约定**：涉及安全区、深色/背景图可读性、手势穿透与 React Hooks 的条目为技术底线；其余视觉与交互条目为默认倾向，存在明确场景理由时可协商偏离。
+
+---
+
+## 1. 视觉基调与表面层级
+
+- **整体调性**：轻盈、克制、偏 iOS 原生质感。使用浅灰画布（`bg-background`）+ 分组表面（`bg-card`），优先靠留白、排版层级与柔和阴影区分区域，减少生硬实线框。
+- **避免“卡片套卡片”**：常规内容区不在已有边框卡片内再嵌套边框卡片；子区块优先用留白、轻量底色（`bg-muted/50`）或分组列表区分。
+- **语义 Token（深色模式与自定义背景图兼容）**：
+  - Orahako 支持深色模式、自定义背景图与卡片样式（`data-shell-card-style`）。
+  - 常规表面与文字使用语义 Token（`bg-background`、`bg-card`、`bg-muted`、`text-foreground`、`text-muted-foreground`、`border-border`），避免写死 `bg-white` / `bg-black` / `text-gray-*`（图片或暗色遮罩上为保对比度的文字除外）。
+- **复杂画布上的浮层**：悬浮在地图、图片等复杂背景之上的控件，优先用柔和磨砂面 + 极弱阴影（如 `bg-card/85 backdrop-blur-md shadow-sm`），避免生硬的实色白描边。
+- **分组与分割线**：设置项、信息列表、评论区优先用 `GroupedList`（仿 iOS 图标后缩进断线），避免手写通栏实线分割。
+- **克制与光学对齐**：去掉无信息增量的装饰文案、重复标题与多余图标；视觉重心与数学对齐冲突时优先光学对齐。
+
+---
+
+## 2. Shell 几何、渐隐蒙版与安全区
+
+- **融入壳层蒙版**：宿主移动端顶栏与底栏自带渐隐毛玻璃蒙版（`data-shell-header-scrim` / `data-shell-bottom-scrim`，`z-40`）。滚动内容与全出血画布（如选座地图 `fixed inset-0 z-10`）应自然滑入蒙版下方，避免再包外框把画布切死。
+- **安全区与底栏避让（技术底线）**：全屏查看器、悬浮底部条与固定定位控件需依赖宿主 CSS 变量，避免与 Android 状态栏或底部导航栏重叠：
+  - `--safe-area-inset-top`（回退 `env(safe-area-inset-top, 0px)`）
+  - `--safe-area-inset-bottom`（回退 `env(safe-area-inset-bottom, 0px)`）
+  - `--mobile-bottom-nav-height`
+- **双端适配**：移动端表单/筛选优先走底部抽屉，桌面端走弹层或行内布局；桌面端注意消除多余嵌套卡片与突兀滚动条，标题右侧 Badge 合理并入行内。
+
+---
+
+## 3. 导航、操作槽位与总览挂件
+
+- **页面级操作收口**：刷新等页面级主操作优先注册到顶栏操作槽 `shell.header.actions`（右上角），避免在正文另起杂乱按钮栏或把操作挤到屏幕边缘。
+- **多 Tab 与视图切换**：
+  - 页内多 Tab 优先用 `Tabs` + `SwipeableTabsPanels`（移动端自带左右滑动切 Tab）；独立多视图插件可采用底部导航栏切换。
+  - 仅使用 `<Tabs><TabsList /></Tabs>` 而无 `<TabsContent>` 时，确认不引入整屏最小高度撑高顶栏。
+- **返回栈完整性**：抽屉、全屏查看器、子页面接入 `BackLayer` / `useBackHandler`；进详情页保留来源上下文，返回回到触发页（如从插件市场进详情，返回回到插件市场而非“已安装”）。
+- **总览挂件定位**：总览挂件默认只做高频状态速览与轻跳转，避免内嵌复杂表单或重交互预约流程。
+
+---
+
+## 4. `@orahako/ui-primitives` 组件选型
+
+| 场景 | 优先使用 | 通常避免 |
+| --- | --- | --- |
+| 下拉选择（单选/枚举） | `ResponsiveSelect` | 裸 `<select>`、生硬桌面风下拉框 |
+| 多条件筛选面板 | `FilterDrawer` / `FilterChips` / `FilterTrigger` | 正文堆砌多行表单控件 |
+| 弹窗 / 表单交互 | `ResponsiveModal`（移动抽屉 + 桌面 Dialog） | 移动端硬弹大号 `Dialog` 遮挡输入法 |
+| 分组列表 / 详情条目 | `GroupedList` / `GroupedListItem` / `SectionCard` | 手写通栏 `border-b`、卡片套卡片 |
+| 设置页分区与数值项 | `SettingsSection` / `SettingNumberInput` | 散落裸控件或风格不一的设置项 |
+| 加载 / 空态 / 错误提示 | `EmptyState` / `LoadingCards` / `ValidatingList` / `useErrorToast` | 自造五花八门的骨架屏或裸文字 |
+
+**细节一致性**：同行按钮与标签保持统一高度与圆角；含 `ring` 选中态的控件父容器留出内边距防止被 `overflow-hidden` 裁切；模式切换（如地图/列表）时顶部控制区保持高度稳定并带过渡动画。
+
+---
+
+## 5. 动效、手势与 Android WebView
+
+- **克制连贯的过渡**：状态切换、展开收起、模式切换与子页进出保持平滑过渡，避免无过渡闪切。
+- **自定义缩放/拖拽画布（技术底线）**：
+  - 同时监听 `onLostPointerCapture`，并在 Drawer/Modal 打开时清理残留指针，防止 Android WebView / Vaul 中断手势后“幽灵指针”卡死缩放；
+  - 在非被动 `touchmove` 上拦截多指手势，防止 Android WebView 原生视口双指缩放穿透整页；
+  - 局部横向/拖拽手势避让下拉刷新与 Tab 左右滑动。
+- **尊重官方底图**：有清晰官方底图（如座位平面图）时优先复用底图配合点位交互，点位上不叠加文字遮挡底图自带信息。
+
+---
+
+## 6. 触感反馈（Haptics）
+
+通过 `useHaptics()` 调用 `UiHapticEffect`，只在有物理边界或状态确认时触发：
+
+- **适合触发**：抽屉开合、列表触顶/触底（最轻档）、开关切换（`toggleOn` / `toggleOff`）、长按/拖拽起手（`longPress` / `dragStart`）、关键操作确认/拒绝（`confirm` / `reject`）。
+- **默认不震**：普通 Tab 切页、点击进入详情页、高频普通点击。
+
+---
+
+## 7. 交付前自检
+
+1. 常规表面均用语义 Token，无意外“卡片套卡片”。
+2. 全屏层与底部浮层已适配 `--safe-area-inset-*` 与 `--mobile-bottom-nav-height`。
+3. 移动端与桌面端均无溢出、挤压、裁切或异常滚动条。
+4. 下拉用 `ResponsiveSelect`、弹窗用 `ResponsiveModal`、模式切换高度稳定、`ring` 未被裁切。
+5. 触感克制；自定义手势已防幽灵指针与 WebView 缩放穿透。
+6. 所有 React Hooks（`useMemo` / `useEffect` / `useState`）均位于早期 `return` 之前。

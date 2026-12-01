@@ -4,6 +4,7 @@
   <p>面向大学通用线上服务的第三方客户端，构建于 <strong>Cordis</strong> 插件架构之上</p>
   <p>
     <a href="PLUGIN_ARCHITECTURE.md">插件组合架构</a> ·
+    <a href="docs/UI_GUIDELINES.md">UI 规范</a> ·
     <a href="packages/core/sdk/README.md">API v1 SDK</a> ·
     <a href="packages/core/cli/README.md">插件 CLI</a> ·
     <a href="https://github.com/Youwenqwq/orahako/releases">下载 APK</a>
@@ -44,6 +45,7 @@ pnpm run typecheck
 pnpm run lint
 pnpm run test
 pnpm run verify-architecture
+pnpm run format:check
 pnpm run build
 pnpm run build:packages
 pnpm plugin pack <plugin-directory> [output.zip]
