@@ -664,9 +664,9 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
             <Puzzle className="size-4" />
             {t("installed")}
           </h2>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-primary">
-            <Download className="size-4" />
-            {t("sideload")}
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 pr-1 text-sm leading-none font-medium text-primary">
+            <Download className="size-3.5 shrink-0 -translate-y-px" />
+            <span>{t("sideload")}</span>
             <input
               type="file"
               accept=".zip,application/zip"
