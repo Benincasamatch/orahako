@@ -253,8 +253,6 @@ export interface GPAStats {
   numericDegreeWeightedAvg?: number
 }
 
-export type GPAInfo = GPAStats
-
 export interface Course {
   name: string
   code?: string
@@ -275,8 +273,6 @@ export interface Course {
   note?: string
   raw?: Record<string, unknown>
 }
-
-export type LabCourse = Course
 
 export interface ClassPeriod {
   name?: string
@@ -359,8 +355,6 @@ export interface MakeupExamCourse {
   note?: string
   raw?: Record<string, unknown>
 }
-
-export type MakeupExam = MakeupExamCourse
 
 export interface LaborRecord {
   term: string
@@ -643,8 +637,6 @@ export interface EvaluationTask {
   providerTaskId?: string
 }
 
-export type EvaluationItem = EvaluationTask
-
 export interface QuestionOption {
   wid: string
   text?: string
@@ -843,8 +835,6 @@ export interface EcardBalance {
   months: string[]
 }
 
-export type EcardProfile = EcardBalance
-
 export interface EcardSessionStatus {
   ready: boolean
   balance: EcardBalance | null
@@ -865,47 +855,12 @@ export interface EpayRecord {
   overTime: string
 }
 
-export type FeeItem = EpayRecord
-
 export type EpayRecordStatus = "paid" | "unpaid" | "closed" | "expired" | "unknown"
 
 export interface EpaySessionStatus {
   ready: boolean
   records: EpayRecord[]
   unpaid: EpayRecord[]
-}
-
-export interface MeterRoom {
-  roomFullName: string
-  roomverify: string
-  accountNum: string
-}
-
-export interface MeterDevice {
-  deviceName: string
-  remaining: number
-  todayUse: number
-  price: number
-  monthUse: { month: string; use: number }[]
-  lineDesc: string
-}
-
-export interface MeterOverview {
-  roomFullName: string
-  roomNum: string
-  meters: MeterDevice[]
-}
-
-export interface DayUse {
-  date: string
-  use: number
-}
-
-export interface RechargeRecord {
-  time: string
-  name: string
-  amount: number
-  fare: number
 }
 
 export type GradeLetter =

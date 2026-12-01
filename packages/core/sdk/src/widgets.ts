@@ -1,8 +1,7 @@
-import { loadNativeCapabilities, type PluginNativeService } from "./native"
+import type { PluginNativeService } from "./native"
 
 export const WIDGETS_GENERIC_CAPABILITY = "widgets.generic@1"
 export const WIDGETS_SCHEDULE_CAPABILITY = "widgets.schedule@1"
-export const WIDGETS_EXAM_CAPABILITY = "widgets.exam@1"
 
 export type WidgetSnapshot = Record<string, unknown>
 export type WidgetSettings = Record<string, unknown>
@@ -34,7 +33,6 @@ export async function invokeWidgetCapability<T = Record<string, unknown>>(
   method: string,
   payload?: Record<string, unknown>
 ): Promise<T> {
-  await loadNativeCapabilities()
   if (!native.capabilities.has(capabilityId)) {
     throw new Error(`Native widget capability is unavailable: ${capabilityId}`)
   }

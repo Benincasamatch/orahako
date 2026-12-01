@@ -568,7 +568,7 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
     const loginPage = ui
       .getSnapshot()
       .pages.find((page) => page.pluginId === AUTH_UI_PLUGIN_ID && page.id === "login")!
-    const login = loginPage.inject!(env.runtime.context) as LoginPageInject
+    const login = loginPage.inject!() as LoginPageInject
     const rememberedPassword = "remembered-secret-1"
     const nextRememberedPassword = "remembered-secret-2"
 
@@ -631,7 +631,7 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
 
     slots.declare({ name: "settings.account", kind: "list" })
     const [accountEntry] = slots.select("settings.account")
-    const account = accountEntry!.inject!(env.runtime.context) as AccountActionsInject
+    const account = accountEntry!.inject!() as AccountActionsInject
     await account.logout()
 
     artifacts = session.getSnapshot().artifacts
@@ -669,7 +669,7 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
         username: "20260001",
       })
       const [entry] = slots.select("settings.account")
-      const account = entry!.inject!(env.runtime.context) as AccountActionsInject
+      const account = entry!.inject!() as AccountActionsInject
 
       const reloginPromise = account.relogin()
       await started.promise

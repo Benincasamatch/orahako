@@ -571,7 +571,7 @@ describe("@orahako/plugin-comprehensive", () => {
     expect(resultCalls).toContain("2025-2026-1")
 
     // Switch term via injected selectTerm action -> re-queries result & indicators for 2024-2025-2
-    const injected = page.inject!(runtime.context) as ComprehensivePageInject
+    const injected = page.inject!() as ComprehensivePageInject
     expect(
       Object.is(
         injected.hooks.selectedTerm.getSnapshot(),

@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react"
 import {
   ChevronRight,
   Image as ImageIcon,
@@ -9,6 +8,7 @@ import {
 } from "lucide-react"
 import {
   GroupedListIcon,
+  handleSpaClick,
   ResponsiveSelect,
   ToggleGroup,
   ToggleGroupItem,
@@ -30,7 +30,7 @@ export interface AppearanceSettingsInject {
   readonly hooks: {
     readonly ui: ObservableSource<PluginUIServiceSnapshot>
     readonly preference: ObservableSource<PluginHostPreferenceSnapshot>
-    readonly appearance: ObservableSource<AppearanceSnapshot | null>
+    readonly appearance: ObservableSource<AppearanceSnapshot>
   }
   readonly setColorMode: (colorMode: AppearanceColorMode) => void
   readonly getActiveShell: () => string | undefined
@@ -58,29 +58,13 @@ function isColorMode(value: string): value is AppearanceColorMode {
   return value === "light" || value === "dark" || value === "system"
 }
 
-function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  navigate()
-}
-
 export const AppearanceSettingsSection: SlotComponent<AppearanceSettingsProps> = (props) => {
   const { t, useStore, getActiveTheme } = props
   const uiSnapshot = props.useUi()
   const preference = props.usePreference()
   const appearance = props.useAppearance()
-  const fallbackColorMode = useStore((s) => s.colorMode)
   const pullRefreshMode = useStore((s) => s.pullRefreshMode)
-  const colorMode = appearance?.colorMode ?? fallbackColorMode
+  const colorMode = appearance.colorMode
   const activeTheme = preference.activeTheme ?? getActiveTheme()
   const pullRefreshLabel =
     pullRefreshMode === "spinner"

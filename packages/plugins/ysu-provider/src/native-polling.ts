@@ -1,7 +1,7 @@
 import type { NativePollingSlice } from "@orahako/academic-sdk"
 import { YSU_BACKGROUND_WORKER_SCRIPT, YSU_NOTIFICATION_CHANNELS } from "./background-worker"
 import type { YSUContext } from "./context"
-import { YSU_SECURE_KEY_CAS_TGC } from "./ysu-config"
+import { YSU_PROVIDER_PLUGIN_ID, YSU_SECURE_KEY_CAS_TGC } from "./ysu-config"
 
 export interface NativeFieldMappings {
   readonly grade: Record<string, string[]>
@@ -95,7 +95,7 @@ export function createYsuNativePolling(ctx: YSUContext): YsuNativePolling {
 
   return {
     handlerId: "ysu",
-    pluginId: "orahako.provider.ysu",
+    pluginId: YSU_PROVIDER_PLUGIN_ID,
     getServerConfig,
     getAuthToken,
     getBackgroundScript: () => YSU_BACKGROUND_WORKER_SCRIPT,

@@ -231,23 +231,23 @@ describe("@orahako/ui-settings", () => {
       },
       inject: ["slots", "settings"],
       apply(ctx) {
-        ctx.slots.inject("settings.appearance", (sCtx) =>
-          sCtx.slots.register({ id: "app-item", slot: "settings.appearance" }, () => (
+        ctx.slots.inject("settings.appearance", () =>
+          ctx.slots.register({ id: "app-item", slot: "settings.appearance" }, () => (
             <div>APPEARANCE_CONTRIB</div>
           ))
         )
-        ctx.slots.inject("settings.general", (sCtx) =>
-          sCtx.slots.register({ id: "gen-item", slot: "settings.general" }, () => (
+        ctx.slots.inject("settings.general", () =>
+          ctx.slots.register({ id: "gen-item", slot: "settings.general" }, () => (
             <div>GENERAL_CONTRIB</div>
           ))
         )
-        ctx.slots.inject("settings.account", (sCtx) =>
-          sCtx.slots.register({ id: "acc-item", slot: "settings.account" }, () => (
+        ctx.slots.inject("settings.account", () =>
+          ctx.slots.register({ id: "acc-item", slot: "settings.account" }, () => (
             <div>ACCOUNT_CONTRIB</div>
           ))
         )
-        ctx.slots.inject("settings.startupOptions", (sCtx) =>
-          sCtx.slots.register({ id: "startup-item", slot: "settings.startupOptions" }, () => (
+        ctx.slots.inject("settings.startupOptions", () =>
+          ctx.slots.register({ id: "startup-item", slot: "settings.startupOptions" }, () => (
             <ToggleGroupItem value="schedule" className="text-xs">
               STARTUP_SCHEDULE
             </ToggleGroupItem>
@@ -388,7 +388,7 @@ describe("@orahako/ui-settings", () => {
     const settingsPage = host.ui
       ?.getSnapshot()
       .pages.find((page) => page.pluginId === SETTINGS_PLUGIN_ID && page.id === "settings")
-    const startupControls = settingsPage?.inject?.(host.runtime.context) as
+    const startupControls = settingsPage?.inject?.() as
       | {
           getStartupPage: () => string | undefined
           setStartupPage: (route: string | undefined) => void

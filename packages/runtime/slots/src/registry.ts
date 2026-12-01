@@ -64,7 +64,6 @@ export class PluginSlotRegistry
   private readonly contributions = new Map<string, InternalContribution>()
   private readonly injectWatchers = new Set<InjectWatcher>()
   private readonly activeManualCollectors: Array<Array<() => void>> = []
-  private readonly fallbackContext = new Context()
   private generation = 0
   private autoIdCounter = 0
   private batchDepth = 0
@@ -105,6 +104,7 @@ export class PluginSlotRegistry
     return {
       state: this.state,
       getSnapshot: this.getSnapshot,
+      hasDeclaration: this.hasDeclaration,
       subscribe: this.subscribe,
       register: registerScoped as PluginSlotService["register"],
       inject: <S extends SlotName>(slotName: S, callback: SlotInjectCallback): (() => void) =>
@@ -118,6 +118,10 @@ export class PluginSlotRegistry
     // Authoritative live view: nested registrations during a batched teardown
     // must observe declarations removed earlier in the same batch.
     return this.buildSnapshot()
+  }
+
+  hasDeclaration = (slotName: SlotName): boolean => {
+    return this.declarations.has(slotName)
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -307,10 +311,6 @@ export class PluginSlotRegistry
       resolvedStore = ownedStore
     }
 
-    const boundInject: ((ctx: Context) => unknown) | undefined = spec.inject
-      ? () => spec.inject!()
-      : undefined
-
     const entry: SlotContribution = {
       id: resolvedId,
       pluginId,
@@ -321,7 +321,7 @@ export class PluginSlotRegistry
       ...(spec.dictionary !== undefined ? { dictionary: spec.dictionary } : {}),
       ...(spec.children !== undefined ? { children: spec.children } : {}),
       ...(resolvedStore !== undefined ? { store: resolvedStore } : {}),
-      ...(boundInject !== undefined ? { inject: boundInject } : {}),
+      ...(spec.inject !== undefined ? { inject: spec.inject } : {}),
       component: resolvedComponent as SlotComponent<never>,
       generation: ++this.generation,
     }
@@ -432,7 +432,6 @@ export class PluginSlotRegistry
     if (watcher.permanentlyDisposed || watcher.unwindCurrentRun) return
     if (watcher.registrantCtx && !watcher.registrantCtx.scope.isActive) return
 
-    const ctxForCallback = watcher.registrantCtx ?? this.fallbackContext
     const beforeScopeDisposables = watcher.registrantCtx
       ? new Set(watcher.registrantCtx.scope.disposables)
       : undefined
@@ -441,7 +440,7 @@ export class PluginSlotRegistry
 
     let returnedDisposer: void | (() => void)
     try {
-      returnedDisposer = watcher.callback(ctxForCallback)
+      returnedDisposer = watcher.callback()
     } catch (error) {
       this.activeManualCollectors.pop()
       const partialScopeDisposables =

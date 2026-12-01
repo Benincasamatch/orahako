@@ -66,6 +66,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
   readonly state: ObservableSource<AppearanceSnapshot>
   private readonly stateSource: ReturnType<typeof createObservableSource<AppearanceSnapshot>>
   private colorMode: AppearanceColorMode
+  private mutatedBeforeHydration = false
   private systemDark: boolean
   private pullRefreshIndicator: PullRefreshIndicatorConfig = DEFAULT_PULL_REFRESH_INDICATOR
   private disposed = false
@@ -99,6 +100,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
 
   setColorMode = (colorMode: AppearanceColorMode): void => {
     if (this.disposed || !isColorMode(colorMode)) return
+    this.mutatedBeforeHydration = true
     if (this.colorMode !== colorMode) {
       this.colorMode = colorMode
       this.publish()
@@ -155,7 +157,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
     if (!this.storage) return
     try {
       const stored = await this.storage.local.getItem(STORAGE_KEY)
-      if (this.disposed || !stored) return
+      if (this.disposed || this.mutatedBeforeHydration || !stored) return
       if (isColorMode(stored) && stored !== this.colorMode) {
         this.colorMode = stored
         this.publish()

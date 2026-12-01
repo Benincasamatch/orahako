@@ -1,6 +1,5 @@
-import type { MouseEvent } from "react"
 import { Info } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@orahako/ui-primitives"
+import { Avatar, AvatarFallback, AvatarImage, handleSpaClick } from "@orahako/ui-primitives"
 import type { DerivedComponentProps, ObservableSource, SlotComponent } from "@orahako/sdk"
 import "./slots-declare"
 import type { ProfileDictionary } from "./dictionary"
@@ -25,21 +24,6 @@ export type SidebarProfileFooterProps = DerivedComponentProps<
   ProfileStoreInstance,
   SidebarFooterInject
 >
-
-function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  navigate()
-}
 
 export const SidebarProfileFooter: SlotComponent<SidebarProfileFooterProps> = (props) => {
   const { t, useStore } = props

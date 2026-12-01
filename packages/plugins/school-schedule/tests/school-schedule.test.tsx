@@ -652,7 +652,7 @@ describe("@orahako/plugin-school-schedule export discipline, lazy filtering & ti
     expect(getSchoolClassrooms).not.toHaveBeenCalled()
 
     const store = pageEntry.store as SchoolScheduleFilterStoreInstance
-    const injected = pageEntry.inject!(runtime.context) as SchoolSchedulePageInject
+    const injected = pageEntry.inject!() as SchoolSchedulePageInject
 
     // Selecting department resets major and fetches filtered classes
     await act(async () => {

@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
   type PointerEvent as ReactPointerEvent,
   type Ref,
 } from "react"
@@ -15,6 +14,7 @@ import {
   BackLayerProvider,
   Button,
   cn,
+  handleSpaClick,
   HapticsProvider,
   Sidebar,
   SidebarContent,
@@ -62,7 +62,6 @@ import {
   type AppearanceStoreInstance,
   type BackgroundStyle,
   type CardStyle,
-  type ColorMode,
 } from "./store"
 
 export const defaultShellChildren = {
@@ -93,7 +92,7 @@ export interface DefaultShellInject {
     readonly navRevision: ObservableSource<number>
     readonly backgroundUrl: ObservableSource<string | null>
     readonly preference: ObservableSource<PluginHostPreferenceSnapshot>
-    readonly appearance: ObservableSource<AppearanceSnapshot | null>
+    readonly appearance: ObservableSource<AppearanceSnapshot>
   }
   readonly setColorMode: (colorMode: AppearanceColorMode) => void
   readonly performHaptic: (effect: HapticEffect) => void
@@ -118,33 +117,11 @@ export type DefaultShellProps = DerivedComponentProps<
   DefaultShellInject
 >
 
-function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  navigate()
-}
-
 function readInitialSidebarOpen(): boolean {
   if (typeof document === "undefined" || typeof document.cookie !== "string") {
     return true
   }
   return !document.cookie.split("; ").includes("sidebar_state=false")
-}
-
-function detectSystemPrefersDark(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
 }
 
 function SidebarResizeHandle({
@@ -155,9 +132,20 @@ function SidebarResizeHandle({
   readonly onCommitWidth: (width: number) => void
 }) {
   const { state, setOpen, isMobile } = useSidebar()
+  const activeCleanupRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      activeCleanupRef.current?.()
+      activeCleanupRef.current = null
+    }
+  }, [])
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
+      activeCleanupRef.current?.()
+      activeCleanupRef.current = null
+
       const needExpand = state === "collapsed"
       if (needExpand) setOpen(true)
 
@@ -185,7 +173,7 @@ function SidebarResizeHandle({
         wrapper.style.setProperty("--sidebar-width", `${width}px`)
       }
 
-      const onPointerUp = () => {
+      const cleanupListeners = () => {
         document.removeEventListener("pointermove", onPointerMove)
         document.removeEventListener("pointerup", onPointerUp)
         document.removeEventListener("pointercancel", onPointerUp)
@@ -193,10 +181,18 @@ function SidebarResizeHandle({
         container?.classList.remove("transition-none!")
         document.body.style.cursor = ""
         document.body.style.userSelect = ""
+        if (activeCleanupRef.current === cleanupListeners) {
+          activeCleanupRef.current = null
+        }
+      }
+
+      const onPointerUp = () => {
+        cleanupListeners()
         const finalWidth = gap?.getBoundingClientRect().width ?? startWidth
         onCommitWidth(finalWidth)
       }
 
+      activeCleanupRef.current = cleanupListeners
       document.addEventListener("pointermove", onPointerMove)
       document.addEventListener("pointerup", onPointerUp)
       document.addEventListener("pointercancel", onPointerUp)
@@ -360,12 +356,10 @@ function MobileBottomNav({
   tabs,
   hasBackground,
   ariaLabel,
-  performHaptic,
 }: {
   readonly tabs: readonly ShellMobileTab[]
   readonly hasBackground: boolean
   readonly ariaLabel: string
-  readonly performHaptic: (effect: HapticEffect) => void
 }) {
   const navRef = useRef<HTMLElement>(null)
 
@@ -417,7 +411,6 @@ function MobileBottomNav({
             key={`${tab.pluginId}:${tab.id}`}
             href={tab.href}
             onClick={(event) => {
-              if (!tab.isActive) performHaptic("segmentTick")
               handleSpaClick(event, tab.onNavigate)
             }}
             className={cn(
@@ -454,11 +447,9 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   const navRevision = props.useNavRevision()
   const backgroundUrl = props.useBackgroundUrl()
   const preference = props.usePreference()
-  const sharedAppearance = props.useAppearance()
+  const appearance = props.useAppearance()
   const startupPage = preference.startupPage ?? props.getStartupPreference()
 
-  const fallbackColorMode: ColorMode = useStore((s) => s.colorMode)
-  const colorMode: ColorMode = sharedAppearance?.colorMode ?? fallbackColorMode
   const backgroundImage = useStore((s) => s.backgroundImage)
   const backgroundStyle = useStore((s) => s.backgroundStyle)
   const overlayOpacity = useStore((s) => s.backgroundOverlayOpacity)
@@ -467,30 +458,8 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   const cardOpacity = useStore((s) => s.cardOpacity)
   const sidebarWidth = useStore((s) => s.sidebarWidth)
 
-  const [systemDark, setSystemDark] = useState<boolean>(detectSystemPrefersDark)
   const [defaultSidebarOpen] = useState<boolean>(readInitialSidebarOpen)
-
-  useEffect(() => {
-    if (sharedAppearance !== null) return
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
-    const mql = window.matchMedia("(prefers-color-scheme: dark)")
-    setSystemDark(mql.matches)
-    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches)
-    if (typeof mql.addEventListener === "function") {
-      mql.addEventListener("change", onChange)
-      return () => mql.removeEventListener("change", onChange)
-    }
-    return undefined
-  }, [sharedAppearance])
-
-  const isDark =
-    sharedAppearance?.isDark ?? (colorMode === "dark" || (colorMode === "system" && systemDark))
-
-  useEffect(() => {
-    if (sharedAppearance !== null) return
-    if (typeof document === "undefined" || !document.documentElement?.classList) return
-    document.documentElement.classList.toggle("dark", isDark)
-  }, [isDark, sharedAppearance])
+  const isDark = appearance.isDark
 
   // Keyboard shortcut Ctrl/Cmd+B toggles desktop sidebar
   useEffect(() => {
@@ -610,7 +579,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
         const now = Date.now()
         if (now - lastEdgeHapticAt >= 260) {
           lastEdgeHapticAt = now
-          performHapticRef.current("segmentTick")
+          performHapticRef.current("segmentFrequentTick")
         }
       }
       lastEdge = edge
@@ -679,7 +648,6 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                             <a
                               href={item.href}
                               onClick={(event) => {
-                                if (!item.isActive) props.performHaptic("segmentTick")
                                 handleSpaClick(event, item.onNavigate)
                               }}
                             >
@@ -713,7 +681,6 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                             <a
                               href={item.href}
                               onClick={(event) => {
-                                if (!item.isActive) props.performHaptic("segmentTick")
                                 handleSpaClick(event, item.onNavigate)
                               }}
                             >
@@ -899,7 +866,6 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
           tabs={chrome.mobileTabs}
           hasBackground={hasBackground}
           ariaLabel={t("shell.primaryNav")}
-          performHaptic={props.performHaptic}
         />
       )}
     </SidebarProvider>

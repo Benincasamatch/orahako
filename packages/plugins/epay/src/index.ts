@@ -74,6 +74,7 @@ export const epayPlugin = definePlugin({
     const translate = i18n.translator(epayDictionary)
 
     let disposed = false
+    query.registerPolicy("epay", { ttl: 60 * 60 * 1000, persist: false })
     const settingsStore = epaySettingsStore.create(storage)
     const inFlight = new Map<string, string | null>()
 
@@ -126,8 +127,8 @@ export const epayPlugin = definePlugin({
       order: 20,
     })
 
-    slots.inject("shell.header.actions", (slotCtx) =>
-      slotCtx.slots.register(
+    slots.inject("shell.header.actions", () =>
+      slots.register(
         {
           id: "epay-header-actions",
           slot: "shell.header.actions",
@@ -146,8 +147,8 @@ export const epayPlugin = definePlugin({
       )
     )
 
-    slots.inject("settings.notifications.appReminders", (slotCtx) =>
-      slotCtx.slots.register(
+    slots.inject("settings.notifications.appReminders", () =>
+      slots.register(
         {
           id: "reminder-settings",
           slot: "settings.notifications.appReminders",
@@ -169,6 +170,7 @@ export const epayPlugin = definePlugin({
         session,
         provider,
         store: settingsStore,
+        epaySource,
         inFlight,
         isDisposed: () => disposed,
       })

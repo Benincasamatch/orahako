@@ -234,11 +234,8 @@ export class PluginRuntime {
     }
     void this.context.start()
 
-    this.context.on("internal/error", (error: unknown) => {
-      this.syncAllStatuses()
-      void error
-    })
     const handleScopedError = (source: Context, error: unknown) => {
+      this.syncAllStatuses()
       const binding = source === this.context ? undefined : this.contexts.get(source)
       if (
         !binding ||

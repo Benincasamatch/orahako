@@ -20,8 +20,8 @@ export default definePlugin({
   manifest: validatePluginManifest(manifest),
   inject: ["ui", "slots"] as const,
   apply(ctx) {
-    ctx.slots.inject("shell.header.actions", (slotCtx) =>
-      slotCtx.slots.register(
+    ctx.slots.inject("shell.header.actions", () =>
+      ctx.slots.register(
         { id: "header-greeting", slot: "shell.header.actions", dictionary: helloDictionary },
         ({ t }) => <Badge variant="secondary">{t("hello.greeting", { name: "Orahako" })}</Badge>
       )

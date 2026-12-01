@@ -1,5 +1,4 @@
-import { toast } from "sonner"
-import type { PluginI18nService } from "@orahako/sdk"
+import { REMEMBERED_PASSWORD_ARTIFACT, REMEMBERED_USERNAME_ARTIFACT } from "@orahako/academic-sdk"
 import type { CasAuthApi } from "./cas-auth"
 import type { YSUContext } from "./context"
 import { CASCredential, type CASProtocol } from "./protocol/cas"
@@ -10,17 +9,10 @@ export interface ReloginApi {
   reloginYSU(): Promise<boolean>
 }
 
-const REMEMBERED_USERNAME_ARTIFACT = "remembered-username"
-const REMEMBERED_PASSWORD_ARTIFACT = "remembered-password"
-
 interface RememberedCredentials {
   readonly schoolId: string
   readonly username: string
   readonly password: string
-}
-
-function text(i18n: PluginI18nService, key: string): string {
-  return i18n.t(key)
 }
 
 function loadRememberedCredentials(ctx: YSUContext): RememberedCredentials | null {
@@ -75,8 +67,6 @@ export function createRelogin(
           await auth.prepareLogin()
           if (!isActive()) return false
           if (await auth.checkCaptchaNeeded(remembered.username)) {
-            if (!isActive()) return false
-            toast.error(text(ctx.i18n, "autoLogin.captchaRequired"))
             return false
           }
           if (!isActive()) return false
@@ -96,7 +86,6 @@ export function createRelogin(
           if (step1.needsMfa) {
             if (!isActive()) return false
             if (!ctx.mfa) {
-              toast.error(text(ctx.i18n, "autoLogin.mfaUnavailable"))
               return false
             }
             try {

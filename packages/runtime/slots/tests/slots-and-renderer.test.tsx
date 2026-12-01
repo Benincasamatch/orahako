@@ -349,9 +349,9 @@ describe("PluginSlotRegistry & slotRegistryPlugin", () => {
       },
       inject: ["slots"],
       apply(ctx) {
-        ctx.slots.inject("test.deferred", (scopedCtx) => {
+        ctx.slots.inject("test.deferred", () => {
           lifecycleLog.push("mount")
-          scopedCtx.slots.register({ id: "injected-item", slot: "test.deferred" }, () => "Hi")
+          ctx.slots.register({ id: "injected-item", slot: "test.deferred" }, () => "Hi")
           return () => {
             lifecycleLog.push("unmount")
           }

@@ -31,9 +31,11 @@ describe("platform-only application composition", () => {
     const bundleIds = platformBundle.plugins.map(({ id }) => id)
     expect(bundleIds).not.toContain("orahako.activation")
     expect(bundleIds).not.toContain("orahako.meter")
+    expect(bundleIds).not.toContain("orahako.mfa")
     const pluginIds = platformPlugins.map(({ manifest }) => manifest.id)
     expect(pluginIds).not.toContain("orahako.activation")
     expect(pluginIds).not.toContain("orahako.meter")
+    expect(pluginIds).not.toContain("orahako.mfa")
   })
 
   it("boots without academic services and exposes the host profile route", async () => {

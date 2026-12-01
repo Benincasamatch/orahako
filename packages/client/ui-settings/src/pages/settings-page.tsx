@@ -1,8 +1,8 @@
-import type { MouseEvent } from "react"
 import { ChevronRight, Globe, Info, LayoutDashboard } from "lucide-react"
 import {
   GroupedList,
   GroupedListIcon,
+  handleSpaClick,
   SettingsSection,
   ToggleGroup,
   ToggleGroupItem,
@@ -51,21 +51,6 @@ export type SettingsPageProps = DerivedComponentProps<
   undefined,
   SettingsPageInject
 >
-
-function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  navigate()
-}
 
 export const SettingsPage: SlotComponent<SettingsPageProps> = (props) => {
   const { t, locale, renderSlot } = props

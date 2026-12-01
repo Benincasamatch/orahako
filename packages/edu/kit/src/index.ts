@@ -20,7 +20,13 @@ export {
 } from "./time"
 export { getAcademicClock, resolveAcademicWeek, type AcademicClock } from "./academic-time"
 export { refreshActiveQueries, type RefreshableQueryService } from "./refresh"
-export { createMinuteClockSource, createParameterizedQuerySource } from "./schedule-sources"
+export {
+  createIdleQuerySnapshot,
+  createMinuteClockSource,
+  createParameterizedQueryController,
+  createParameterizedQuerySource,
+  type ParameterizedQueryController,
+} from "./schedule-sources"
 export {
   COURSE_BG_CLASSES,
   COURSE_PALETTE_SIZE,
@@ -162,3 +168,8 @@ export {
 } from "./schedule-view-shared"
 export { ScheduleMobile, type ScheduleMobileProps } from "./schedule-mobile"
 export { ScheduleTablet, type ScheduleTabletProps } from "./schedule-tablet"
+export {
+  ReadonlyScheduleView,
+  type ReadonlyScheduleViewProps,
+  type ReadonlyScheduleViewText,
+} from "./schedule-readonly-view"

@@ -19,7 +19,12 @@ import {
   queryRuntimePlugin,
   sessionRuntimePlugin,
 } from "@orahako/academic-runtime"
-import { defineSchoolProvider, type Exam, type SchoolProvider } from "@orahako/academic-sdk"
+import {
+  defineSchoolProvider,
+  WIDGETS_EXAM_CAPABILITY,
+  type Exam,
+  type SchoolProvider,
+} from "@orahako/academic-sdk"
 import { PluginRuntime } from "@orahako/kernel"
 import { evaluateNotificationChannels } from "@orahako/plugin-notifications"
 import { overviewPlugin } from "@orahako/plugin-overview"
@@ -39,7 +44,6 @@ import {
   definePlugin,
   PLUGIN_API_VERSION,
   validatePluginManifest,
-  WIDGETS_EXAM_CAPABILITY,
   WIDGETS_GENERIC_CAPABILITY,
   type PluginI18nRegistryService,
   type PluginKeyValueStorage,
@@ -777,39 +781,21 @@ describe("@orahako/plugin-exams export discipline, widget sync/clear & runtime i
     expect(upcomingHtml).toContain("1 exams")
     expect(upcomingHtml).toContain("Seat 18")
 
-    // Notification channel evaluation & onDisable clearing widgets
+    // Notification channel evaluation & toggling notifyExams off disables polling flags without wiping widgets
     const examChannel = notifications.getSnapshot().find((c) => c.id === "exams")!
     expect(examChannel).toBeDefined()
     const plan = evaluateNotificationChannels([examChannel], examSchool, {})
     expect(plan.flags).toMatchObject({ checkExams: true, exams: true })
 
-    clearSpy.mockClear()
-    await examChannel.onDisable?.()
-    expect(clearSpy).toHaveBeenCalledWith("exam")
-    expect(clearSpy).toHaveBeenCalledWith("exam-compact")
-
-    // Re-enabling the channel restores widgets from the current exam data
-    updateSpy.mockClear()
-    await examChannel.onEnable?.()
-    expect(updateSpy).toHaveBeenCalledWith(
-      "exam",
-      expect.objectContaining({ exams: expect.any(Array) }),
-      expect.objectContaining({ syncReminderHours: expect.any(Number) })
-    )
-
-    // Toggling notifyExams off in scoped examsSettingsStore also clears widgets & disables flag
     const notifContentEntry = slots.select("settings.notifications.content")[0]!
     const examsStore = notifContentEntry.store as ExamsSettingsStoreInstance
     clearSpy.mockClear()
     await act(async () => {
       examsStore.actions.setNotifyExams(false)
     })
-    await vi.waitFor(() => {
-      expect(clearSpy).toHaveBeenCalledWith("exam")
-      expect(clearSpy).toHaveBeenCalledWith("exam-compact")
-    })
     const disabledPlan = evaluateNotificationChannels(notifications.getSnapshot(), examSchool, {})
     expect(disabledPlan.flags).toMatchObject({ checkExams: false, exams: false })
+    expect(clearSpy).not.toHaveBeenCalled()
 
     // Disposing plugin clears exam widgets and removes all contributions
     clearSpy.mockClear()

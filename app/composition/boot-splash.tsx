@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import styles from "./boot-splash.module.css"
+import { appIdentity } from "./identity"
 import {
   FLIGHT_SPRITE_COLS,
   FLIGHT_SPRITE_FRAME_HEIGHT,
@@ -149,7 +150,7 @@ export function BootSplash({ exiting = false, onExited }: BootSplashProps = {}) 
           <span className={styles.frameNumber}>∞</span>
         </div>
         <div className={styles.wordmark} aria-hidden="true">
-          <strong>ORAHAKO</strong>
+          <strong>{appIdentity.nameEn.toUpperCase()}</strong>
           <span>LAUNCHING</span>
         </div>
       </div>

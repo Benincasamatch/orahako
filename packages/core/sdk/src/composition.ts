@@ -1,4 +1,3 @@
-import type { PluginManifest } from "./manifest"
 import type { AnyDefinedPlugin, PluginConfig } from "./plugin"
 
 export interface CompositionDefaults {
@@ -72,17 +71,7 @@ export function defineBundle<const B extends CompositionBundle>(bundle: B): B {
   return bundle
 }
 
-export interface LegacyCompositionPlugin {
-  readonly manifest: PluginManifest
-  readonly definition:
-    | {
-        readonly inject?: readonly string[]
-        apply(ctx: never, config: never): void | Promise<void>
-      }
-    | ((ctx: never, config: never) => void | Promise<void>)
-}
-
-export type CompositionPlugin = AnyDefinedPlugin | LegacyCompositionPlugin
+export type CompositionPlugin = AnyDefinedPlugin
 
 export interface CompositionSource {
   /** Installed application version used for market/update compatibility. */

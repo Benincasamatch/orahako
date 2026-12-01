@@ -431,7 +431,7 @@ describe("@orahako/plugin-meter", () => {
         .getSnapshot()
         .pages.find((item) => item.pluginId === METER_PLUGIN_ID && item.id === "index")
       expect(page).toBeDefined()
-      return (page!.inject!(runtime.context) as MeterPageInject).hooks.session
+      return (page!.inject!() as MeterPageInject).hooks.session
     }
 
     const makeSessionService = (
@@ -575,7 +575,7 @@ describe("@orahako/plugin-meter", () => {
     })
 
     // Query account via page's injected queryAccount callback
-    const injected: unknown = meterPage.inject?.(runtime.context)
+    const injected: unknown = meterPage.inject?.()
     const queryAccount: unknown =
       typeof injected === "object" && injected !== null
         ? Reflect.get(injected, "queryAccount")

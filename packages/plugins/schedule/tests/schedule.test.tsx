@@ -1250,7 +1250,7 @@ describe("computeClassAlarms & ClassReminderAndWidgetController", () => {
     expect(router.current.getSnapshot().route).toBe("schedule")
 
     // Verify mobileBridge sign-in executes location sign-in via native.geolocation@1 -> doStudentSign
-    const injectedPage = schedulePage.inject!(runtime.context) as {
+    const injectedPage = schedulePage.inject!() as {
       mobileBridge: {
         getCurrentLesson: (q: {
           teachClassId: string
@@ -1290,7 +1290,7 @@ describe("computeClassAlarms & ClassReminderAndWidgetController", () => {
     })
 
     // Verify widget pinning via ScheduleWidgetsCategoryInject
-    const injectedWidgetsCat = widgetsCategory.inject!(runtime.context) as {
+    const injectedWidgetsCat = widgetsCategory.inject!() as {
       requestPinWidget: (w: "schedule" | "tomorrow") => Promise<boolean>
     }
     await expect(injectedWidgetsCat.requestPinWidget("schedule")).resolves.toBe(true)
@@ -1350,7 +1350,7 @@ describe("computeClassAlarms & ClassReminderAndWidgetController", () => {
     expect(reminderHtml).toContain("已预约提醒预览")
     expect(reminderHtml).toContain("提前提醒时间")
 
-    // Disabling "schedule" channel via notifications store triggers onDisable -> cancels alarms & clears schedule/tomorrow widgets
+    // Disabling "schedule" channel via notifications store triggers onDisable -> cancels alarms without wiping widgets
     widgetClears.length = 0
     const notifCategory = settings.getSnapshot().find((c) => c.id === "notifications")!
     const notifStore = notifCategory.store as {
@@ -1362,17 +1362,17 @@ describe("computeClassAlarms & ClassReminderAndWidgetController", () => {
 
     await vi.waitFor(() => {
       expect(scheduledAlarms).toEqual([])
-      expect(widgetClears).toEqual(expect.arrayContaining(["schedule", "tomorrow"]))
     })
+    expect(widgetClears).toEqual([])
 
     // Unrelated reminder setting changes must not bypass the disabled channel
     await act(async () => {
       scheduleStore.actions.setClassReminderMinutes(5)
     })
     expect(scheduledAlarms).toEqual([])
-    expect(widgetUpdates.has("schedule")).toBe(false)
+    expect(widgetUpdates.has("schedule")).toBe(true)
 
-    // Re-enabling the channel rebuilds alarms and widgets from current data
+    // Re-enabling the channel rebuilds alarms from current data
     await act(async () => {
       notifStore.actions.setChannelEnabled("schedule", true)
     })

@@ -1,11 +1,11 @@
-import { buildExamWidgetSnapshot, getAcademicClock, getExamStartTime } from "@orahako/academic-kit"
-import type { Exam, QuerySnapshot } from "@orahako/academic-sdk"
 import {
-  createObservableSource,
-  type ObservableSource,
-  type PluginWidgetService,
-  type WidgetSnapshot,
-} from "@orahako/sdk"
+  buildExamWidgetSnapshot,
+  createParameterizedQueryController,
+  getAcademicClock,
+  getExamStartTime,
+} from "@orahako/academic-kit"
+import type { Exam, QuerySnapshot } from "@orahako/academic-sdk"
+import type { ObservableSource, PluginWidgetService, WidgetSnapshot } from "@orahako/sdk"
 
 export const EXAM_WIDGET_IDS = ["exam", "exam-compact"] as const
 export type ExamWidgetId = (typeof EXAM_WIDGET_IDS)[number]
@@ -53,64 +53,13 @@ export interface ParameterizedExamQueryController {
 export function createParameterizedExamQueryController(
   buildSource: (term: string) => ObservableSource<QuerySnapshot<Exam[]>>
 ): ParameterizedExamQueryController {
-  const term = createObservableSource("")
-  let currentSource = buildSource("")
-  let detachCurrent: (() => void) | null = null
-  let disposed = false
-  const listeners = new Set<() => void>()
-
-  const notify = (): void => {
-    for (const listener of Array.from(listeners)) {
-      listener()
-    }
-  }
-
-  const rebind = (): void => {
-    detachCurrent?.()
-    detachCurrent = null
-    if (!disposed && listeners.size > 0) {
-      detachCurrent = currentSource.subscribe(notify)
-    }
-  }
-
+  const controller = createParameterizedQueryController<string, Exam[]>("", buildSource)
   return {
-    source: {
-      getSnapshot: () => currentSource.getSnapshot(),
-      subscribe: (listener) => {
-        if (disposed) return () => {}
-        const wasEmpty = listeners.size === 0
-        listeners.add(listener)
-        if (wasEmpty) {
-          detachCurrent = currentSource.subscribe(notify)
-        }
-        let active = true
-        return () => {
-          if (!active) return
-          active = false
-          listeners.delete(listener)
-          if (listeners.size === 0) {
-            detachCurrent?.()
-            detachCurrent = null
-          }
-        }
-      },
-    },
-    term,
-    setTerm: (nextTerm) => {
-      if (disposed || term.getSnapshot() === nextTerm) return
-      currentSource = buildSource(nextTerm)
-      rebind()
-      term.set(nextTerm)
-      notify()
-    },
-    refresh: () => currentSource.getSnapshot().refresh(),
-    dispose: () => {
-      if (disposed) return
-      disposed = true
-      detachCurrent?.()
-      detachCurrent = null
-      listeners.clear()
-    },
+    source: controller.source,
+    term: controller.params,
+    setTerm: controller.setParams,
+    refresh: controller.refresh,
+    dispose: controller.dispose,
   }
 }
 
@@ -132,11 +81,7 @@ export function observeExamQueryForWidgets(
   }
 
   return {
-    getSnapshot: () => {
-      const snap = rawSource.getSnapshot()
-      checkSnapshot(snap)
-      return snap
-    },
+    getSnapshot: () => rawSource.getSnapshot(),
     subscribe: (listener) => {
       const unsub = rawSource.subscribe(() => {
         checkSnapshot(rawSource.getSnapshot())

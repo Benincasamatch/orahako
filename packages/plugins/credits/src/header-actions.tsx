@@ -1,9 +1,10 @@
 import { hasSlice, supportsPlugin, type ProviderRuntimeSnapshot } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
 } from "@orahako/sdk"
 import { FilterTrigger } from "@orahako/ui-primitives"
 import { getBatchFilters } from "./batch-filters"
@@ -31,9 +32,7 @@ export const CreditsHeaderActions: SlotComponent<CreditsHeaderActionsProps> = (p
   const location = props.useLocation()
   const provider = props.useProvider((state) => state.provider)
   const tab = props.useStore((state) => state.tab)
-  const onCreditsPage = location.route
-    ? location.route === "credits"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onCreditsPage = isRouteActive(location, "credits", props.pluginId)
 
   if (
     !onCreditsPage ||

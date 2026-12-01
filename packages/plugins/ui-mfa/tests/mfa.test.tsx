@@ -503,7 +503,7 @@ describe("@orahako/ui-mfa", () => {
     const readInject = (): MfaModalInject => {
       const entry = slots.select("shell.overlay")[0]
       expect(entry).toBeDefined()
-      return entry!.inject!(runtime.context) as MfaModalInject
+      return entry!.inject!() as MfaModalInject
     }
 
     const makeProviderService = (

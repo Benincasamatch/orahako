@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react"
 import { ChevronLeft, Puzzle } from "lucide-react"
 import {
   Empty,
@@ -7,6 +6,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  handleSpaClick,
 } from "@orahako/ui-primitives"
 import type {
   DerivedComponentProps,
@@ -44,21 +44,6 @@ export type CategoryPageProps = DerivedComponentProps<
   undefined,
   CategoryPageInject
 >
-
-function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  navigate()
-}
 
 function CategoryStatusView({
   title,

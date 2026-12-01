@@ -292,6 +292,7 @@ describe("ysu.provider manifest & plugin lifecycle", () => {
       entry: "index.js",
       description: "燕山大学 CAS / 教务 / 移动端 / 缴费平台 Provider",
       inject: ["i18n", "storage", "providers", "http", "session", "query", "native"],
+      nativeCapabilities: ["background.tasks@1"],
     })
     expect(manifest.apiVersion).toBe(1)
     expect(ysuProviderPlugin.optionalInject).toEqual(["mfa"])
@@ -468,11 +469,7 @@ describe("package architecture & hygiene gates", () => {
     const allowedRuntimePackages: Record<string, true> = {
       "@orahako/sdk": true,
       "@orahako/academic-sdk": true,
-      "@orahako/ui-primitives": true,
       "@cordisjs/core": true,
-      react: true,
-      "lucide-react": true,
-      sonner: true,
     }
 
     const importPattern = /(?:import|export)\s+(?:type\s+)?(?:[^"']*?\s+from\s+)?["']([^"']+)["']/g

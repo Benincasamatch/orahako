@@ -190,10 +190,6 @@ export class PluginUIRegistry
       }
     }
 
-    const boundInject: ((ctx: Context) => unknown) | undefined = spec.inject
-      ? () => spec.inject!()
-      : undefined
-
     const registered: PluginPageContribution = {
       id: spec.id,
       pluginId: manifest.id,
@@ -210,7 +206,7 @@ export class PluginUIRegistry
       ...(spec.dictionary !== undefined ? { dictionary: spec.dictionary } : {}),
       ...(spec.children !== undefined ? { children: spec.children } : {}),
       ...(resolvedStore !== undefined ? { store: resolvedStore } : {}),
-      ...(boundInject !== undefined ? { inject: boundInject } : {}),
+      ...(spec.inject !== undefined ? { inject: spec.inject } : {}),
       ...(spec.pullRefresh !== undefined ? { pullRefresh: spec.pullRefresh } : {}),
       component: resolvedComponent as SlotComponent<never>,
       generation: ++this.generation,
@@ -313,10 +309,6 @@ export class PluginUIRegistry
       }
     }
 
-    const boundInject: ((ctx: Context) => unknown) | undefined = spec.inject
-      ? () => spec.inject!()
-      : undefined
-
     const registered: PluginShellContribution = {
       id: spec.id,
       pluginId: manifest.id,
@@ -325,7 +317,7 @@ export class PluginUIRegistry
       ...(spec.dictionary !== undefined ? { dictionary: spec.dictionary } : {}),
       ...(spec.children !== undefined ? { children: spec.children } : {}),
       ...(resolvedStore !== undefined ? { store: resolvedStore } : {}),
-      ...(boundInject !== undefined ? { inject: boundInject } : {}),
+      ...(spec.inject !== undefined ? { inject: spec.inject } : {}),
       component: resolvedComponent as SlotComponent<never>,
       generation: ++this.generation,
     }

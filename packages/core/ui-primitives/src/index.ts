@@ -1,4 +1,5 @@
-export { cn, blurActiveElement, type CSSCustomProperties } from "./utils"
+export { cn, blurActiveElement, handleSpaClick, type CSSCustomProperties } from "./utils"
+export { markdownComponents } from "./markdown-components"
 export { useIsMobile, MOBILE_BREAKPOINT_QUERY } from "./use-mobile"
 export { useLongPress } from "./use-long-press"
 export {

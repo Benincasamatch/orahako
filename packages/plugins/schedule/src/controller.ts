@@ -309,7 +309,7 @@ export class ClassReminderAndWidgetController {
   private lifecycleRevision = 0
   private permissionRevision = 0
   private stopped = false
-  private channelActive = false
+  private channelActive = true
   private disposed = false
   private lastAlarmHash = ""
   private lastWidgetHash = ""
@@ -625,7 +625,6 @@ export class ClassReminderAndWidgetController {
         !this.disposed &&
         revision === this.calendarRevision &&
         !this.stopped &&
-        this.channelActive &&
         this.session.getSnapshot().isAuthenticated
 
       if (!isValid() || !settings.calendarSyncEnabled || !this.isFeatureSupported()) {
@@ -726,6 +725,7 @@ export class ClassReminderAndWidgetController {
           })
         }
       } catch (err) {
+        if (this.disposed || !isValid()) return
         this.calendarSyncStatusSource.set({
           ...this.calendarSyncStatusSource.getSnapshot(),
           syncing: false,
@@ -893,12 +893,7 @@ export class ClassReminderAndWidgetController {
       const settingsHydrated = this.settingsStore.hydrated.getSnapshot()
       if (!sessionSnap.hasHydrated || !settingsHydrated) return
 
-      if (
-        this.stopped ||
-        !this.channelActive ||
-        !sessionSnap.isAuthenticated ||
-        !this.isFeatureSupported()
-      ) {
+      if (this.stopped || !sessionSnap.isAuthenticated || !this.isFeatureSupported()) {
         return
       }
 
@@ -945,17 +940,19 @@ export class ClassReminderAndWidgetController {
   handleChannelDisabled(): Promise<void> {
     if (this.disposed) return Promise.resolve()
     this.channelActive = false
-    return this.clearAlarmsAndWidgets()
+    this.alarmRevision += 1
+    this.lastAlarmHash = ""
+    this.scheduledAlarmsSource.set([])
+    return this.enqueueNative(async () => {
+      if (!this.native.isNative) return
+      await this.cancelNativeAlarms()
+    })
   }
 
   handleChannelEnabled(): Promise<void> {
     if (this.disposed) return Promise.resolve()
     this.channelActive = true
-    return Promise.all([
-      this.refreshAlarms(),
-      this.refreshWidgets(),
-      this.refreshCalendarSync(),
-    ]).then(() => undefined)
+    return this.refreshAlarms()
   }
 
   clearAlarmsAndWidgets(options: { readonly clearCalendar?: boolean } = {}): Promise<void> {
@@ -1120,6 +1117,7 @@ export class ClassReminderAndWidgetController {
         }
         void this.refreshAlarms()
         void this.refreshWidgets()
+        this.scheduleCalendarSync()
       }),
       this.session.state.subscribe(() => {
         const current = this.session.getSnapshot()
@@ -1151,6 +1149,7 @@ export class ClassReminderAndWidgetController {
         ) {
           void this.refreshAlarms()
           void this.refreshWidgets()
+          this.scheduleCalendarSync()
         }
       })
     )
@@ -1177,24 +1176,9 @@ export class ClassReminderAndWidgetController {
     }
   }
 
-  private resolveRemindersCancelMethod(): string {
-    const descriptor = this.native.capabilities
-      .list()
-      .find((item) => item.id === "reminders.classes" || item.id === REMINDERS_CLASSES_CAPABILITY)
-    if (
-      descriptor &&
-      descriptor.methods.includes("cancelAll") &&
-      !descriptor.methods.includes("cancel")
-    ) {
-      return "cancelAll"
-    }
-    return "cancel"
-  }
-
   private async cancelNativeAlarms(): Promise<void> {
     if (!(await this.capabilityAvailable(REMINDERS_CLASSES_CAPABILITY))) return
-    const method = this.resolveRemindersCancelMethod()
-    await this.native.capabilities.invoke(REMINDERS_CLASSES_CAPABILITY, method)
+    await this.native.capabilities.invoke(REMINDERS_CLASSES_CAPABILITY, "cancel")
   }
 
   private async clearNativeCalendar(): Promise<void> {

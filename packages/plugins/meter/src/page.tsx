@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 import { AirVent, RefreshCw, Search, X } from "lucide-react"
 import { toast } from "sonner"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
-  Translator,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
+  type Translator,
 } from "@orahako/sdk"
 import {
   Badge,
@@ -72,9 +73,7 @@ type MeterHeaderActionsProps = DerivedComponentProps<
 export const MeterHeaderActions: SlotComponent<MeterHeaderActionsProps> = (props) => {
   const location = props.useLocation()
   const isLoading = props.useMeter((state) => state.isLoading)
-  const onPage = location.route
-    ? location.route === "meter"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onPage = isRouteActive(location, "meter", props.pluginId)
   if (!onPage) return null
 
   return (

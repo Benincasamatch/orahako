@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import {
-  ArrowLeft,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -12,16 +11,13 @@ import {
   TriangleAlert,
 } from "lucide-react"
 import {
-  buildCourseColorMap,
   courseStartSection,
   getAcademicClock,
-  isCourseActiveInWeek,
   periodEndTime,
   periodIsInUse,
   periodStartTime,
+  ReadonlyScheduleView,
   resolveAcademicWeek,
-  ScheduleMobile,
-  ScheduleTablet,
   type ScheduleLabels,
 } from "@orahako/academic-kit"
 import type {
@@ -35,12 +31,13 @@ import type {
   QuerySnapshot,
   TermCalendar,
 } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
-  Translator,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
+  type Translator,
 } from "@orahako/sdk"
 import {
   Alert,
@@ -56,12 +53,6 @@ import {
   GroupedList,
   Input,
   LoadingCards,
-  ResponsiveModal,
-  ResponsiveModalBody,
-  ResponsiveModalContent,
-  ResponsiveModalDescription,
-  ResponsiveModalHeader,
-  ResponsiveModalTitle,
   ResponsiveSelect,
   Switch,
   useErrorToast,
@@ -137,6 +128,7 @@ function RoomScheduleDetail({
   calendar,
   periods,
   clockTick,
+  timeZone,
   scheduleRules,
   weekOverride,
   initialWeek,
@@ -155,6 +147,7 @@ function RoomScheduleDetail({
   readonly calendar: TermCalendar | undefined
   readonly periods: readonly ClassPeriod[]
   readonly clockTick: number
+  readonly timeZone?: string
   readonly scheduleRules?: AcademicScheduleRules
   readonly weekOverride: number | null
   readonly initialWeek: number
@@ -163,186 +156,49 @@ function RoomScheduleDetail({
   readonly t: Translator<FreeRoomsDictionary>
   readonly labels: ScheduleLabels
 }): ReactNode {
-  const isMobile = useIsMobile()
-  const clock = useMemo(
-    () => getAcademicClock(new Date(clockTick), scheduleRules?.timeZone),
-    [clockTick, scheduleRules?.timeZone]
+  const text = useMemo(
+    () => ({
+      backToList: t("backToList"),
+      favoriteAdd: t("favoriteAdd"),
+      favoriteRemove: t("favoriteRemove"),
+      weekPrev: t("schedule.weekPrev"),
+      weekNext: t("schedule.weekNext"),
+      weekShort: (week: number) => t("schedule.weekShort", { week }),
+      currentWeekBadge: (week: number) => t("schedule.currentWeekBadge", { week }),
+      courseDetail: t("schedule.courseDetail"),
+      teacher: t("schedule.teacher"),
+      weeks: t("schedule.weeks"),
+      sectionsLabel: t("schedule.sections"),
+      sectionsRange: (start: number, end: number) => t("sections", { start, end }),
+      classroom: t("schedule.classroom"),
+    }),
+    [t]
   )
-  const currentWeek = useMemo(
-    () => resolveAcademicWeek(snapshot, calendar, clock.date),
-    [snapshot, calendar, clock.date]
-  )
-  const termStartDate =
-    snapshot?.semester && calendar?.semester && snapshot.semester !== calendar.semester
-      ? undefined
-      : calendar?.startDate
-
-  const selectedWeek = weekOverride ?? initialWeek ?? currentWeek?.week ?? 1
-  const colorMap = useMemo(() => buildCourseColorMap(courses), [courses])
-  const weekCourses = useMemo(
-    () => courses.filter((course) => isCourseActiveInWeek(course, selectedWeek)),
-    [courses, selectedWeek]
-  )
-  const [detailCourse, setDetailCourse] = useState<Course | null>(null)
-  const isCurrentWeek = currentWeek?.week === selectedWeek
-
-  const shiftWeek = (delta: number): void => {
-    const nextWeek = Math.max(1, selectedWeek + delta)
-    onWeekOverrideChange(nextWeek)
-  }
 
   return (
-    <div className="flex flex-col gap-3" data-free-room-detail="">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onBack}
-            aria-label={t("backToList")}
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-base font-semibold">{title}</span>
-            {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
-          </div>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onToggleFavorite}
-          aria-label={isFavorite ? t("favoriteRemove") : t("favoriteAdd")}
-        >
-          <Star
-            className={cn(
-              "size-4",
-              isFavorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground"
-            )}
-          />
-        </Button>
-      </div>
-
-      <div className="flex items-center gap-1">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          onClick={() => shiftWeek(-1)}
-          aria-label={t("schedule.weekPrev")}
-        >
-          <ChevronLeft />
-        </Button>
-        <span className="min-w-16 text-center text-sm font-medium">
-          {t("schedule.weekShort", { week: selectedWeek })}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          onClick={() => shiftWeek(1)}
-          aria-label={t("schedule.weekNext")}
-        >
-          <ChevronRight />
-        </Button>
-        {isCurrentWeek && (
-          <Badge variant="secondary">
-            {t("schedule.currentWeekBadge", { week: selectedWeek })}
-          </Badge>
-        )}
-      </div>
-
-      {isLoading ? (
-        <LoadingCards />
-      ) : courses.length === 0 ? (
-        <EmptyState title={t("noCourses")} />
-      ) : (
-        <div className="flex min-h-[60dvh] flex-col">
-          {isMobile ? (
-            <ScheduleMobile
-              courses={courses}
-              colorMap={colorMap}
-              periods={periods}
-              scheduleRules={scheduleRules}
-              currentWeekday={clock.weekday}
-              currentWeek={currentWeek}
-              weekAnchor={snapshot}
-              selectedWeek={selectedWeek}
-              termStartDate={termStartDate}
-              nowMinutes={clock.minutes}
-              labels={labels}
-              onPrevWeek={() => shiftWeek(-1)}
-              onNextWeek={() => shiftWeek(1)}
-              onCourseTap={setDetailCourse}
-            />
-          ) : (
-            <ScheduleTablet
-              courses={weekCourses}
-              colorMap={colorMap}
-              periods={periods}
-              scheduleRules={scheduleRules}
-              currentWeekday={clock.weekday}
-              currentWeek={currentWeek}
-              weekAnchor={snapshot}
-              selectedWeek={selectedWeek}
-              termStartDate={termStartDate}
-              nowMinutes={clock.minutes}
-              labels={labels}
-              onCourseTap={setDetailCourse}
-            />
-          )}
-        </div>
-      )}
-
-      <ResponsiveModal
-        open={detailCourse !== null}
-        onOpenChange={(open) => {
-          if (!open) setDetailCourse(null)
-        }}
-      >
-        <ResponsiveModalContent className="sm:max-w-md">
-          <ResponsiveModalHeader>
-            <ResponsiveModalTitle>{detailCourse?.name}</ResponsiveModalTitle>
-            <ResponsiveModalDescription>{t("schedule.courseDetail")}</ResponsiveModalDescription>
-          </ResponsiveModalHeader>
-          {detailCourse && (
-            <ResponsiveModalBody>
-              <div className="flex flex-col gap-2 text-sm">
-                {detailCourse.teacher && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">{t("schedule.teacher")}</span>
-                    <span>{detailCourse.teacher}</span>
-                  </div>
-                )}
-                {detailCourse.weeks && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">{t("schedule.weeks")}</span>
-                    <span>{detailCourse.weeks}</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t("schedule.sections")}</span>
-                  <span>
-                    {t("sections", {
-                      start: detailCourse.startSection,
-                      end: detailCourse.endSection,
-                    })}
-                  </span>
-                </div>
-                {detailCourse.classroom && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">{t("schedule.classroom")}</span>
-                    <span>{detailCourse.classroom}</span>
-                  </div>
-                )}
-              </div>
-            </ResponsiveModalBody>
-          )}
-        </ResponsiveModalContent>
-      </ResponsiveModal>
-    </div>
+    <ReadonlyScheduleView
+      title={title}
+      subtitle={subtitle}
+      courses={courses}
+      isLoading={isLoading}
+      isFavorite={isFavorite}
+      onToggleFavorite={onToggleFavorite}
+      snapshot={snapshot}
+      calendar={calendar}
+      periods={periods}
+      clockTick={clockTick}
+      timeZone={timeZone}
+      scheduleRules={scheduleRules}
+      weekOverride={weekOverride}
+      initialWeek={initialWeek}
+      onWeekOverrideChange={onWeekOverrideChange}
+      onBack={onBack}
+      labels={labels}
+      text={text}
+      loadingFallback={<LoadingCards />}
+      emptyFallback={<EmptyState title={t("noCourses")} />}
+      containerDataAttr="data-free-room-detail"
+    />
   )
 }
 
@@ -493,9 +349,10 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
   )
 
   const scheduleRules = providerSnap.provider?.slices.timetable?.scheduleRules
+  const timeZone = providerSnap.provider?.timeZone ?? scheduleRules?.timeZone
   const clock = useMemo(
-    () => getAcademicClock(new Date(clockTick), scheduleRules?.timeZone),
-    [clockTick, scheduleRules?.timeZone]
+    () => getAcademicClock(new Date(clockTick), timeZone),
+    [clockTick, timeZone]
   )
   const snapshot = currentWeekQuery.data ?? null
   const calendar = termCalendarQuery.data
@@ -672,6 +529,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
           calendar={calendar}
           periods={periods}
           clockTick={clockTick}
+          timeZone={timeZone}
           scheduleRules={scheduleRules}
           weekOverride={detailWeekOverride}
           initialWeek={activeSlot.week}
@@ -1327,7 +1185,7 @@ export const FreeRoomsHeaderActions: SlotComponent<FreeRoomsHeaderActionsProps> 
   const roomsQuery = props.useRooms()
   const selectedRoom = useStore((s) => s.selectedRoom)
 
-  const onPage = location.route === "free-rooms" || location.pluginId === pluginId
+  const onPage = isRouteActive(location, "free-rooms", pluginId)
   const hasBuilding = prefs.building !== FILTER_ALL
   const roomsCount = roomsQuery.data?.length ?? 0
 

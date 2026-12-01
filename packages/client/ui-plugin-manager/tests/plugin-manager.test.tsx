@@ -4,12 +4,7 @@ import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import * as SdkNamespace from "@orahako/sdk"
-import {
-  createObservableSource,
-  definePlugin,
-  PLUGIN_API_VERSION,
-  type MarketplaceIndex,
-} from "@orahako/sdk"
+import { definePlugin, PLUGIN_API_VERSION, type MarketplaceIndex } from "@orahako/sdk"
 import { createMemoryPackageBackend, PluginHost, PluginPackageStore } from "@orahako/kernel"
 import { i18nRegistryPlugin } from "@orahako/runtime-i18n"
 import { routerRuntimePlugin } from "@orahako/runtime-router"
@@ -245,7 +240,7 @@ describe("@orahako/ui-plugin-manager", () => {
   })
 
   it("classifies and groups plugins by kind and category in canonical order", () => {
-    expect(pluginManagerPlugin.optionalInject).toEqual(["provider"])
+    expect(pluginManagerPlugin.optionalInject).toEqual([])
     expect(pluginCategory({ kind: "provider" })).toBe("provider")
     expect(pluginCategory({ kind: "runtime" })).toBe("system")
     expect(pluginCategory({ kind: "shell" })).toBe("appearance")
@@ -253,16 +248,24 @@ describe("@orahako/ui-plugin-manager", () => {
     expect(pluginCategory({ kind: "theme" })).toBe("appearance")
     expect(pluginCategory({ kind: "feature", categories: ["campus"] })).toBe("campus")
     expect(pluginCategory({ kind: "feature", categories: ["toybox"] })).toBe("toybox")
-    expect(pluginCategory({ kind: "feature" })).toBe("academic")
+    expect(pluginCategory({ kind: "feature", categories: ["academic"] })).toBe("academic")
+    expect(pluginCategory({ kind: "feature" })).toBe("general")
 
     const grouped = groupByPluginCategory([
       { id: "p", kind: "provider" as const },
-      { id: "a", kind: "feature" as const },
+      { id: "g", kind: "feature" as const },
+      { id: "a", kind: "feature" as const, categories: ["academic"] },
       { id: "c", kind: "feature" as const, categories: ["campus"] },
       { id: "s", kind: "shell" as const },
       { id: "t", kind: "theme" as const },
     ])
-    expect(grouped.map((g) => g.id)).toEqual(["appearance", "campus", "academic", "provider"])
+    expect(grouped.map((g) => g.id)).toEqual([
+      "appearance",
+      "campus",
+      "academic",
+      "general",
+      "provider",
+    ])
   })
 
   it("registers plugins page & navigation, renders installed/shells/market/bundles, and supports sideload & uninstall", async () => {
@@ -451,11 +454,6 @@ describe("@orahako/ui-plugin-manager", () => {
       apply() {},
     })
 
-    const providerState = createObservableSource({
-      schoolId: "ysu",
-      provider: { id: "ysu", supportedPlugins: ["demo.grades"] },
-    })
-
     const host = new PluginHost(
       {
         appVersion: "0.17.0",
@@ -496,27 +494,28 @@ describe("@orahako/ui-plugin-manager", () => {
         packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
       }
     )
-    const setContextService: (name: string, value: object) => void = host.runtime.context.set.bind(
-      host.runtime.context
-    )
-    const readPageProvider = () => {
+    const readPageEnvironment = () => {
       const page = host.ui?.findPage("orahako.plugin-manager", "plugins")
       if (!page) throw new Error("Plugin manager page is not registered")
-      return (page.inject!(host.runtime.context) as PluginsPageInject).hooks.provider
+      return (page.inject!() as PluginsPageInject).hooks.environment
     }
 
     try {
       await host.bootstrap()
 
-      // The page must register before the optional academic provider exists.
+      // The page must register before any optional domain environment is set.
       await vi.waitFor(() => {
-        expect(readPageProvider().getSnapshot()).toEqual({ schoolId: null })
+        expect(readPageEnvironment().getSnapshot()).toEqual({ scopeId: null })
       })
 
-      setContextService("provider", { state: providerState })
+      const pluginManager = host.runtime.context.get("pluginManager")!
+      pluginManager.setEnvironment!({
+        scopeId: "ysu",
+        supportedPlugins: ["demo.grades"],
+      })
       await vi.waitFor(() => {
-        expect(readPageProvider().getSnapshot()).toEqual({
-          schoolId: "ysu",
+        expect(readPageEnvironment().getSnapshot()).toEqual({
+          scopeId: "ysu",
           supportedPlugins: ["demo.grades"],
         })
       })
@@ -541,25 +540,25 @@ describe("@orahako/ui-plugin-manager", () => {
         group: "account",
       })
 
-      const pageInject = pageEntry!.inject!(host.runtime.context) as PluginsPageInject
-      const initialProvider = pageInject.hooks.provider.getSnapshot()
-      expect(initialProvider).toEqual({
-        schoolId: "ysu",
+      const pageInject = pageEntry!.inject!() as PluginsPageInject
+      const initialEnvironment = pageInject.hooks.environment.getSnapshot()
+      expect(initialEnvironment).toEqual({
+        scopeId: "ysu",
         supportedPlugins: ["demo.grades"],
       })
-      // Reading a snapshot must not mutate or recreate the projected source.
-      expect(pageInject.hooks.provider.getSnapshot()).toBe(initialProvider)
+      // Reading a snapshot must not mutate or recreate the environment snapshot.
+      expect(pageInject.hooks.environment.getSnapshot()).toBe(initialEnvironment)
 
-      providerState.set({
-        schoolId: "ysu",
-        provider: { id: "ysu", supportedPlugins: ["demo.grades", "demo.extra"] },
-      })
-      const updatedProvider = pageInject.hooks.provider.getSnapshot()
-      expect(updatedProvider).toEqual({
-        schoolId: "ysu",
+      pluginManager.setEnvironment!({
+        scopeId: "ysu",
         supportedPlugins: ["demo.grades", "demo.extra"],
       })
-      expect(pageInject.hooks.provider.getSnapshot()).toBe(updatedProvider)
+      const updatedEnvironment = pageInject.hooks.environment.getSnapshot()
+      expect(updatedEnvironment).toEqual({
+        scopeId: "ysu",
+        supportedPlugins: ["demo.grades", "demo.extra"],
+      })
+      expect(pageInject.hooks.environment.getSnapshot()).toBe(updatedEnvironment)
 
       // Static SSR check: system plugins and the market stay out of the default page,
       // while shell plugins remain visible under appearance.

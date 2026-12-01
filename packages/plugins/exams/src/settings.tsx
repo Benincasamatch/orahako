@@ -49,7 +49,7 @@ export interface ExamWidgetPinInject {
 }
 
 export type ExamWidgetPinProps = DerivedComponentProps<
-  Record<string, never>,
+  { readonly scrollToManualGuide?: () => void },
   ExamsDictionary,
   undefined,
   undefined,
@@ -63,6 +63,7 @@ function ExamWidgetPinCard({
   size,
   compact = false,
   requestPin,
+  onPinUnsupported,
   t,
 }: {
   readonly widget: ExamWidgetId
@@ -71,6 +72,7 @@ function ExamWidgetPinCard({
   readonly size: string
   readonly compact?: boolean
   readonly requestPin: (widget: ExamWidgetId) => Promise<boolean>
+  readonly onPinUnsupported?: () => void
   readonly t: Translator<ExamsDictionary>
 }): ReactNode {
   const [adding, setAdding] = useState(false)
@@ -84,12 +86,7 @@ function ExamWidgetPinCard({
         toast.success(t("desktopWidgets.added"))
       } else {
         toast.info(t("desktopWidgets.unsupported"))
-        if (typeof document !== "undefined" && typeof document.getElementById === "function") {
-          document.getElementById("widget-manual-guide")?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          })
-        }
+        onPinUnsupported?.()
       }
     } finally {
       setAdding(false)
@@ -133,6 +130,7 @@ export const ExamSettingsWidget: SlotComponent<ExamWidgetPinProps> = (props) => 
     previewSrc={props.previewSrc}
     size="4×2"
     requestPin={props.requestPin}
+    onPinUnsupported={props.scrollToManualGuide}
     t={props.t}
   />
 )
@@ -145,6 +143,7 @@ export const ExamCompactSettingsWidget: SlotComponent<ExamWidgetPinProps> = (pro
     size="2×2"
     compact
     requestPin={props.requestPin}
+    onPinUnsupported={props.scrollToManualGuide}
     t={props.t}
   />
 )

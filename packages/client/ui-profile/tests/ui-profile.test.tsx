@@ -345,18 +345,18 @@ describe("@orahako/ui-profile", () => {
           icon: DummyIcon,
           group: "extras",
         })
-        ctx.slots.inject("profile.accountActions", (sCtx) =>
-          sCtx.slots.register({ id: "logout-btn", slot: "profile.accountActions" }, () => (
+        ctx.slots.inject("profile.accountActions", () =>
+          ctx.slots.register({ id: "logout-btn", slot: "profile.accountActions" }, () => (
             <div>CUSTOM_ACCOUNT_ACTION</div>
           ))
         )
-        ctx.slots.inject("about.extra", (sCtx) =>
-          sCtx.slots.register({ id: "ota-row", slot: "about.extra" }, () => (
+        ctx.slots.inject("about.extra", () =>
+          ctx.slots.register({ id: "ota-row", slot: "about.extra" }, () => (
             <div>ABOUT_EXTRA_ROW</div>
           ))
         )
-        ctx.slots.inject("debug.panels", (sCtx) =>
-          sCtx.slots.register({ id: "custom-diag", slot: "debug.panels" }, () => (
+        ctx.slots.inject("debug.panels", () =>
+          ctx.slots.register({ id: "custom-diag", slot: "debug.panels" }, () => (
             <div>CUSTOM_DEBUG_PANEL</div>
           ))
         )

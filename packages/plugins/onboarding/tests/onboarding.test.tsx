@@ -485,7 +485,7 @@ function createOnboardingEnv(options: {
   const slots = runtime.context.get("slots") as PluginSlotRegistry
   const disposeOverlay = slots.declare({ name: "shell.overlay", kind: "list" })
   const entry = slots.select("shell.overlay")[0]!
-  const injected = entry.inject!(runtime.context) as TestInjected
+  const injected = entry.inject!() as TestInjected
   const storeInstance = entry.store as TestStoreInstance
 
   let runtimeDisposed = false

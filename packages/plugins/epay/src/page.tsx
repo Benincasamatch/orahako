@@ -11,11 +11,12 @@ import {
   type QuerySnapshot,
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
 } from "@orahako/sdk"
 import {
   Alert,
@@ -78,9 +79,7 @@ function canQueryEpay(provider: ProviderRuntimeSnapshot, session: SessionSnapsho
 
 export const EpayHeaderActions: SlotComponent<EpayHeaderActionsProps> = (props) => {
   const location = props.useLocation()
-  const onPage = location.route
-    ? location.route === "epay"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onPage = isRouteActive(location, "epay", props.pluginId)
   return onPage ? <EpayHeaderRefresh {...props} /> : null
 }
 

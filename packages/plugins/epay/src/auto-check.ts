@@ -1,11 +1,15 @@
-import { getSlice, type SchoolProvider, type SessionSnapshot } from "@orahako/academic-sdk"
+import {
+  getSlice,
+  type EpaySessionStatus,
+  type QuerySnapshot,
+  type SchoolProvider,
+  type SessionSnapshot,
+} from "@orahako/academic-sdk"
 import type { ObservableSource } from "@orahako/sdk"
 import type { EpaySettingsStoreInstance } from "./store"
 
 /** Minimum interval between automatic unpaid-fee checks per account: 3 hours. */
 export const MIN_EPAY_CHECK_INTERVAL_MS = 3 * 3600 * 1000
-
-const IN_FLIGHT_BY_STORE = new WeakMap<EpaySettingsStoreInstance, Map<string, string | null>>()
 
 export interface EpayCheckResult {
   readonly hasUnpaid: boolean
@@ -14,8 +18,7 @@ export interface EpayCheckResult {
 }
 
 export interface EpayProviderLookup {
-  getSnapshot?: () => { readonly provider: SchoolProvider | null }
-  getActive?: () => SchoolProvider
+  getSnapshot(): { readonly provider: SchoolProvider | null }
 }
 
 export interface EpaySessionLookup {
@@ -53,58 +56,46 @@ export interface EpayAutoCheckOptions {
   readonly session: EpaySessionLookup
   readonly provider: EpayProviderLookup
   readonly store: EpaySettingsStoreInstance
-  readonly inFlight?: Map<string, string | null>
+  readonly epaySource?: ObservableSource<QuerySnapshot<EpaySessionStatus>>
+  readonly inFlight: Map<string, string | null>
   readonly minIntervalMs?: number
   readonly now?: () => number
   readonly isDisposed?: () => boolean
 }
 
-function getInFlightMap(
-  store: EpaySettingsStoreInstance,
-  explicit?: Map<string, string | null>
-): Map<string, string | null> {
-  if (explicit) return explicit
-  const existing = IN_FLIGHT_BY_STORE.get(store)
-  if (existing) return existing
-  const created = new Map<string, string | null>()
-  IN_FLIGHT_BY_STORE.set(store, created)
-  return created
-}
-
-function resolveActiveProvider(provider: EpayProviderLookup): SchoolProvider | null {
-  if (typeof provider.getSnapshot === "function") {
-    return provider.getSnapshot().provider
-  }
-  if (typeof provider.getActive === "function") {
-    try {
-      return provider.getActive()
-    } catch {
-      return null
+async function ensureStoreHydrated(
+  hydrated: ObservableSource<boolean>,
+  isDisposed?: () => boolean
+): Promise<boolean> {
+  if (isDisposed?.()) return false
+  if (hydrated.getSnapshot()) return true
+  return await new Promise<boolean>((resolve) => {
+    let settled = false
+    const finish = (value: boolean) => {
+      if (settled) return
+      settled = true
+      unsubscribe()
+      resolve(value)
     }
-  }
-  return null
-}
-
-async function ensureStoreHydrated(hydrated: ObservableSource<boolean>): Promise<void> {
-  if (hydrated.getSnapshot()) return
-  await new Promise<void>((resolve) => {
     const unsubscribe = hydrated.subscribe(() => {
-      if (hydrated.getSnapshot()) {
-        unsubscribe()
-        resolve()
+      if (isDisposed?.()) {
+        finish(false)
+      } else if (hydrated.getSnapshot()) {
+        finish(true)
       }
     })
-    if (hydrated.getSnapshot()) {
-      unsubscribe()
-      resolve()
+    if (isDisposed?.()) {
+      finish(false)
+    } else if (hydrated.getSnapshot()) {
+      finish(true)
     }
   })
 }
 
 /**
  * Triggers a rate-limited automatic unpaid-fee check against the active school provider's
- * `epay` slice, reading and persisting per-account cooldown timestamps on the plugin's
- * scoped `epaySettingsStore`.
+ * `epay` slice (preferring the shared `ctx.query` source when provided), reading and
+ * persisting per-account cooldown timestamps on the plugin's scoped `epaySettingsStore`.
  */
 export async function runEpayAutoCheck(
   options: EpayAutoCheckOptions
@@ -113,13 +104,16 @@ export async function runEpayAutoCheck(
     session,
     provider,
     store,
+    epaySource,
+    inFlight: checkingAccounts,
     minIntervalMs = MIN_EPAY_CHECK_INTERVAL_MS,
     now = Date.now,
     isDisposed,
   } = options
 
   if (!store.hydrated.getSnapshot()) {
-    await ensureStoreHydrated(store.hydrated)
+    const hydratedOk = await ensureStoreHydrated(store.hydrated, isDisposed)
+    if (!hydratedOk) return null
   }
   if (isDisposed?.()) return null
 
@@ -131,22 +125,23 @@ export async function runEpayAutoCheck(
   const { username, credential } = initialAuth
   if (!username || !credential) return null
 
-  const checkingAccounts = getInFlightMap(store, options.inFlight)
   if (checkingAccounts.get(username) === credential) return null
 
   const account = settings.accountSettings[username]
   const lastCheckedAt = account?.lastCheckedAt ?? 0
   if (now() - lastCheckedAt < minIntervalMs) return null
 
-  const activeProvider = resolveActiveProvider(provider)
+  const activeProvider = provider.getSnapshot().provider
   const epaySlice = getSlice(activeProvider, "epay")
   if (!epaySlice) return null
 
   checkingAccounts.set(username, credential)
 
   try {
-    const status = await epaySlice.fetchPayments()
-    if (isDisposed?.()) return null
+    const status = epaySource
+      ? await epaySource.getSnapshot().refresh()
+      : await epaySlice.fetchPayments()
+    if (isDisposed?.() || !status) return null
 
     const currentAuth = session.getSnapshot()
     if (

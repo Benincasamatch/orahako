@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { hasSlice, supportsPlugin, type ProviderRuntimeSnapshot } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
 } from "@orahako/sdk"
 import { Button, FilterTrigger } from "@orahako/ui-primitives"
 import type { GradesDictionary } from "./dictionary"
@@ -33,9 +34,7 @@ export const GradesHeaderActions: SlotComponent<GradesHeaderActionsProps> = (pro
   const term = props.useStore((state) => state.term)
   const sortMode = props.useStore((state) => state.sortMode)
 
-  const onGradesPage = location.route
-    ? location.route === "grades"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onGradesPage = isRouteActive(location, "grades", props.pluginId)
   if (
     !onGradesPage ||
     !hasSlice(provider, "grades") ||

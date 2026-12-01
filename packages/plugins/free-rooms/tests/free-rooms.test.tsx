@@ -804,7 +804,7 @@ describe("@orahako/plugin-free-rooms export discipline, scanning & UI integratio
     expect(dom.container.textContent).toContain("先选择一栋教学楼")
 
     const viewStore = pageEntry.store as FreeRoomsViewStoreInstance
-    const injected = pageEntry.inject!(runtime.context) as FreeRoomsPageInject
+    const injected = pageEntry.inject!() as FreeRoomsPageInject
 
     // Select custom slot Week 3 Mon Sec 1-2 and choose building b1
     await act(async () => {

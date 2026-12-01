@@ -245,7 +245,8 @@ export const freeRoomsPlugin = definePlugin({
           slice: "schoolSchedule",
           params: [code, undefined],
           releaseOnInactive: true,
-          enabled: isFreeRoomsEnabled,
+          enabled: () =>
+            isFreeRoomsEnabled() && scanner.state.getSnapshot().schedulesByRoom[code] === undefined,
           fetcher: (activeProvider) =>
             requireSlice(activeProvider, "schoolSchedule").getSchoolClassroomSchedule(code),
         })

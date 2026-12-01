@@ -46,7 +46,6 @@ import {
   type AppearanceStoreState,
   type BackgroundStyle,
   type CardStyle,
-  type ColorMode,
 } from "./store"
 
 export {
@@ -73,7 +72,6 @@ export {
   type AppNavContribution,
   type BackgroundStyle,
   type CardStyle,
-  type ColorMode,
   type ResolvedShellChrome,
   type ShellMobileTab,
   type ShellSidebarGroup,
@@ -91,11 +89,6 @@ const STATIC_PREFERENCE_SOURCE: ObservableSource<PluginHostPreferenceSnapshot> =
   subscribe: () => () => {},
 }
 
-const STATIC_NULL_APPEARANCE_SOURCE: ObservableSource<AppearanceSnapshot | null> = {
-  getSnapshot: () => null,
-  subscribe: () => () => {},
-}
-
 export interface ShellPluginConfig {
   readonly appName?: string
   readonly appNameEn?: string
@@ -110,13 +103,33 @@ export const manifest: PluginManifest = {
   kind: "shell",
   entry: "index.js",
   required: true,
-  inject: ["ui", "slots", "router", "navigation", "i18n", "storage", "native", "packageRuntime"],
+  inject: [
+    "ui",
+    "slots",
+    "router",
+    "navigation",
+    "i18n",
+    "storage",
+    "native",
+    "packageRuntime",
+    "appearance",
+  ],
 }
 
 export const uiShellPlugin = definePlugin<
-  readonly ["ui", "slots", "router", "navigation", "i18n", "storage", "native", "packageRuntime"],
+  readonly [
+    "ui",
+    "slots",
+    "router",
+    "navigation",
+    "i18n",
+    "storage",
+    "native",
+    "packageRuntime",
+    "appearance",
+  ],
   ShellPluginConfig,
-  readonly ["appearance", "haptics"]
+  readonly ["haptics"]
 >({
   manifest,
   inject: [
@@ -128,8 +141,9 @@ export const uiShellPlugin = definePlugin<
     "storage",
     "native",
     "packageRuntime",
+    "appearance",
   ] as const,
-  optionalInject: ["appearance", "haptics"] as const,
+  optionalInject: ["haptics"] as const,
   configSchema: {
     type: "object",
     properties: {
@@ -145,10 +159,12 @@ export const uiShellPlugin = definePlugin<
     const store = appearanceStore.create(ctx.storage)
     const media = new BackgroundMediaController({
       isNative: () => ctx.native.isNative,
+      ...(ctx.storage.mediaFs ? { nativeFs: ctx.storage.mediaFs } : {}),
     })
     const pullRefreshMedia = new BackgroundMediaController({
       isNative: () => ctx.native.isNative,
       fileKey: "pull-refresh-indicator",
+      ...(ctx.storage.mediaFs ? { nativeFs: ctx.storage.mediaFs } : {}),
     })
 
     const syncPullRefreshAppearance = (): void => {
@@ -181,15 +197,10 @@ export const uiShellPlugin = definePlugin<
     void pullRefreshMedia.syncToken(lastPullRefreshImage)
     syncPullRefreshAppearance()
 
-    const appearanceSource: ObservableSource<AppearanceSnapshot | null> =
-      ctx.appearance?.state ?? STATIC_NULL_APPEARANCE_SOURCE
+    const appearanceSource: ObservableSource<AppearanceSnapshot> = ctx.appearance.state
 
     const setColorMode = (colorMode: AppearanceColorMode): void => {
-      if (ctx.appearance) {
-        ctx.appearance.setColorMode(colorMode)
-      } else {
-        store.actions.setColorMode(colorMode)
-      }
+      ctx.appearance.setColorMode(colorMode)
     }
 
     const resolveStartupPage = (): string =>
@@ -472,8 +483,8 @@ export const uiShellPlugin = definePlugin<
       PullRefreshPage
     )
 
-    ctx.slots.inject("settings.appearance", (slotCtx) =>
-      slotCtx.slots.register(
+    ctx.slots.inject("settings.appearance", () =>
+      ctx.slots.register(
         {
           id: "shell-appearance-controls",
           slot: "settings.appearance",

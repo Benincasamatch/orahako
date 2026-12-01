@@ -795,7 +795,7 @@ describe("@orahako/plugin-evaluation", () => {
     })
 
     // Exercise fetchDetail, calculateScore, and submitEvaluation via page inject contract
-    const injected = evalPage.inject!(runtime.context) as EvaluationPageInject
+    const injected = evalPage.inject!() as EvaluationPageInject
     const detail = await injected.fetchDetail({
       groupNo: "GRP-2",
       evalType: "02",

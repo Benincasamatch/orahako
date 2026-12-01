@@ -2,14 +2,12 @@ import { defineStore, type PullRefreshIndicatorMode } from "@orahako/sdk"
 
 export type CardStyle = "solid" | "translucent" | "glass"
 export type BackgroundStyle = "overlay" | "blur-overlay"
-export type ColorMode = "light" | "dark" | "system"
 
 export const DEFAULT_SIDEBAR_WIDTH = 288
 export const MIN_SIDEBAR_WIDTH = 208
 export const MAX_SIDEBAR_WIDTH = 384
 
 export interface AppearanceStoreState {
-  readonly colorMode: ColorMode
   readonly backgroundImage: string
   readonly backgroundStyle: BackgroundStyle
   readonly backgroundOverlayOpacity: number
@@ -57,7 +55,6 @@ export function buildCardStyleCss(cardStyle: CardStyle, cardOpacity: number): st
 
 export const appearanceStore = defineStore({
   init: (): AppearanceStoreState => ({
-    colorMode: "system",
     backgroundImage: "",
     backgroundStyle: "overlay",
     backgroundOverlayOpacity: 75,
@@ -74,9 +71,6 @@ export const appearanceStore = defineStore({
     version: 1,
   },
   actions: {
-    setColorMode(ctx, colorMode: ColorMode) {
-      ctx.set((prev) => ({ ...prev, colorMode }))
-    },
     setBackgroundImage(ctx, backgroundImage: string) {
       ctx.set((prev) => ({ ...prev, backgroundImage }))
     },

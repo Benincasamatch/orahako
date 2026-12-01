@@ -364,11 +364,11 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
     await vi.waitFor(() => {
       expect(harness.getPollingConfig()).toMatchObject({
         taskId: "handler-a",
-        pluginId: "orahako.provider.campus-a",
+        pluginId: "campus-a.provider",
         intervalMinutes: 45,
         payload: expect.objectContaining({
           providerId: "campus-a",
-          castgc: "initial-token",
+          authToken: "initial-token",
           watchAlpha: true,
           watchBeta: true,
           notifyNetworkError: true,
@@ -378,7 +378,7 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
     expect(harness.getRunNowCalls()).toBeGreaterThanOrEqual(1)
     expect(harness.invoke).toHaveBeenCalledWith(BACKGROUND_TASKS_CAPABILITY, "runNow", {
       taskId: "handler-a",
-      pluginId: "orahako.provider.campus-a",
+      pluginId: "campus-a.provider",
     })
 
     // Render settings category & debug panel cleanly via ContributionOutlet
@@ -394,11 +394,12 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
     )
     expect(debugHtml).toContain("feed-alpha")
 
-    // Disabling feed-alpha triggers onDisableAlpha and clears widgets
+    // Disabling feed-alpha triggers onDisableAlpha without clearing unrelated widgets
+    const widgetClearCallsBeforeDisable = harness.getWidgetClearCalls()
     store.actions.setChannelEnabled("feed-alpha", false)
     expect(onDisableAlpha).toHaveBeenCalledTimes(1)
     expect(onEnableAlpha).toHaveBeenCalledTimes(1)
-    expect(harness.getWidgetClearCalls()).toBeGreaterThanOrEqual(1)
+    expect(harness.getWidgetClearCalls()).toBe(widgetClearCallsBeforeDisable)
 
     await vi.waitFor(() => {
       expect(harness.getPollingConfig()).toMatchObject({
@@ -431,12 +432,13 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
       expect(harness.getPollingConfig()).toMatchObject({
         taskId: "handler-a",
         payload: expect.objectContaining({
-          castgc: "renewed-token",
+          authToken: "renewed-token",
         }),
       })
     })
 
-    // Switching provider triggers onDisable/onEnable on previously active channels and switches handlerId
+    // Switching provider triggers onDisable/onEnable on previously active channels, clears widgets, and switches handlerId
+    const widgetClearCallsBeforeSwitch = harness.getWidgetClearCalls()
     session.setCredential({
       schoolId: "campus-b",
       credential: "ticket-b",
@@ -446,10 +448,11 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
     await providerRuntime.initialize()
 
     expect(onDisableBeta).toHaveBeenCalled()
+    expect(harness.getWidgetClearCalls()).toBeGreaterThan(widgetClearCallsBeforeSwitch)
     await vi.waitFor(() => {
       expect(harness.getPollingConfig()).toMatchObject({
         taskId: "handler-b",
-        pluginId: "orahako.provider.campus-b",
+        pluginId: "campus-b.provider",
         payload: expect.objectContaining({
           providerId: "campus-b",
           watchAlpha: true,
@@ -460,7 +463,7 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
 
     expect(harness.invoke).toHaveBeenCalledWith(BACKGROUND_TASKS_CAPABILITY, "unregister", {
       taskId: "handler-a",
-      pluginId: "orahako.provider.campus-a",
+      pluginId: "campus-a.provider",
     })
 
     // Token lookup finishing AFTER logout cannot resurrect polling

@@ -298,7 +298,6 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
   }
 
   async function handleOpenGradeDetail(grade: Grade): Promise<void> {
-    props.performHaptic("tap")
     setSelectedGrade(grade)
     setDetailOpen(true)
     setStatsResult(null)

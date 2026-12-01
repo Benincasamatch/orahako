@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react"
 import { ChevronRight, Puzzle, Settings } from "lucide-react"
 import {
   Avatar,
@@ -6,6 +5,7 @@ import {
   AvatarImage,
   GroupedList,
   GroupedListIcon,
+  handleSpaClick,
   SettingsSection,
 } from "@orahako/ui-primitives"
 import type {
@@ -64,21 +64,6 @@ export type MePageProps = DerivedComponentProps<
   ProfileStoreInstance,
   MePageInject
 >
-
-function handleSpaClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void): void {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  navigate()
-}
 
 function LinkCard({ items }: { readonly items: readonly ProfileNavItem[] }) {
   return (

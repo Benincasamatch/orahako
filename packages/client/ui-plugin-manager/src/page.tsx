@@ -14,6 +14,7 @@ import {
   type MarketplaceIndex,
   type MarketplacePlugin,
   type ObservableSource,
+  type PluginEnvironmentSnapshot,
   type PluginFormFactor,
   type PluginHostPreferenceSnapshot,
   type PluginKind,
@@ -53,11 +54,6 @@ import type { PluginManagerPreferencesStore } from "./store"
 
 const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
-export interface OptionalProviderSnapshot {
-  readonly schoolId: string | null
-  readonly supportedPlugins?: readonly string[]
-}
-
 export interface PluginsPageInject {
   readonly enablePlugin: (id: string) => Promise<void>
   readonly disablePlugin: (id: string) => void
@@ -93,7 +89,7 @@ export interface PluginsPageInject {
   readonly hooks: {
     readonly states: ObservableSource<readonly PluginManagerState[]>
     readonly ui: ObservableSource<PluginUIServiceSnapshot>
-    readonly provider: ObservableSource<OptionalProviderSnapshot>
+    readonly environment: ObservableSource<PluginEnvironmentSnapshot>
     readonly preference: ObservableSource<PluginHostPreferenceSnapshot>
     /** Plugin ids with an install in flight, owned by the host so it survives remounts. */
     readonly installing: ObservableSource<readonly string[]>
@@ -131,6 +127,7 @@ const CATEGORY_LABEL_KEYS: Readonly<
   campus: "category.campus",
   toybox: "category.toybox",
   academic: "category.academic",
+  general: "category.general",
   provider: "category.provider",
   system: "category.system",
 }
@@ -197,13 +194,13 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     registerPullRefresh,
     useStates,
     useUi,
-    useProvider,
+    useEnvironment,
     usePreference,
   } = props
 
   const states = useStates()
   const uiSnapshot = useUi()
-  const providerInfo = useProvider()
+  const environment = useEnvironment()
   const preference = usePreference()
   const autoCheckUpdates = useStore((s) => s.autoCheckUpdates)
   const lastUpdateCheck = useStore((s) => s.lastUpdateCheck)
@@ -381,7 +378,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         ...(state.manifest.required !== undefined ? { required: state.manifest.required } : {}),
         source,
         protected: isProtected(state.manifest.id),
-        supported: isSupportedFeature(providerInfo.supportedPlugins, state.manifest),
+        supported: isSupportedFeature(environment.supportedPlugins, state.manifest),
         status: state.status,
         ...(error !== undefined ? { error } : {}),
       }
@@ -406,7 +403,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         ...(pkg.manifest.required !== undefined ? { required: pkg.manifest.required } : {}),
         source: "external",
         protected: isProtected(pkg.manifest.id),
-        supported: isSupportedFeature(providerInfo.supportedPlugins, pkg.manifest),
+        supported: isSupportedFeature(environment.supportedPlugins, pkg.manifest),
         status: error ? "failed" : "disabled",
         ...(error !== undefined ? { error } : {}),
       }
@@ -448,7 +445,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     market?.index.bundles?.filter(
       (bundle) =>
         bundle.schoolId === "*" ||
-        (providerInfo.schoolId !== null && bundle.schoolId === providerInfo.schoolId)
+        (environment.scopeId !== null && bundle.schoolId === environment.scopeId)
     ) ?? []
 
   const lastCheckText =

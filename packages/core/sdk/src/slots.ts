@@ -1,4 +1,3 @@
-import type { Context } from "@cordisjs/core"
 import type { ReactNode } from "react"
 import type { PluginLocale, Translator } from "./i18n"
 import type { ObservableSource } from "./observable"
@@ -199,12 +198,12 @@ export interface SlotContribution {
   readonly dictionary?: unknown
   readonly children?: ChildrenSpec
   readonly store?: unknown
-  readonly inject?: (ctx: Context) => unknown
+  readonly inject?: () => unknown
   readonly component: SlotComponent<never>
   readonly generation: number
 }
 
-export type SlotInjectCallback = (ctx: Context) => void | (() => void)
+export type SlotInjectCallback = () => void | (() => void)
 
 export interface PluginSlotService {
   /**
@@ -214,6 +213,7 @@ export interface PluginSlotService {
    */
   readonly state: ObservableSource<PluginSlotRegistrySnapshot>
   getSnapshot(): PluginSlotRegistrySnapshot
+  hasDeclaration?(slotName: SlotName): boolean
   subscribe(listener: () => void): () => void
   register<
     S extends SlotName,

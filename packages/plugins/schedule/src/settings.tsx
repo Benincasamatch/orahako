@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
 import { toast } from "sonner"
 import {
   AlarmClock,
@@ -112,6 +112,7 @@ function ScheduleWidgetPinCard({
   previewSrc,
   t,
   onRequestPin,
+  onPinUnsupported,
 }: {
   readonly widgetId: ScheduleWidgetId
   readonly name: string
@@ -119,6 +120,7 @@ function ScheduleWidgetPinCard({
   readonly previewSrc: string
   readonly t: Translator<ScheduleDictionary>
   readonly onRequestPin: (widget: ScheduleWidgetId) => Promise<boolean>
+  readonly onPinUnsupported: () => void
 }): ReactNode {
   const [adding, setAdding] = useState(false)
 
@@ -131,12 +133,7 @@ function ScheduleWidgetPinCard({
       toast.success(t("desktopWidgets.added"))
     } else {
       toast.info(t("desktopWidgets.unsupported"))
-      if (typeof document !== "undefined") {
-        document.getElementById("widget-manual-guide")?.scrollIntoView?.({
-          behavior: "smooth",
-          block: "start",
-        })
-      }
+      onPinUnsupported()
     }
   }
 
@@ -176,7 +173,21 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
   const syncReminderHours = useStore((s) => s.widgetSyncReminderHours)
   const showNextDaySchedule = useStore((s) => s.widgetShowNextDaySchedule)
   const [addWidgetsOpen, setAddWidgetsOpen] = useState(location.params.expand === "add")
+  const [scrollManualGuideToken, setScrollManualGuideToken] = useState(0)
+  const manualGuideRef = useRef<HTMLDivElement>(null)
   const autoExpandAddWidgets = location.params.expand === "add"
+
+  const scrollToManualGuide = useCallback((): void => {
+    setScrollManualGuideToken((count) => count + 1)
+  }, [])
+
+  useEffect(() => {
+    if (scrollManualGuideToken === 0) return
+    manualGuideRef.current?.scrollIntoView?.({
+      behavior: "smooth",
+      block: "start",
+    })
+  }, [scrollManualGuideToken])
 
   useEffect(() => {
     if (autoExpandAddWidgets) setAddWidgetsOpen(true)
@@ -209,7 +220,7 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
     t("desktopWidgets.manualStep4"),
   ]
   const widgetSettingsNode = renderSlot("settings.widgets")
-  const addWidgetNodes = renderSlot("settings.widgets.add")
+  const addWidgetNodes = renderSlot("settings.widgets.add", { scrollToManualGuide })
 
   return (
     <div className="flex flex-col gap-6" data-schedule-widgets-category="">
@@ -272,6 +283,7 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
                     previewSrc={props.previewSrc}
                     t={t}
                     onRequestPin={props.requestPinWidget}
+                    onPinUnsupported={scrollToManualGuide}
                   />
                   <ScheduleWidgetPinCard
                     widgetId="tomorrow"
@@ -280,12 +292,13 @@ export const ScheduleWidgetsCategoryPanel: SlotComponent<ScheduleWidgetsCategory
                     previewSrc={props.previewSrc}
                     t={t}
                     onRequestPin={props.requestPinWidget}
+                    onPinUnsupported={scrollToManualGuide}
                   />
                   {addWidgetNodes}
                 </section>
 
                 <div
-                  id="widget-manual-guide"
+                  ref={manualGuideRef}
                   className="flex scroll-mt-20 flex-col gap-4 rounded-2xl bg-muted/45 p-4"
                 >
                   <div className="flex flex-col gap-0.5">

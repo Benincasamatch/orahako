@@ -7,11 +7,12 @@ import {
   type ProviderRuntimeSnapshot,
   type QuerySnapshot,
 } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
 } from "@orahako/sdk"
 import {
   Badge,
@@ -48,9 +49,7 @@ export type EvaluationHeaderActionsProps = DerivedComponentProps<
 export const EvaluationHeaderActions: SlotComponent<EvaluationHeaderActionsProps> = (props) => {
   const location = props.useLocation()
   const provider = props.useProvider((snapshot) => snapshot.provider)
-  const onEvaluationPage = location.route
-    ? location.route === "evaluation"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onEvaluationPage = isRouteActive(location, "evaluation", props.pluginId)
   if (
     !onEvaluationPage ||
     !hasSlice(provider, "evaluation") ||

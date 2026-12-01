@@ -8,11 +8,12 @@ import {
   type QuerySnapshot,
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
 } from "@orahako/sdk"
 import {
   Alert,
@@ -73,9 +74,7 @@ function canQueryEcard(provider: ProviderRuntimeSnapshot, session: SessionSnapsh
 
 export const EcardHeaderActions: SlotComponent<EcardHeaderActionsProps> = (props) => {
   const location = props.useLocation()
-  const onPage = location.route
-    ? location.route === "ecard"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onPage = isRouteActive(location, "ecard", props.pluginId)
   return onPage ? <EcardHeaderRefresh {...props} /> : null
 }
 

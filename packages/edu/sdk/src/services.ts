@@ -16,6 +16,10 @@ import type { AcademicSliceKey, SchoolProvider } from "./slices"
 
 export type { CookieJar } from "@orahako/sdk"
 
+export const WIDGETS_EXAM_CAPABILITY = "widgets.exam@1"
+export const REMEMBERED_USERNAME_ARTIFACT = "remembered-username"
+export const REMEMBERED_PASSWORD_ARTIFACT = "remembered-password"
+
 export type ProviderFactory = (ctx: Context) => SchoolProvider
 
 export interface ProviderRegistryService {

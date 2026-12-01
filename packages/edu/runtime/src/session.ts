@@ -189,8 +189,9 @@ export class ScopedSessionService implements SessionService {
     this.hydrated = this.hydrate()
   }
 
-  dispose(): void {
+  dispose(): Promise<void> {
     this.disposed = true
+    return Promise.allSettled([this.metaWriteTail, this.secretsWriteTail]).then(() => undefined)
   }
 
   getSnapshot = (): SessionSnapshot => {

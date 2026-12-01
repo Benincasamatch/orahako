@@ -1,4 +1,3 @@
-import type { Context } from "@cordisjs/core"
 import type { ObservableSource } from "./observable"
 import type { ChildrenSpec, DerivedComponentProps, SlotComponent, ValidInject } from "./slots"
 import type { PluginIcon } from "./ui"
@@ -37,7 +36,7 @@ export interface PluginSettingsCategory {
   readonly dictionary?: unknown
   readonly children?: ChildrenSpec
   readonly store?: unknown
-  readonly inject?: (ctx: Context) => unknown
+  readonly inject?: () => unknown
   readonly component: SlotComponent<never>
 }
 

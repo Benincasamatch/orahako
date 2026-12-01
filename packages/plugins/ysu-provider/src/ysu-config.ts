@@ -54,6 +54,7 @@ export const YSU_SCHEDULE_RULES: AcademicScheduleRules = {
   lunchAfter: 4,
   dinnerAfter: 8,
 }
+export const YSU_PROVIDER_PLUGIN_ID = "ysu.provider"
 export const YSU_SESSION_ARTIFACT_JWXT = "jwxtSession"
 export const YSU_SESSION_ARTIFACT_MOBILE = "mobileSession"
 export const YSU_SECURE_KEY_CAS_TGC = "casTgc"

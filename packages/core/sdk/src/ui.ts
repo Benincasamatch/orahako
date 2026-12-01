@@ -1,4 +1,3 @@
-import type { Context } from "@cordisjs/core"
 import type { ComponentType, ReactNode } from "react"
 import type { ObservableSource } from "./observable"
 import type { ChildrenSpec, DerivedComponentProps, SlotComponent, ValidInject } from "./slots"
@@ -69,7 +68,7 @@ export interface PluginPageContribution {
   readonly dictionary?: unknown
   readonly children?: ChildrenSpec
   readonly store?: unknown
-  readonly inject?: (ctx: Context) => unknown
+  readonly inject?: () => unknown
   readonly pullRefresh?: PagePullRefresh
   readonly component: SlotComponent<never>
   readonly generation: number
@@ -182,7 +181,7 @@ export interface PluginShellContribution {
   readonly dictionary?: unknown
   readonly children?: ChildrenSpec
   readonly store?: unknown
-  readonly inject?: (ctx: Context) => unknown
+  readonly inject?: () => unknown
   readonly component: SlotComponent<never>
   readonly generation: number
 }

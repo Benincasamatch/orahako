@@ -151,16 +151,37 @@ export function findAvailableUpdates(
   })
 }
 
-export function loadCachedPluginMarket(indexUrl: string): PluginMarketResult | undefined {
+export interface MarketCacheStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+export interface LoadPluginMarketOptions {
+  readonly cache?: MarketCacheStorage | null
+}
+
+function defaultMarketCache(): MarketCacheStorage | undefined {
+  return typeof globalThis.localStorage !== "undefined" ? globalThis.localStorage : undefined
+}
+
+export function loadCachedPluginMarket(
+  indexUrl: string,
+  cache: MarketCacheStorage | null | undefined = defaultMarketCache()
+): PluginMarketResult | undefined {
+  if (!cache) return undefined
   try {
-    const cached = localStorage.getItem(`${MARKET_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`)
+    const cached = cache.getItem(`${MARKET_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`)
     return cached ? { index: validateMarketplaceIndex(JSON.parse(cached)), stale: true } : undefined
   } catch {
     return undefined
   }
 }
 
-export async function loadPluginMarket(indexUrl: string): Promise<PluginMarketResult> {
+export async function loadPluginMarket(
+  indexUrl: string,
+  options: LoadPluginMarketOptions = {}
+): Promise<PluginMarketResult> {
+  const cache = options.cache === undefined ? defaultMarketCache() : options.cache
   const candidates = resolveMarketUrls(indexUrl)
   let lastError: unknown
   for (const candidateUrl of candidates) {
@@ -168,24 +189,28 @@ export async function loadPluginMarket(indexUrl: string): Promise<PluginMarketRe
       const response = await fetch(candidateUrl, { cache: "no-store" })
       if (!response.ok) throw new Error(`Plugin market returned HTTP ${response.status}`)
       const index = validateMarketplaceIndex(await response.json())
-      try {
-        localStorage.setItem(
-          `${MARKET_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`,
-          JSON.stringify(index)
-        )
-      } catch {
-        // A fresh index remains usable when persistent storage is unavailable.
+      if (cache) {
+        try {
+          cache.setItem(
+            `${MARKET_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`,
+            JSON.stringify(index)
+          )
+        } catch {
+          // A fresh index remains usable when persistent storage is unavailable.
+        }
       }
       return { index, stale: false }
     } catch (error) {
       lastError = error
     }
   }
-  try {
-    const cached = localStorage.getItem(`${MARKET_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`)
-    if (cached) return { index: validateMarketplaceIndex(JSON.parse(cached)), stale: true }
-  } catch {
-    // Fall through to the network error when no valid cache exists.
+  if (cache) {
+    try {
+      const cached = cache.getItem(`${MARKET_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`)
+      if (cached) return { index: validateMarketplaceIndex(JSON.parse(cached)), stale: true }
+    } catch {
+      // Fall through to the network error when no valid cache exists.
+    }
   }
   throw lastError
 }

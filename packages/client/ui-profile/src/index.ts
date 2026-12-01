@@ -104,6 +104,7 @@ export const uiProfilePlugin = definePlugin<
     const store = profileStore.create(ctx.storage)
     const media = new AvatarMediaController({
       isNative: () => ctx.native.isNative,
+      ...(ctx.storage.mediaFs ? { nativeFs: ctx.storage.mediaFs } : {}),
     })
     ctx.set("profile", { avatarUrl: media.urlSource })
 
@@ -334,8 +335,8 @@ export const uiProfilePlugin = definePlugin<
       DebugPage
     )
 
-    ctx.slots.inject("shell.sidebar.footer", (slotCtx) =>
-      slotCtx.slots.register(
+    ctx.slots.inject("shell.sidebar.footer", () =>
+      ctx.slots.register(
         {
           id: "profile-sidebar-footer",
           slot: "shell.sidebar.footer",
@@ -362,8 +363,8 @@ export const uiProfilePlugin = definePlugin<
       )
     )
 
-    ctx.slots.inject("settings.appearance", (slotCtx) =>
-      slotCtx.slots.register(
+    ctx.slots.inject("settings.appearance", () =>
+      ctx.slots.register(
         {
           id: "profile-appearance-avatar",
           slot: "settings.appearance",

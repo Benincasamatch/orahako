@@ -77,6 +77,7 @@ export const pluginsDictionary = defineDictionary({
     category: {
       provider: "提供商",
       academic: "教务",
+      general: "功能",
       campus: "校园生活",
       toybox: "玩具箱",
       system: "系统",
@@ -162,6 +163,7 @@ export const pluginsDictionary = defineDictionary({
     category: {
       provider: "Providers",
       academic: "Academic",
+      general: "Features",
       campus: "Campus Life",
       toybox: "Toybox",
       system: "System",

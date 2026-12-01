@@ -216,7 +216,7 @@ export const YSU_BACKGROUND_WORKER_SCRIPT = `(function () {
   }
 
   globalThis.__orahakoBackgroundTask = async function (ctx, payload) {
-    var castgc = String((payload && payload.castgc) || '').trim();
+    var castgc = String((payload && payload.authToken) || '').trim();
     var serverConfig = payload && payload.serverConfig;
     if (!castgc || !serverConfig) return 'skipped';
 

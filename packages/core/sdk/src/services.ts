@@ -3,6 +3,7 @@ import type { HttpRequest, HttpResponse, PluginHttpService } from "./http"
 import type { PluginI18nService } from "./i18n"
 import type { PluginManifest } from "./manifest"
 import type { MarketplaceIndex } from "./market"
+import type { LocalMediaNativeFs } from "./media"
 import type { PluginHapticsService, PluginNativeService } from "./native"
 import type { PluginNavigationService } from "./navigation"
 import type { ObservableSource } from "./observable"
@@ -22,6 +23,8 @@ export interface PluginKeyValueStorage {
 export interface PluginStorageService {
   readonly local: PluginKeyValueStorage
   readonly secure: PluginKeyValueStorage
+  /** Optional host-provided native filesystem adapter for binary media storage. */
+  readonly mediaFs?: LocalMediaNativeFs
 }
 
 export interface PluginAssetService {
@@ -72,8 +75,19 @@ export interface PluginManagerState {
   readonly error?: string
 }
 
+export interface PluginEnvironmentSnapshot {
+  /** Active host/domain scope id (e.g. a school id in academic apps) for bundle matching. */
+  readonly scopeId: string | null
+  /** Optional allowlist of supported feature plugin ids; undefined allows all plugins. */
+  readonly supportedPlugins?: readonly string[]
+}
+
 export interface PluginManagerService {
   readonly state: ObservableSource<readonly PluginManagerState[]>
+  /** Optional host-managed environment context (e.g. active provider scope & support allowlist). */
+  readonly environment?: ObservableSource<PluginEnvironmentSnapshot>
+  /** Updates the shared environment snapshot and returns a disposer that resets it when still active. */
+  setEnvironment?(snapshot: PluginEnvironmentSnapshot): () => void
   enable(id: string): Promise<void>
   /** Policy-only stop; unlike disable(), this never changes user preferences. */
   suspend(id: string): void

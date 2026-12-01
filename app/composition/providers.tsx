@@ -63,7 +63,9 @@ export function AppComposition() {
       } catch (failure) {
         if (!cancelled) {
           await disposeInstance()
-          setError(failure instanceof Error ? failure.message : String(failure))
+          if (!cancelled) {
+            setError(failure instanceof Error ? failure.message : String(failure))
+          }
         }
       }
     }

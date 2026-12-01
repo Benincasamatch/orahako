@@ -291,6 +291,7 @@ interface AnyDescriptor {
 
 class QuerySourceHandle {
   readonly consumerId: string
+  readonly consumerFeatureKey: string
   readonly descriptorKey: string
   readonly handleKey: string
   readonly source: ObservableSource<QuerySnapshot<unknown>>
@@ -314,6 +315,7 @@ class QuerySourceHandle {
   ) {
     this.service = service
     this.consumerId = consumerId
+    this.consumerFeatureKey = `${consumerId}|${descriptor.feature}|${descriptor.slice ?? ""}`
     this.descriptorKey = descriptorKey
     this.handleKey = `${consumerId}|${descriptorKey}`
     this.descriptor = descriptor
@@ -665,10 +667,11 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
       fetcher: (provider) => descriptor.fetcher(provider),
     }
     const resolved = this.resolveIdentity(anyDesc)
+    const consumerFeatureKey = `${consumerId}|${anyDesc.feature}|${anyDesc.slice ?? ""}`
     const handleKey = `${consumerId}|${resolved.descriptorKey}`
     this.evictStaleState()
-    this.pruneConsumerHandles(consumerId, handleKey)
-    this.latestHandleKeys.set(consumerId, handleKey)
+    this.pruneConsumerHandles(consumerFeatureKey, handleKey)
+    this.latestHandleKeys.set(consumerFeatureKey, handleKey)
     const existing = this.handles.get(handleKey)
     if (existing) {
       existing.updateDescriptor(anyDesc)
@@ -759,9 +762,9 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     this.syncUpstreamSubscriptions()
     if (handle.descriptor.releaseOnInactive) {
       this.releaseHandle(handle)
-    } else if (this.latestHandleKeys.get(handle.consumerId) !== handle.handleKey) {
-      // The consumer has since bound a different descriptor (for example new
-      // params). Drop its superseded inactive handle instead of retaining it.
+    } else if (this.latestHandleKeys.get(handle.consumerFeatureKey) !== handle.handleKey) {
+      // The consumer has since bound a different descriptor for the same feature
+      // (for example new params). Drop its superseded inactive handle instead of retaining it.
       this.releaseHandle(handle)
     }
     this.recomputeActivity()
@@ -780,10 +783,10 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     record.inFlight = null
   }
 
-  private pruneConsumerHandles(consumerId: string, keepHandleKey: string): void {
+  private pruneConsumerHandles(consumerFeatureKey: string, keepHandleKey: string): void {
     for (const [handleKey, handle] of Array.from(this.handles)) {
       if (handleKey === keepHandleKey) continue
-      if (handle.consumerId !== consumerId) continue
+      if (handle.consumerFeatureKey !== consumerFeatureKey) continue
       if (handle.holderCount > 0) continue
       this.handles.delete(handleKey)
       this.releaseRecord(handle.currentRecord)

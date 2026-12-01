@@ -661,7 +661,8 @@ function normalizeLocalDateTime(value: string): string {
 
 function localDateTimeTimestamp(value: string): number | undefined {
   if (!value) return undefined
-  const timestamp = new Date(value).getTime()
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}+08:00`
+  const timestamp = new Date(normalized).getTime()
   return Number.isFinite(timestamp) ? timestamp : undefined
 }
 
@@ -673,10 +674,10 @@ function timeToMinute(value: string): number | undefined {
   return hour! * 60 + minute!
 }
 
-function formatDate(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, "0")
-  const d = String(date.getDate()).padStart(2, "0")
+function formatUtcDate(date: Date): string {
+  const y = date.getUTCFullYear()
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0")
+  const d = String(date.getUTCDate()).padStart(2, "0")
   return `${y}-${m}-${d}`
 }
 
@@ -685,15 +686,15 @@ function calculateWeekDates(
   weekday: number
 ): { weekStartDate?: string; weekEndDate?: string; weekDates?: string[] } {
   if (!date || weekday < 1 || weekday > 7) return {}
-  const base = new Date(date)
-  if (Number.isNaN(base.getTime())) return {}
-  const monday = new Date(base)
-  monday.setDate(base.getDate() - (weekday - 1))
-  const weekDates = Array.from({ length: 7 }, (_, idx) => {
-    const dt = new Date(monday)
-    dt.setDate(monday.getDate() + idx)
-    return formatDate(dt)
-  })
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
+  if (!match) return {}
+  const baseMs = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  if (Number.isNaN(baseMs)) return {}
+  const dayMs = 86_400_000
+  const mondayMs = baseMs - (weekday - 1) * dayMs
+  const weekDates = Array.from({ length: 7 }, (_, idx) =>
+    formatUtcDate(new Date(mondayMs + idx * dayMs))
+  )
   return {
     weekStartDate: weekDates[0],
     weekEndDate: weekDates[6],
@@ -957,7 +958,7 @@ function splitTerm(term: string): { xn: string; xq: string } {
 }
 
 function todayDate(): string {
-  return formatDate(new Date())
+  return formatUtcDate(new Date(Date.now() + 8 * 3600_000))
 }
 
 function combineTerm(raw: Record<string, unknown>): string {

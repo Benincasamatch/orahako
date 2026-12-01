@@ -581,9 +581,3 @@ export async function onNativeCapabilityEvent<T = Record<string, unknown>>(
     }
   })
 }
-
-if (isCapacitor()) {
-  void loadNativeCapabilities().catch(() => {
-    // Composition failures surface through explicit acquire/invoke calls.
-  })
-}

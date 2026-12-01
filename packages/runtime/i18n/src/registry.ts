@@ -78,28 +78,6 @@ function lookupTranslation(
   )
 }
 
-function readLocalStorageLocale(): PluginLocale | undefined {
-  try {
-    if (typeof localStorage !== "undefined") {
-      const stored = localStorage.getItem(I18N_SCOPED_STORAGE_KEY)
-      if (isPluginLocale(stored)) return stored
-    }
-  } catch {
-    // Ignore unavailable Web storage in restricted environments.
-  }
-  return undefined
-}
-
-function writeLocalStorageLocale(locale: PluginLocale): void {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(I18N_SCOPED_STORAGE_KEY, locale)
-    }
-  } catch {
-    // In-memory observable state remains authoritative when Web storage fails.
-  }
-}
-
 export class PluginI18nRegistry
   implements PluginI18nRegistryService, ScopedPluginService<PluginI18nService>
 {
@@ -108,15 +86,12 @@ export class PluginI18nRegistry
   private readonly revisionSource = createObservableSource<number>(0)
   private readonly translations = new Map<string, PluginTranslations[]>()
   private readonly baseTranslations?: PluginTranslations
-  private storage?: PluginKeyValueStorage
+  private readonly storage?: PluginKeyValueStorage
   private mutatedBeforeHydration = false
   private disposed = false
 
   constructor(options: PluginI18nRegistryOptions = {}) {
-    const initialLocale =
-      (options.storage === undefined ? readLocalStorageLocale() : undefined) ??
-      options.defaultLocale ??
-      "zh"
+    const initialLocale = options.defaultLocale ?? "zh"
     this.localeSource = createObservableSource<PluginLocale>(initialLocale)
     this.locale = {
       getSnapshot: this.localeSource.getSnapshot,
@@ -124,7 +99,8 @@ export class PluginI18nRegistry
     }
     this.baseTranslations = options.baseTranslations
     if (options.storage) {
-      this.attachStorage(options.storage)
+      this.storage = options.storage
+      this.hydrateFromStorage(options.storage)
     }
   }
 
@@ -145,13 +121,8 @@ export class PluginI18nRegistry
     }
   }
 
-  attachStorage(storage: PluginKeyValueStorage): void {
-    if (this.disposed || this.storage === storage) return
-    this.storage = storage
-    if (this.mutatedBeforeHydration) {
-      void storage.setItem(I18N_PLUGIN_STORAGE_KEY, this.getLocale()).catch(() => {})
-      return
-    }
+  private hydrateFromStorage(storage: PluginKeyValueStorage): void {
+    if (this.disposed) return
     void storage
       .getItem(I18N_PLUGIN_STORAGE_KEY)
       .then((raw) => {
@@ -191,8 +162,6 @@ export class PluginI18nRegistry
     this.mutatedBeforeHydration = true
     if (this.storage) {
       void this.storage.setItem(I18N_PLUGIN_STORAGE_KEY, next).catch(() => {})
-    } else {
-      writeLocalStorageLocale(next)
     }
     if (this.localeSource.getSnapshot() === next) return
     this.localeSource.set(next)

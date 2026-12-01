@@ -6,12 +6,17 @@ import {
   getExamStartTime,
   refreshActiveQueries,
 } from "@orahako/academic-kit"
-import { hasSlice, requireSlice, type Exam, type ProviderQueryPolicy } from "@orahako/academic-sdk"
+import {
+  hasSlice,
+  requireSlice,
+  WIDGETS_EXAM_CAPABILITY,
+  type Exam,
+  type ProviderQueryPolicy,
+} from "@orahako/academic-sdk"
 import {
   createObservableSource,
   definePlugin,
   PLUGIN_API_VERSION,
-  WIDGETS_EXAM_CAPABILITY,
   WIDGETS_GENERIC_CAPABILITY,
   type PluginManifest,
   type ScheduleEntry,
@@ -155,7 +160,9 @@ export const examsPlugin = definePlugin({
     const publishExamEntries = (): void => {
       if (disposed) return
       const exams = scheduleExamsController.source.getSnapshot().data ?? []
-      const timeZone = provider.getSnapshot().provider?.slices.timetable?.scheduleRules?.timeZone
+      const activeProvider = provider.getSnapshot().provider
+      const timeZone =
+        activeProvider?.timeZone ?? activeProvider?.slices.timetable?.scheduleRules?.timeZone
       const entries: ScheduleEntry[] = []
       for (let i = 0; i < exams.length; i += 1) {
         const exam = exams[i]!
@@ -223,12 +230,6 @@ export const examsPlugin = definePlugin({
             exams: active,
           }
         },
-        onDisable: () => clearExamWidgets(),
-        onEnable: () => {
-          if (!settingsStore.source.getSnapshot().notifyExams) return
-          const exams = defaultExamsSource.getSnapshot().data
-          if (exams !== undefined) syncExamWidgets(exams)
-        },
       })
     }
 
@@ -237,12 +238,8 @@ export const examsPlugin = definePlugin({
       if (disposed) return
       const current = settingsStore.source.getSnapshot().notifyExams
       if (current !== lastNotifyExams) {
-        const disabledNow = lastNotifyExams && !current
         lastNotifyExams = current
         registerExamsChannel(current)
-        if (disabledNow) {
-          void clearExamWidgets()
-        }
       }
     })
 

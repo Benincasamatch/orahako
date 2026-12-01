@@ -333,7 +333,7 @@ importers:
         version: link:packages/client/ui-announcement
       '@orahako/ui-mfa':
         specifier: workspace:*
-        version: link:packages/client/ui-mfa
+        version: link:packages/plugins/ui-mfa
       '@orahako/ui-network-activity':
         specifier: workspace:*
         version: link:packages/client/ui-network-activity
@@ -682,55 +682,6 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@25.9.12)(vite@8.4.0(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
-  packages/client/ui-mfa:
-    dependencies:
-      '@orahako/sdk':
-        specifier: workspace:*
-        version: link:../../core/sdk
-      '@orahako/ui-primitives':
-        specifier: workspace:*
-        version: link:../../core/ui-primitives
-      react:
-        specifier: ^19.0.0
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.0.0
-        version: 19.3.1(react@19.3.1)
-      sonner:
-        specifier: ^2.0.8
-        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-    devDependencies:
-      '@cordisjs/core':
-        specifier: 3.18.1
-        version: 3.18.1
-      '@orahako/academic-sdk':
-        specifier: workspace:*
-        version: link:../../edu/sdk
-      '@orahako/kernel':
-        specifier: workspace:*
-        version: link:../../core/kernel
-      '@orahako/runtime-i18n':
-        specifier: workspace:*
-        version: link:../../runtime/i18n
-      '@orahako/runtime-slots':
-        specifier: workspace:*
-        version: link:../../runtime/slots
-      '@types/node':
-        specifier: ^25.9.1
-        version: 25.9.12
-      '@types/react':
-        specifier: ^19.2.15
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: ^19.2.3
-        version: 19.3.0(@types/react@19.3.3)
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: ^4.1.11
-        version: 4.1.12(@types/node@25.9.12)(vite@8.4.0(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
-
   packages/client/ui-network-activity:
     dependencies:
       '@orahako/sdk':
@@ -810,9 +761,6 @@ importers:
       '@cordisjs/core':
         specifier: 3.18.1
         version: 3.18.1
-      '@orahako/academic-sdk':
-        specifier: workspace:*
-        version: link:../../edu/sdk
       '@orahako/kernel':
         specifier: workspace:*
         version: link:../../core/kernel
@@ -855,12 +803,6 @@ importers:
 
   packages/client/ui-profile:
     dependencies:
-      '@capacitor/core':
-        specifier: ^8.3.4
-        version: 8.6.3
-      '@capacitor/filesystem':
-        specifier: ^8.1.2
-        version: 8.1.6(@capacitor/core@8.6.3)
       '@orahako/sdk':
         specifier: workspace:*
         version: link:../../core/sdk
@@ -941,12 +883,6 @@ importers:
 
   packages/client/ui-shell:
     dependencies:
-      '@capacitor/core':
-        specifier: ^8.3.4
-        version: 8.6.3
-      '@capacitor/filesystem':
-        specifier: ^8.1.2
-        version: 8.1.6(@capacitor/core@8.6.3)
       '@orahako/sdk':
         specifier: workspace:*
         version: link:../../core/sdk
@@ -2741,6 +2677,55 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@25.9.12)(vite@8.4.0(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/plugins/ui-mfa:
+    dependencies:
+      '@orahako/sdk':
+        specifier: workspace:*
+        version: link:../../core/sdk
+      '@orahako/ui-primitives':
+        specifier: workspace:*
+        version: link:../../core/ui-primitives
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.1(react@19.3.1)
+      sonner:
+        specifier: ^2.0.8
+        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    devDependencies:
+      '@cordisjs/core':
+        specifier: 3.18.1
+        version: 3.18.1
+      '@orahako/academic-sdk':
+        specifier: workspace:*
+        version: link:../../edu/sdk
+      '@orahako/kernel':
+        specifier: workspace:*
+        version: link:../../core/kernel
+      '@orahako/runtime-i18n':
+        specifier: workspace:*
+        version: link:../../runtime/i18n
+      '@orahako/runtime-slots':
+        specifier: workspace:*
+        version: link:../../runtime/slots
+      '@types/node':
+        specifier: ^25.9.1
+        version: 25.9.12
+      '@types/react':
+        specifier: ^19.2.15
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.3.0(@types/react@19.3.3)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@25.9.12)(vite@8.4.0(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/plugins/ysu-provider:
     dependencies:
       '@orahako/academic-sdk':
@@ -2749,21 +2734,12 @@ importers:
       '@orahako/sdk':
         specifier: workspace:*
         version: link:../../core/sdk
-      '@orahako/ui-primitives':
-        specifier: workspace:*
-        version: link:../../core/ui-primitives
-      lucide-react:
-        specifier: ^1.17.0
-        version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: ^19.0.0
         version: 19.3.1
       react-dom:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
-      sonner:
-        specifier: ^2.0.7
-        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@cordisjs/core':
         specifier: 3.18.1
@@ -2973,6 +2949,12 @@ importers:
       '@aparajita/capacitor-secure-storage':
         specifier: ^8.0.0
         version: 8.0.1
+      '@capacitor/core':
+        specifier: ^8.3.4
+        version: 8.6.3
+      '@capacitor/filesystem':
+        specifier: ^8.1.2
+        version: 8.1.6(@capacitor/core@8.6.3)
       '@orahako/sdk':
         specifier: workspace:*
         version: link:../../core/sdk

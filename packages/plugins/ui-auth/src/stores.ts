@@ -126,9 +126,7 @@ export function formatRateLimitMessage<K extends string>(
   return t(intervalKey, { seconds })
 }
 
-/** Session artifacts read by provider quick re-login; keep in sync with provider plugins. */
-export const REMEMBERED_USERNAME_ARTIFACT = "remembered-username"
-export const REMEMBERED_PASSWORD_ARTIFACT = "remembered-password"
+export { REMEMBERED_PASSWORD_ARTIFACT, REMEMBERED_USERNAME_ARTIFACT } from "@orahako/academic-sdk"
 
 export interface RememberedCredentialEntry {
   readonly username: string

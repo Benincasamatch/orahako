@@ -849,6 +849,62 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
     rig.query.dispose()
   })
 
+  it("does not prune inactive handles of other features created by the same consumer", async () => {
+    const ysu = makeProvider("ysu", {
+      exams: { getExams: async () => [{ name: "OS", startAt: "2026-01-10T09:00:00" }] },
+      grades: { getGrades: async () => [] },
+    })
+    const rig = createQueryTestRig({ provider: ysu })
+    await rig.query.hydrated
+
+    const examsFetcher = vi.fn(async () => [{ name: "OS", startAt: "2026-01-10T09:00:00" }])
+    const gradesFetcher = vi.fn(async () => [])
+
+    const examsSource = rig.query.source({
+      feature: "exams",
+      slice: "exams",
+      fetcher: examsFetcher,
+    })
+    const gradesSource = rig.query.source({
+      feature: "grades",
+      slice: "grades",
+      fetcher: gradesFetcher,
+    })
+
+    // Re-requesting the first feature returns the exact same cached source handle
+    const examsSourceAgain = rig.query.source({
+      feature: "exams",
+      slice: "exams",
+      fetcher: examsFetcher,
+    })
+    expect(examsSourceAgain).toBe(examsSource)
+
+    // Subscribing and unsubscribing examsSource does not drop its handle because it is still latest for "exams"
+    const unsubExams = examsSource.subscribe(() => {})
+    await vi.waitFor(() => expect(examsSource.getSnapshot().status).toBe("success"))
+    unsubExams()
+    expect(
+      rig.query.source({
+        feature: "exams",
+        slice: "exams",
+        fetcher: examsFetcher,
+      })
+    ).toBe(examsSource)
+
+    const unsubGrades = gradesSource.subscribe(() => {})
+    await vi.waitFor(() => expect(gradesSource.getSnapshot().status).toBe("success"))
+    unsubGrades()
+    expect(
+      rig.query.source({
+        feature: "grades",
+        slice: "grades",
+        fetcher: gradesFetcher,
+      })
+    ).toBe(gradesSource)
+
+    rig.query.dispose()
+  })
+
   it("retries the current identity after valid credentials are restored", async () => {
     const ysu = makeProvider("ysu", {
       exams: { getExams: async () => [{ name: "OS", startAt: "2026-01-10T09:00:00" }] },

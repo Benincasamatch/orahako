@@ -6,6 +6,7 @@ import {
   type GPAStats,
   type Grade,
   type GradeAnalyticsQueryOptions,
+  type SchoolProvider,
 } from "@orahako/academic-sdk"
 import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
@@ -166,7 +167,7 @@ export const gradesPlugin = definePlugin({
     const defaultGradesSource = buildGradesSource("")
     const pageGradesController = createParameterizedQueryController<string, Grade[]>(
       "",
-      buildGradesSource
+      (courseName) => (courseName ? buildGradesSource(courseName) : defaultGradesSource)
     )
 
     const gpaSource = query.source<GPAStats, "grades">({
@@ -201,6 +202,34 @@ export const gradesPlugin = definePlugin({
       },
     })
 
+    const fetchQueryOnce = async <T>(
+      feature: "grade-statistics" | "grade-distribution" | "grade-ranking",
+      params: GradeAnalyticsQueryOptions,
+      fetcher: (gradesSlice: NonNullable<SchoolProvider["slices"]["grades"]>) => Promise<T>
+    ): Promise<T | null> => {
+      const source = query.source<T, "grades">({
+        feature,
+        slice: "grades",
+        params,
+        releaseOnInactive: true,
+        enabled: () =>
+          !disposed &&
+          session.getSnapshot().isAuthenticated &&
+          hasSlice(provider.getSnapshot().provider, "grades"),
+        fetcher: (activeProvider) => fetcher(requireSlice(activeProvider, "grades")),
+      })
+      const snap = source.getSnapshot()
+      if (snap.data !== undefined && !snap.isStale) {
+        return snap.data
+      }
+      try {
+        const result = await snap.refresh()
+        return result ?? source.getSnapshot().data ?? null
+      } catch {
+        return null
+      }
+    }
+
     const fetchGradeAnalytics = async (
       params: GradeAnalyticsQueryOptions
     ): Promise<GradeAnalyticsResult> => {
@@ -211,13 +240,15 @@ export const gradesPlugin = definePlugin({
       }
       const [statistics, distribution, ranking] = await Promise.all([
         gradesSlice.getGradeStatistics
-          ? gradesSlice.getGradeStatistics(params).catch(() => null)
+          ? fetchQueryOnce("grade-statistics", params, (slice) => slice.getGradeStatistics!(params))
           : Promise.resolve(null),
         gradesSlice.getGradeDistribution
-          ? gradesSlice.getGradeDistribution(params).catch(() => null)
+          ? fetchQueryOnce("grade-distribution", params, (slice) =>
+              slice.getGradeDistribution!(params)
+            )
           : Promise.resolve(null),
         gradesSlice.getGradeRanking
-          ? gradesSlice.getGradeRanking(params).catch(() => null)
+          ? fetchQueryOnce("grade-ranking", params, (slice) => slice.getGradeRanking!(params))
           : Promise.resolve(null),
       ])
       return { statistics, distribution, ranking }

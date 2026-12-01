@@ -12,6 +12,7 @@ import type { LdxtProtocol } from "./protocol/ldxt"
 import type { ScxtProtocol } from "./protocol/scxt"
 import type { XgxtProtocol } from "./protocol/xgxt"
 import {
+  YSU_PROVIDER_PLUGIN_ID,
   YSU_SECURE_KEY_CAS_TGC,
   YSU_SESSION_ARTIFACT_JWXT,
   YSU_SESSION_ARTIFACT_MOBILE,
@@ -49,9 +50,8 @@ export interface YSUSessionLifecycle {
 async function stopNativeIntegrations(ctx: YSUContext): Promise<void> {
   const { capabilities } = ctx.native
   await capabilities
-    .invoke("background.tasks@1", "clearPlugin", { pluginId: "orahako.provider.ysu" })
+    .invoke("background.tasks@1", "clearPlugin", { pluginId: YSU_PROVIDER_PLUGIN_ID })
     .catch(() => {})
-  await capabilities.invoke("widgets.generic@1", "clear").catch(() => {})
 }
 
 export function createSessionLifecycle(

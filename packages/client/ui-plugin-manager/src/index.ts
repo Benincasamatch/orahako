@@ -1,14 +1,13 @@
 import { Puzzle } from "lucide-react"
 import {
-  createObservableSource,
   definePlugin,
   isCapacitor,
   PLUGIN_API_VERSION,
   type MarketplaceIndex,
   type ObservableSource,
+  type PluginEnvironmentSnapshot,
   type PluginHostPreferenceSnapshot,
 } from "@orahako/sdk"
-import type { ProviderRuntimeService } from "@orahako/academic-sdk"
 import {
   groupByPluginCategory,
   pluginCategory,
@@ -26,12 +25,7 @@ import {
   type PluginsHeaderActionsInject,
   type PluginsHeaderActionsProps,
 } from "./header-actions"
-import {
-  PluginsPage,
-  type OptionalProviderSnapshot,
-  type PluginsPageInject,
-  type PluginsPageProps,
-} from "./page"
+import { PluginsPage, type PluginsPageInject, type PluginsPageProps } from "./page"
 import {
   pluginManagerPreferencesStore,
   type PluginManagerPreferencesState,
@@ -47,9 +41,9 @@ export {
   pluginsDictionary,
   PluginsHeaderActions,
   PluginsPage,
-  type OptionalProviderSnapshot,
   type PluginCategory,
   type PluginCategoryInput,
+  type PluginEnvironmentSnapshot,
   type PluginManagerActivitySnapshot,
   type PluginManagerController,
   type PluginManagerPreferencesState,
@@ -79,67 +73,13 @@ const STATIC_INSTALLING_SOURCE: ObservableSource<readonly string[]> = {
   subscribe: () => () => {},
 }
 
-const STATIC_PROVIDER_SNAPSHOT: OptionalProviderSnapshot = {
-  schoolId: null,
+const STATIC_ENVIRONMENT_SNAPSHOT: PluginEnvironmentSnapshot = {
+  scopeId: null,
 }
 
-const STATIC_PROVIDER_SOURCE: ObservableSource<OptionalProviderSnapshot> = {
-  getSnapshot: () => STATIC_PROVIDER_SNAPSHOT,
+const STATIC_ENVIRONMENT_SOURCE: ObservableSource<PluginEnvironmentSnapshot> = {
+  getSnapshot: () => STATIC_ENVIRONMENT_SNAPSHOT,
   subscribe: () => () => {},
-}
-
-interface ProviderRuntimeLike {
-  readonly state: ObservableSource<{
-    readonly schoolId: string | null
-    readonly provider: {
-      readonly id: string
-      readonly supportedPlugins?: readonly string[]
-    } | null
-  }>
-}
-
-function isProviderRuntimeLike(value: unknown): value is ProviderRuntimeLike {
-  if (typeof value !== "object" || value === null || !("state" in value)) return false
-  const state: unknown = value.state
-  return (
-    typeof state === "object" &&
-    state !== null &&
-    "getSnapshot" in state &&
-    typeof state.getSnapshot === "function" &&
-    "subscribe" in state &&
-    typeof state.subscribe === "function"
-  )
-}
-
-function projectProviderSnapshot(provider: ProviderRuntimeLike): OptionalProviderSnapshot {
-  const snap = provider.state.getSnapshot()
-  const supportedPlugins = snap.provider?.supportedPlugins
-  return {
-    schoolId: snap.provider?.id ?? snap.schoolId,
-    ...(supportedPlugins !== undefined ? { supportedPlugins } : {}),
-  }
-}
-
-interface ProviderProjection {
-  readonly source: ObservableSource<OptionalProviderSnapshot>
-  dispose(): void
-}
-
-function createProviderProjection(provider: unknown): ProviderProjection {
-  if (!isProviderRuntimeLike(provider)) {
-    return { source: STATIC_PROVIDER_SOURCE, dispose: () => {} }
-  }
-  // The projection owns the derived snapshot. Updates happen on the provider's
-  // subscription only, so `getSnapshot` stays pure for React.
-  const projected = createObservableSource<OptionalProviderSnapshot>(
-    projectProviderSnapshot(provider),
-    (left, right) =>
-      left.schoolId === right.schoolId && left.supportedPlugins === right.supportedPlugins
-  )
-  const unsubscribe = provider.state.subscribe(() => {
-    projected.set(projectProviderSnapshot(provider))
-  })
-  return { source: projected, dispose: unsubscribe }
 }
 
 export const pluginManagerPlugin = definePlugin({
@@ -156,14 +96,11 @@ export const pluginManagerPlugin = definePlugin({
     description: "管理已安装插件、外部 ZIP 侧载、应用 Shell 选择与插件市场",
   },
   inject: ["ui", "slots", "router", "i18n", "storage", "pluginManager", "packageRuntime"] as const,
-  optionalInject: ["provider"] as const,
   apply(ctx) {
     const preferencesStore = pluginManagerPreferencesStore.create(ctx.storage)
     ctx.effect(() => () => preferencesStore.dispose())
 
-    const provider: ProviderRuntimeService | undefined = ctx.provider
-    const providerProjection = createProviderProjection(provider)
-    ctx.effect(() => () => providerProjection.dispose())
+    const environmentSource = ctx.pluginManager.environment ?? STATIC_ENVIRONMENT_SOURCE
 
     ctx.i18n.register({
       zh: { ...pluginsDictionary.zh, plugins: pluginsDictionary.zh },
@@ -275,7 +212,7 @@ export const pluginManagerPlugin = definePlugin({
             hooks: {
               states: ctx.pluginManager.state,
               ui: ctx.ui.state,
-              provider: providerProjection.source,
+              environment: environmentSource,
               preference: preferenceSource,
               installing: installingSource,
               activity: controller.activity,

@@ -244,8 +244,8 @@ describe("@orahako/runtime-ui", () => {
     const page = ui.findPage(plugin.manifest.id, "home")!
     const shell = ui.getSnapshot().shells[0]!
 
-    expect(page.inject?.(runtime.context)).toEqual({ kind: "page" })
-    expect(shell.inject?.(runtime.context)).toEqual({ kind: "shell" })
+    expect(page.inject?.()).toEqual({ kind: "page" })
+    expect(shell.inject?.()).toEqual({ kind: "shell" })
 
     const pStore = page.store as StoreInstance<{ count: number }, { inc(): void }>
     const sStore = shell.store as StoreInstance<{ collapsed: boolean }, { toggle(): void }>

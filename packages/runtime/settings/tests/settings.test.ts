@@ -246,7 +246,7 @@ describe("@orahako/runtime-settings", () => {
       slotsRegistry.getSnapshot().declarations.some((d) => d.name === "test.settings.subsection")
     ).toBe(true)
 
-    const injectResult = category.inject?.(runtime.context)
+    const injectResult = category.inject?.()
     expect(injectResult).toEqual({ label: "notif" })
 
     const storeInstance = category.store as StoreInstance<
@@ -366,7 +366,7 @@ describe("@orahako/runtime-settings", () => {
     expect(matched[0]?.id).toBe("category-network")
     expect(matched[0]?.pluginId).toBe("example.bridged")
     expect(matched[0]?.store).toBe(settingsRegistry.getSnapshot()[0]?.store)
-    expect(matched[0]?.inject?.(runtime.context)).toEqual({ tag: "bridged-inject" })
+    expect(matched[0]?.inject?.()).toEqual({ tag: "bridged-inject" })
     expect(
       slotsRegistry.getSnapshot().declarations.some((d) => d.name === "test.settings.subsection")
     ).toBe(true)

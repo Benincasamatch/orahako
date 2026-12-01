@@ -195,7 +195,7 @@ export class AcademicPollingController {
     const pollingSlice = getSlice(activeProvider, "nativePolling")
     if (!pollingSlice) return undefined
     return {
-      pluginId: pollingSlice.pluginId ?? `orahako.provider.${activeProvider.id}`,
+      pluginId: pollingSlice.pluginId ?? `${activeProvider.id}.provider`,
       taskId: pollingSlice.handlerId ?? activeProvider.id,
     }
   }
@@ -261,7 +261,7 @@ export class AcademicPollingController {
       const task =
         activeProvider && pollingSlice
           ? {
-              pluginId: pollingSlice.pluginId ?? `orahako.provider.${activeProvider.id}`,
+              pluginId: pollingSlice.pluginId ?? `${activeProvider.id}.provider`,
               taskId: pollingSlice.handlerId ?? activeProvider.id,
             }
           : undefined
@@ -354,7 +354,7 @@ export class AcademicPollingController {
           serverConfig: pollingSlice.getServerConfig(),
           providerId,
           accountHash: hashNotifyAccount(providerId, sessionSnap.username),
-          castgc: authToken,
+          authToken,
           ...plan.flags,
           notifyNetworkError: settings.notifyNetworkError,
         },
@@ -465,10 +465,10 @@ export class AcademicPollingController {
     for (const unsubscribe of this.unsubscribers.splice(0)) {
       unsubscribe()
     }
-    this.notifyAllChannelsDisabled()
+    const channelCleanup = this.notifyAllChannelsDisabled()
     const stopping = this.stopAll()
     this.disposed = true
-    return stopping
+    return Promise.allSettled([channelCleanup, stopping]).then(() => undefined)
   }
 
   private attachSubscriptions(): void {
@@ -565,25 +565,20 @@ export class AcademicPollingController {
         })
       }
       for (const prevChannel of previousActive.values()) {
-        this.invokeChannelHook(prevChannel, "onDisable")
+        void this.invokeChannelHook(prevChannel, "onDisable")
       }
       void this.widgets.clear()
     } else {
-      let anyDisabled = false
       for (const [channelId, prevChannel] of previousActive.entries()) {
         if (!nextActive.has(channelId)) {
-          anyDisabled = true
-          this.invokeChannelHook(prevChannel, "onDisable")
+          void this.invokeChannelHook(prevChannel, "onDisable")
         }
-      }
-      if (anyDisabled) {
-        void this.widgets.clear()
       }
     }
 
     for (const [channelId, channel] of nextActive.entries()) {
       if (providerChanged || !previousActive.has(channelId)) {
-        this.invokeChannelHook(channel, "onEnable")
+        void this.invokeChannelHook(channel, "onEnable")
       }
     }
 
@@ -595,23 +590,29 @@ export class AcademicPollingController {
     return Boolean(this.lastBoundTask && this.previousProviderId !== nextProviderId)
   }
 
-  private notifyAllChannelsDisabled(): void {
+  private notifyAllChannelsDisabled(): Promise<void> {
+    const tasks: Promise<void>[] = []
     for (const channel of this.previousActiveChannels.values()) {
-      this.invokeChannelHook(channel, "onDisable")
+      tasks.push(this.invokeChannelHook(channel, "onDisable"))
     }
     this.previousActiveChannels.clear()
+    return Promise.allSettled(tasks).then(() => undefined)
   }
 
   private invokeChannelHook(
     channel: AcademicNotificationChannel,
     hook: "onDisable" | "onEnable"
-  ): void {
+  ): Promise<void> {
     const callback = channel[hook]
-    if (typeof callback !== "function") return
+    if (typeof callback !== "function") return Promise.resolve()
     try {
-      void Promise.resolve(callback()).catch(() => {})
+      return Promise.resolve(callback()).then(
+        () => undefined,
+        () => undefined
+      )
     } catch {
       // A single channel's lifecycle hook must never interrupt reconciliation.
+      return Promise.resolve()
     }
   }
 

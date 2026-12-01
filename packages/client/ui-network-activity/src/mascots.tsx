@@ -28,11 +28,7 @@ function monotonicNow(): number {
 }
 
 function isLoginLocation(location: RouteLocation): boolean {
-  return (
-    location.route === "login" ||
-    location.pageId === "login" ||
-    location.pathname.endsWith("/login")
-  )
+  return location.route === "login" || location.pageId === "login"
 }
 
 function useMascotCount(

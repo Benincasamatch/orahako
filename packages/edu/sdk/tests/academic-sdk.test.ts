@@ -20,14 +20,13 @@ import {
   supportsPlugin,
   wrapError,
   type Course,
-  type EcardProfile,
-  type EvaluationItem,
+  type EcardBalance,
+  type EpayRecord,
+  type EvaluationTask,
   type Exam,
-  type FeeItem,
-  type GPAInfo,
+  type GPAStats,
   type Grade,
-  type LabCourse,
-  type MakeupExam,
+  type MakeupExamCourse,
   type OverviewService,
   type ProviderRuntimeSnapshot,
   type QuerySnapshot,
@@ -173,17 +172,17 @@ describe("SchoolProvider & AcademicSliceMap helpers", () => {
     expect(supportsPlugin(provider.supportedPlugins, "orahako.ecard")).toBe(false)
   })
 
-  it("exports all required domain entity interfaces and aliases", () => {
+  it("exports all required domain entity interfaces", () => {
     const checkEntities = (
-      lab: LabCourse,
+      lab: Course,
       exam: Exam,
-      makeup: MakeupExam,
+      makeup: MakeupExamCourse,
       grade: Grade,
-      gpa: GPAInfo,
+      gpa: GPAStats,
       student: StudentInfo,
-      evalItem: EvaluationItem,
-      ecard: EcardProfile,
-      fee: FeeItem
+      evalItem: EvaluationTask,
+      ecard: EcardBalance,
+      fee: EpayRecord
     ) => ({ lab, exam, makeup, grade, gpa, student, evalItem, ecard, fee })
     expect(typeof checkEntities).toBe("function")
   })

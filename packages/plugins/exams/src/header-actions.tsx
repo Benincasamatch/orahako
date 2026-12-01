@@ -1,9 +1,10 @@
 import { hasSlice, supportsPlugin, type ProviderRuntimeSnapshot } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
 } from "@orahako/sdk"
 import { FilterTrigger } from "@orahako/ui-primitives"
 import type { ExamsDictionary } from "./dictionary"
@@ -30,9 +31,7 @@ export const ExamsHeaderActions: SlotComponent<ExamsHeaderActionsProps> = (props
   const location = props.useLocation()
   const provider = props.useProvider((state) => state.provider)
   const queriedTerm = props.useQueriedTerm()
-  const onExamsPage = location.route
-    ? location.route === "exams"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onExamsPage = isRouteActive(location, "exams", props.pluginId)
 
   if (
     !onExamsPage ||

@@ -20,8 +20,8 @@ declare module "@orahako/sdk" {
 
 export interface ActivationGateInject {
   readonly required: boolean
-  readonly verifyEndpoint: string
   readonly isNative: boolean
+  readonly verifyToken: (token: string) => Promise<"ok" | "invalid" | "network">
   readonly hooks: {
     readonly hydrated: ObservableSource<boolean>
   }
@@ -35,27 +35,8 @@ export type ActivationGateProps = DerivedComponentProps<
   ActivationGateInject
 >
 
-export async function verifyActivationToken(
-  verifyEndpoint: string,
-  token: string,
-  fetchImpl: typeof fetch = fetch
-): Promise<"ok" | "invalid" | "network"> {
-  try {
-    const res = await fetchImpl(verifyEndpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token }),
-    })
-    if (res.ok) return "ok"
-    if (res.status === 401) return "invalid"
-    return "network"
-  } catch {
-    return "network"
-  }
-}
-
 export function ActivationGate(props: ActivationGateProps): ReactNode {
-  const { t, children, required, verifyEndpoint, isNative, actions, useStore, useHydrated } = props
+  const { t, children, required, isNative, verifyToken, actions, useStore, useHydrated } = props
   const token = useStore((state) => state.token)
   const hydrated = useHydrated()
   const [input, setInput] = useState("")
@@ -78,7 +59,7 @@ export function ActivationGate(props: ActivationGateProps): ReactNode {
     setSubmitting(true)
     setError(null)
     try {
-      const outcome = await verifyActivationToken(verifyEndpoint, value)
+      const outcome = await verifyToken(value)
       if (outcome === "ok") {
         actions.setToken(value)
         setInput("")

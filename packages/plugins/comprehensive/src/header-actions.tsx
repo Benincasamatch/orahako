@@ -1,9 +1,10 @@
 import { hasSlice, supportsPlugin, type ProviderRuntimeSnapshot } from "@orahako/academic-sdk"
-import type {
-  DerivedComponentProps,
-  ObservableSource,
-  RouteLocation,
-  SlotComponent,
+import {
+  isRouteActive,
+  type DerivedComponentProps,
+  type ObservableSource,
+  type RouteLocation,
+  type SlotComponent,
 } from "@orahako/sdk"
 import { FilterTrigger } from "@orahako/ui-primitives"
 import type { ComprehensiveDictionary } from "./dictionary"
@@ -33,9 +34,7 @@ export const ComprehensiveHeaderActions: SlotComponent<ComprehensiveHeaderAction
   const location = props.useLocation()
   const provider = props.useProvider((state) => state.provider)
   const tab = props.useStore((state) => state.tab)
-  const onComprehensivePage = location.route
-    ? location.route === "comprehensive"
-    : location.pluginId === props.pluginId && (location.pageId ?? "index") === "index"
+  const onComprehensivePage = isRouteActive(location, "comprehensive", props.pluginId)
 
   if (
     !onComprehensivePage ||

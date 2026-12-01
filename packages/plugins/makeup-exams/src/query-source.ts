@@ -1,3 +1,4 @@
+import { createParameterizedQueryController } from "@orahako/academic-kit"
 import type { MakeupExamCourse, QuerySnapshot } from "@orahako/academic-sdk"
 import type { ObservableSource } from "@orahako/sdk"
 
@@ -21,63 +22,16 @@ function sameFilter(left: MakeupCourseFilter, right: MakeupCourseFilter): boolea
 export function createMakeupCourseQueryController(
   buildSource: (filter: MakeupCourseFilter) => ObservableSource<QuerySnapshot<MakeupExamCourse[]>>
 ): MakeupCourseQueryController {
-  let currentFilter: MakeupCourseFilter = { batchId: undefined, registered: false }
-  let currentSource = buildSource(currentFilter)
-  let detachCurrent: (() => void) | null = null
-  let disposed = false
-  const listeners = new Set<() => void>()
-
-  const notify = (): void => {
-    for (const listener of Array.from(listeners)) {
-      listener()
-    }
-  }
-
-  const rebind = (): void => {
-    detachCurrent?.()
-    detachCurrent = null
-    if (!disposed && listeners.size > 0) {
-      detachCurrent = currentSource.subscribe(notify)
-    }
-  }
-
+  const controller = createParameterizedQueryController<MakeupCourseFilter, MakeupExamCourse[]>(
+    { batchId: undefined, registered: false },
+    buildSource,
+    { equals: sameFilter }
+  )
   return {
-    source: {
-      getSnapshot: () => currentSource.getSnapshot(),
-      subscribe: (listener) => {
-        if (disposed) return () => {}
-        const wasEmpty = listeners.size === 0
-        listeners.add(listener)
-        if (wasEmpty) {
-          detachCurrent = currentSource.subscribe(notify)
-        }
-        let active = true
-        return () => {
-          if (!active) return
-          active = false
-          listeners.delete(listener)
-          if (listeners.size === 0) {
-            detachCurrent?.()
-            detachCurrent = null
-          }
-        }
-      },
-    },
-    getFilter: () => currentFilter,
-    setFilter: (next) => {
-      if (disposed || sameFilter(currentFilter, next)) return
-      currentFilter = next
-      currentSource = buildSource(next)
-      rebind()
-      notify()
-    },
-    refresh: () => currentSource.getSnapshot().refresh(),
-    dispose: () => {
-      if (disposed) return
-      disposed = true
-      detachCurrent?.()
-      detachCurrent = null
-      listeners.clear()
-    },
+    source: controller.source,
+    getFilter: controller.getParams,
+    setFilter: controller.setParams,
+    refresh: controller.refresh,
+    dispose: controller.dispose,
   }
 }

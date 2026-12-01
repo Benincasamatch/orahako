@@ -161,8 +161,8 @@ export const uiSettingsPlugin = definePlugin({
       CategoryPage
     )
 
-    ctx.slots.inject("debug.panels", (slotCtx) =>
-      slotCtx.slots.register(
+    ctx.slots.inject("debug.panels", () =>
+      ctx.slots.register(
         {
           id: "settings-user-agent-debug",
           slot: "debug.panels",
@@ -179,8 +179,8 @@ export const uiSettingsPlugin = definePlugin({
 
     const haptics = ctx.haptics
     if (ctx.native?.isNative === true && haptics) {
-      ctx.slots.inject("settings.general", (slotCtx) =>
-        slotCtx.slots.register(
+      ctx.slots.inject("settings.general", () =>
+        ctx.slots.register(
           {
             id: "settings-haptics",
             slot: "settings.general",
@@ -197,8 +197,8 @@ export const uiSettingsPlugin = definePlugin({
         )
       )
 
-      ctx.slots.inject("debug.panels", (slotCtx) =>
-        slotCtx.slots.register(
+      ctx.slots.inject("debug.panels", () =>
+        ctx.slots.register(
           {
             id: "settings-haptics-debug",
             slot: "debug.panels",

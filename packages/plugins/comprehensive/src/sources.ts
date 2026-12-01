@@ -1,3 +1,4 @@
+import { createIdleQuerySnapshot, createParameterizedQuerySource } from "@orahako/academic-kit"
 import {
   hasSlice,
   requireSlice,
@@ -35,19 +36,6 @@ export function computeRadarPercent(value: number, max: number): number {
   return Math.max(0, Math.min(100, (value / max) * 100))
 }
 
-function createIdleSnapshot<T>(): QuerySnapshot<T> {
-  return {
-    status: "idle",
-    data: undefined,
-    error: null,
-    isLoading: false,
-    isRefreshing: false,
-    isStale: false,
-    updatedAt: null,
-    refresh: async () => undefined,
-  }
-}
-
 interface ParameterizedSourceController<T> {
   readonly source: ObservableSource<QuerySnapshot<T>>
   dispose(): void
@@ -58,66 +46,26 @@ function createParameterizedSource<P, T>(options: {
   readonly paramKey: (param: P) => string
   readonly createInner: (param: P) => ObservableSource<QuerySnapshot<T>>
 }): ParameterizedSourceController<T> {
-  const idleSnapshot = createIdleSnapshot<T>()
-  const cache = new Map<string, ObservableSource<QuerySnapshot<T>>>()
-  const listeners = new Set<() => void>()
-  let currentInner: ObservableSource<QuerySnapshot<T>> | null = null
-  let unsubInner: (() => void) | null = null
-  let unsubParam: (() => void) | null = null
+  const idleSnapshot = createIdleQuerySnapshot<T>()
+  const activeUnsubs = new Set<() => void>()
   let disposed = false
 
-  const getInner = (param: P): ObservableSource<QuerySnapshot<T>> => {
-    const key = options.paramKey(param)
-    const existing = cache.get(key)
-    if (existing) return existing
-    const created = options.createInner(param)
-    cache.set(key, created)
-    return created
-  }
-
-  const notify = (): void => {
-    for (const fn of Array.from(listeners)) fn()
-  }
-
-  const rebind = (emitChange: boolean): void => {
-    if (disposed) return
-    const param = options.paramSource.getSnapshot()
-    const nextInner = param !== null ? getInner(param) : null
-    if (nextInner === currentInner) return
-    unsubInner?.()
-    currentInner = nextInner
-    unsubInner = currentInner ? currentInner.subscribe(notify) : null
-    if (emitChange) notify()
-  }
+  const delegated = createParameterizedQuerySource<P | null, P | null, T>({
+    state: options.paramSource,
+    selectKey: (param) => param,
+    serializeKey: (param) => (param !== null ? options.paramKey(param) : ""),
+    resolveSource: (param) => (disposed || param === null ? null : options.createInner(param)),
+  })
 
   const source: ObservableSource<QuerySnapshot<T>> = {
-    getSnapshot: () => {
-      if (disposed) return idleSnapshot
-      if (listeners.size > 0) {
-        return currentInner ? currentInner.getSnapshot() : idleSnapshot
-      }
-      const param = options.paramSource.getSnapshot()
-      return param !== null ? getInner(param).getSnapshot() : idleSnapshot
-    },
+    getSnapshot: () => (disposed ? idleSnapshot : delegated.getSnapshot()),
     subscribe: (listener) => {
       if (disposed) return () => {}
-      const wasEmpty = listeners.size === 0
-      listeners.add(listener)
-      if (wasEmpty) {
-        rebind(false)
-        unsubParam = options.paramSource.subscribe(() => {
-          rebind(true)
-        })
-      }
+      const unsub = delegated.subscribe(listener)
+      activeUnsubs.add(unsub)
       return () => {
-        listeners.delete(listener)
-        if (listeners.size === 0) {
-          unsubParam?.()
-          unsubParam = null
-          unsubInner?.()
-          unsubInner = null
-          currentInner = null
-        }
+        activeUnsubs.delete(unsub)
+        unsub()
       }
     },
   }
@@ -127,13 +75,8 @@ function createParameterizedSource<P, T>(options: {
     dispose() {
       if (disposed) return
       disposed = true
-      unsubParam?.()
-      unsubParam = null
-      unsubInner?.()
-      unsubInner = null
-      currentInner = null
-      listeners.clear()
-      cache.clear()
+      for (const unsub of Array.from(activeUnsubs)) unsub()
+      activeUnsubs.clear()
     },
   }
 }

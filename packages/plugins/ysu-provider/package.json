@@ -9,10 +9,7 @@
   },
   "dependencies": {
     "@orahako/academic-sdk": "workspace:*",
-    "@orahako/sdk": "workspace:*",
-    "@orahako/ui-primitives": "workspace:*",
-    "lucide-react": "^1.17.0",
-    "sonner": "^2.0.7"
+    "@orahako/sdk": "workspace:*"
   },
   "peerDependencies": {
     "@cordisjs/core": "^3.18.1",

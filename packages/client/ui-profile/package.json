@@ -8,8 +8,6 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@capacitor/core": "^8.3.4",
-    "@capacitor/filesystem": "^8.1.2",
     "@orahako/sdk": "workspace:*",
     "@orahako/ui-primitives": "workspace:*",
     "lucide-react": "^1.17.0"

@@ -68,6 +68,20 @@ export function semanticRouteHref(route: string, params?: RouteParamInput): stri
   return `/?${search.toString()}`
 }
 
+/**
+ * Returns true when `location` matches a plugin page either by its semantic
+ * `route` or by explicit `pluginId` (and optional `pageId`).
+ */
+export function isRouteActive(
+  location: Pick<RouteLocation, "route" | "pluginId" | "pageId">,
+  route: string,
+  pluginId: string,
+  pageId = "index"
+): boolean {
+  if (location.route) return location.route === route
+  return location.pluginId === pluginId && (location.pageId ?? "index") === pageId
+}
+
 export function formatRouteHref(target: RouteTargetInput, basePath?: string): string {
   if (typeof target === "string") {
     if (target.startsWith("/") || target.startsWith("?")) {

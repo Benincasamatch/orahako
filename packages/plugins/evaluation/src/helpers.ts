@@ -1,3 +1,4 @@
+import { createIdleQuerySnapshot, createParameterizedQuerySource } from "@orahako/academic-kit"
 import {
   hasSlice,
   requireSlice,
@@ -254,17 +255,6 @@ export function validateAnswers(
   return null
 }
 
-const IDLE_TASKS_SNAPSHOT: QuerySnapshot<EvaluationTask[]> = {
-  status: "idle",
-  data: undefined,
-  error: null,
-  isLoading: false,
-  isRefreshing: false,
-  isStale: false,
-  updatedAt: null,
-  refresh: async () => undefined,
-}
-
 export interface EvaluationSources {
   readonly typesSource: ObservableSource<QuerySnapshot<EvaluationType[]>>
   readonly selectedTypeSource: ObservableSource<string | null>
@@ -371,74 +361,42 @@ export function createEvaluationSources(deps: {
     },
   }
 
-  const pendingByType = new Map<string, ObservableSource<QuerySnapshot<EvaluationTask[]>>>()
+  const idleTasksSnapshot = createIdleQuerySnapshot<EvaluationTask[]>()
+  const pendingActiveUnsubs = new Set<() => void>()
 
-  const getInnerPendingSource = (
+  const resolvePendingSource = (
     evalType: string
-  ): ObservableSource<QuerySnapshot<EvaluationTask[]>> => {
-    const existing = pendingByType.get(evalType)
-    if (existing) return existing
-    const created = query.source<EvaluationTask[], "evaluation">({
+  ): ObservableSource<QuerySnapshot<EvaluationTask[]>> =>
+    query.source<EvaluationTask[], "evaluation">({
       feature: "pending-evaluations",
       slice: "evaluation",
       params: { evalType },
+      releaseOnInactive: true,
       enabled: () => isSliceEnabled() && evalType.length > 0,
       fetcher: (activeProvider) =>
         requireSlice(activeProvider, "evaluation").getPendingEvaluations(evalType),
     })
-    pendingByType.set(evalType, created)
-    return created
-  }
 
-  const pendingListeners = new Set<() => void>()
-  let currentInnerPending: ObservableSource<QuerySnapshot<EvaluationTask[]>> | null = null
-  let unsubInnerPending: (() => void) | null = null
-  let unsubPendingTypeDep: (() => void) | null = null
-
-  const notifyPendingListeners = (): void => {
-    for (const fn of Array.from(pendingListeners)) fn()
-  }
-
-  const rebindPending = (emitChange: boolean): void => {
-    const activeType = resolveEffectiveType()
-    const nextInner = activeType ? getInnerPendingSource(activeType) : null
-    if (nextInner === currentInnerPending) return
-    unsubInnerPending?.()
-    currentInnerPending = nextInner
-    unsubInnerPending = currentInnerPending
-      ? currentInnerPending.subscribe(notifyPendingListeners)
-      : null
-    if (emitChange) {
-      notifyPendingListeners()
-    }
-  }
+  const delegatedPendingSource = createParameterizedQuerySource<
+    string | null,
+    string | null,
+    EvaluationTask[]
+  >({
+    state: selectedTypeSource,
+    selectKey: (code) => code,
+    serializeKey: (code) => code ?? "",
+    resolveSource: (code) => (!disposed && code ? resolvePendingSource(code) : null),
+  })
 
   const pendingTasksSource: ObservableSource<QuerySnapshot<EvaluationTask[]>> = {
-    getSnapshot: () => {
-      if (pendingListeners.size > 0) {
-        return currentInnerPending ? currentInnerPending.getSnapshot() : IDLE_TASKS_SNAPSHOT
-      }
-      const activeType = resolveEffectiveType()
-      return activeType ? getInnerPendingSource(activeType).getSnapshot() : IDLE_TASKS_SNAPSHOT
-    },
+    getSnapshot: () => (disposed ? idleTasksSnapshot : delegatedPendingSource.getSnapshot()),
     subscribe: (listener) => {
-      const wasEmpty = pendingListeners.size === 0
-      pendingListeners.add(listener)
-      if (wasEmpty) {
-        rebindPending(false)
-        unsubPendingTypeDep = selectedTypeSource.subscribe(() => {
-          rebindPending(true)
-        })
-      }
+      if (disposed) return () => {}
+      const unsub = delegatedPendingSource.subscribe(listener)
+      pendingActiveUnsubs.add(unsub)
       return () => {
-        pendingListeners.delete(listener)
-        if (pendingListeners.size === 0) {
-          unsubPendingTypeDep?.()
-          unsubPendingTypeDep = null
-          unsubInnerPending?.()
-          unsubInnerPending = null
-          currentInnerPending = null
-        }
+        pendingActiveUnsubs.delete(unsub)
+        unsub()
       }
     },
   }
@@ -448,7 +406,7 @@ export function createEvaluationSources(deps: {
     const previous = resolveEffectiveType()
     userSelectedCode.set(code)
     if (previous === code) {
-      await getInnerPendingSource(code).getSnapshot().refresh()
+      await pendingTasksSource.getSnapshot().refresh()
     }
   }
 
@@ -457,16 +415,11 @@ export function createEvaluationSources(deps: {
     disposed = true
     unsubSession()
     unsubProvider()
-    unsubPendingTypeDep?.()
-    unsubPendingTypeDep = null
-    unsubInnerPending?.()
-    unsubInnerPending = null
-    currentInnerPending = null
+    for (const unsub of Array.from(pendingActiveUnsubs)) unsub()
+    pendingActiveUnsubs.clear()
     unsubSelectedDeps?.()
     unsubSelectedDeps = null
-    pendingListeners.clear()
     selectedTypeListeners.clear()
-    pendingByType.clear()
   }
 
   return {

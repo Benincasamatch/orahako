@@ -256,28 +256,4 @@ describe("@orahako/runtime-i18n", () => {
     expect(registry.getLocale()).toBe("en")
     registry.dispose()
   })
-
-  it("persists to localStorage under scoped key when no storage service is mounted", () => {
-    const store = new Map<string, string>([[I18N_SCOPED_STORAGE_KEY, "en"]])
-    Object.defineProperty(globalThis, "localStorage", {
-      value: {
-        getItem: (k: string) => store.get(k) ?? null,
-        setItem: (k: string, v: string) => {
-          store.set(k, v)
-        },
-        removeItem: (k: string) => {
-          store.delete(k)
-        },
-      },
-      configurable: true,
-      writable: true,
-    })
-
-    const registry = new PluginI18nRegistry({ defaultLocale: "zh" })
-    expect(registry.getLocale()).toBe("en")
-
-    registry.setLocale("zh")
-    expect(store.get(I18N_SCOPED_STORAGE_KEY)).toBe("zh")
-    registry.dispose()
-  })
 })

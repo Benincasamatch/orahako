@@ -160,7 +160,12 @@ export async function analyzeModuleImports(
   source: string,
   name?: string
 ): Promise<readonly ModuleImportReference[]> {
-  lexerReady ??= initializeLexer()
+  if (!lexerReady) {
+    lexerReady = initializeLexer().catch((error) => {
+      lexerReady = undefined
+      throw error
+    })
+  }
   await lexerReady
 
   let imports: readonly LexerImport[]

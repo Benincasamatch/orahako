@@ -59,6 +59,7 @@ describe("runEpayAutoCheck (scoped epaySettingsStore)", () => {
   const getAuth =
     vi.fn<() => { username: string | null; credential: string | null; isAuthenticated?: boolean }>()
   let store: EpaySettingsStoreInstance
+  let inFlight: Map<string, string | null>
   let currentNow: number
   let testProvider: SchoolProvider
 
@@ -66,6 +67,7 @@ describe("runEpayAutoCheck (scoped epaySettingsStore)", () => {
     vi.resetAllMocks()
     currentNow = 1_760_000_000_000
     store = epaySettingsStore.create()
+    inFlight = new Map<string, string | null>()
     getAuth.mockReturnValue({
       username: "student-a",
       credential: "session-a",
@@ -96,6 +98,7 @@ describe("runEpayAutoCheck (scoped epaySettingsStore)", () => {
       session: { getSnapshot: getAuth },
       provider: { getSnapshot: () => ({ provider: testProvider }) },
       store,
+      inFlight,
       now: () => currentNow,
     })
 
@@ -240,6 +243,7 @@ describe("runEpayAutoCheck (scoped epaySettingsStore)", () => {
       session: { getSnapshot: getAuth },
       provider: { getSnapshot: () => ({ provider: testProvider }) },
       store: persistedStore,
+      inFlight: new Map(),
       now: () => currentNow,
     })
 

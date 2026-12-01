@@ -104,6 +104,7 @@ export const onboardingPlugin = definePlugin({
       "native",
       "packageRuntime",
     ],
+    nativeCapabilities: ["notifications.core@1"],
     configSchema: {
       type: "object",
       properties: {
@@ -182,16 +183,19 @@ export const onboardingPlugin = definePlugin({
     }
 
     const activateSchoolChoice = async (school: OnboardingSchoolChoice): Promise<void> => {
+      if (disposed) return
       const builtinReady = school.builtin === true && providers.hasProvider(school.id)
 
       if (!builtinReady) {
         const pluginId = school.bundleId ?? `${school.id}${PROVIDER_PLUGIN_SUFFIX}`
         const marketUrl = resolveRuntimeMarketUrl(packageRuntime, config.marketUrl)
         const { index } = await loadPluginMarket(marketUrl)
+        if (disposed) return
         if (!index.plugins.some((plugin) => plugin.id === pluginId)) {
           throw new Error(`School provider plugin is unavailable: ${pluginId}`)
         }
         await packageRuntime.applyPluginBundle([pluginId], index, marketUrl)
+        if (disposed) return
       }
 
       if (!providers.hasProvider(school.id)) {

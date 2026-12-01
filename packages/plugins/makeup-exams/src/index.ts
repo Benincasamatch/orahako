@@ -35,6 +35,10 @@ export const makeupExamsPlugin = definePlugin({
     i18n.register(makeupExamsDictionary)
     let disposed = false
 
+    const MAKEUP_EXAMS_TTL_MS = 15 * 60 * 1000
+    query.registerPolicy("makeup-exam-batches", { ttl: MAKEUP_EXAMS_TTL_MS, persist: false })
+    query.registerPolicy("makeup-exam-courses", { ttl: MAKEUP_EXAMS_TTL_MS, persist: false })
+
     const batchesSource = query.source<MakeupExamBatch[], "makeupExams">({
       feature: "makeup-exam-batches",
       slice: "makeupExams",

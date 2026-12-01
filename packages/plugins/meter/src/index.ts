@@ -124,8 +124,8 @@ export const meterPlugin = definePlugin({
       MeterPage
     )
 
-    slots.inject("shell.header.actions", (slotCtx) =>
-      slotCtx.slots.register(
+    slots.inject("shell.header.actions", () =>
+      slots.register(
         {
           id: "meter-header-actions",
           slot: "shell.header.actions",

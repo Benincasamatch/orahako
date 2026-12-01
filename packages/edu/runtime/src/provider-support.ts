@@ -34,6 +34,18 @@ export const providerSupportRuntimePlugin = definePlugin({
       return true
     }
 
+    const syncEnvironment = (): (() => void) | undefined => {
+      const snap = ctx.provider.getSnapshot()
+      const scopeId = snap.provider?.id ?? snap.schoolId
+      const allowed = snap.provider?.supportedPlugins
+      return ctx.pluginManager.setEnvironment?.({
+        scopeId,
+        ...(allowed !== undefined ? { supportedPlugins: allowed } : {}),
+      })
+    }
+
+    let disposeEnvironment = syncEnvironment()
+
     let disposeFilter = ctx.navigation.registerFilter(navigationPredicate)
 
     const refreshNavigationFilter = (): void => {
@@ -100,6 +112,7 @@ export const providerSupportRuntimePlugin = definePlugin({
 
     ctx.on("provider/changed", (snapshot) => {
       supportedPlugins = snapshot.provider?.supportedPlugins
+      disposeEnvironment = syncEnvironment()
       refreshNavigationFilter()
       schedule()
     })
@@ -111,6 +124,7 @@ export const providerSupportRuntimePlugin = definePlugin({
       revision += 1
       unsubscribeManager()
       disposeFilter()
+      disposeEnvironment?.()
     })
 
     schedule()

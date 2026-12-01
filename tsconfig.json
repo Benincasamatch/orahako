@@ -86,7 +86,7 @@
         "./packages/client/ui-announcement/src/index.ts"
       ],
       "@orahako/ui-mfa": [
-        "./packages/client/ui-mfa/src/index.ts"
+        "./packages/plugins/ui-mfa/src/index.ts"
       ],
       "@orahako/ui-network-activity": [
         "./packages/client/ui-network-activity/src/index.ts"

@@ -25,7 +25,7 @@ import { navigationRuntimePlugin, PluginRouter, routerRuntimePlugin } from "@ora
 import { settingsRegistryPlugin } from "@orahako/runtime-settings"
 import { OrahakoApp, slotRegistryPlugin } from "@orahako/runtime-slots"
 import { storageRuntimePlugin } from "@orahako/runtime-storage"
-import { uiRegistryPlugin } from "@orahako/runtime-ui"
+import { appearanceRuntimePlugin, uiRegistryPlugin } from "@orahako/runtime-ui"
 import { themeDefaultPlugin } from "@orahako/theme-default"
 import { useBackLayer } from "@orahako/ui-primitives"
 import { PROFILE_PLUGIN_ID, uiProfilePlugin } from "@orahako/ui-profile"
@@ -355,6 +355,7 @@ describe("@orahako/ui-shell unit helpers", () => {
       "storage",
       "native",
       "packageRuntime",
+      "appearance",
     ])
 
     const store = appearanceStore.create()
@@ -363,7 +364,6 @@ describe("@orahako/ui-shell unit helpers", () => {
     store.actions.setBackgroundStyle("blur-overlay")
     store.actions.setBackgroundOverlayOpacity(60)
     store.actions.setBackgroundBlurAmount(24)
-    store.actions.setColorMode("dark")
     store.actions.setSidebarWidth(500) // clamped to MAX_SIDEBAR_WIDTH (384)
 
     expect(store.source.getSnapshot()).toMatchObject({
@@ -372,7 +372,6 @@ describe("@orahako/ui-shell unit helpers", () => {
       backgroundStyle: "blur-overlay",
       backgroundOverlayOpacity: 60,
       backgroundBlurAmount: 24,
-      colorMode: "dark",
       sidebarWidth: 384,
     })
 
@@ -617,33 +616,33 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
           order: 2,
         })
 
-        ctx.slots.inject("shell.gate", (sCtx) =>
-          sCtx.slots.register({ id: "community-gate", slot: "shell.gate", order: 10 }, (props) => (
+        ctx.slots.inject("shell.gate", () =>
+          ctx.slots.register({ id: "community-gate", slot: "shell.gate", order: 10 }, (props) => (
             <div data-community-gate="pass">{props.children}</div>
           ))
         )
 
-        ctx.slots.inject("shell.banner", (sCtx) =>
-          sCtx.slots.register({ id: "community-banner", slot: "shell.banner" }, () => (
+        ctx.slots.inject("shell.banner", () =>
+          ctx.slots.register({ id: "community-banner", slot: "shell.banner" }, () => (
             <div>COMMUNITY_BANNER</div>
           ))
         )
 
-        ctx.slots.inject("shell.activity", (sCtx) =>
-          sCtx.slots.register({ id: "community-activity", slot: "shell.activity" }, () => (
+        ctx.slots.inject("shell.activity", () =>
+          ctx.slots.register({ id: "community-activity", slot: "shell.activity" }, () => (
             <span>ACTIVITY_DOT</span>
           ))
         )
 
-        ctx.slots.inject("shell.header.actions", (sCtx) =>
-          sCtx.slots.register(
+        ctx.slots.inject("shell.header.actions", () =>
+          ctx.slots.register(
             { id: "community-header-action", slot: "shell.header.actions" },
             () => <span>HEADER_ACTION</span>
           )
         )
 
-        ctx.slots.inject("shell.overlay", (sCtx) =>
-          sCtx.slots.register({ id: "community-overlay", slot: "shell.overlay" }, () => (
+        ctx.slots.inject("shell.overlay", () =>
+          ctx.slots.register({ id: "community-overlay", slot: "shell.overlay" }, () => (
             <div>COMMUNITY_OVERLAY</div>
           ))
         )
@@ -673,6 +672,7 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
         },
         plugins: [
           { id: "orahako.runtime.storage", protected: true },
+          { id: "orahako.runtime.appearance", protected: true },
           { id: "orahako.runtime.slots", protected: true },
           { id: "orahako.runtime.ui", protected: true },
           { id: "orahako.runtime.i18n", protected: true },
@@ -698,6 +698,7 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
       },
       plugins: [
         storageRuntimePlugin,
+        appearanceRuntimePlugin,
         slotRegistryPlugin,
         uiRegistryPlugin,
         i18nRegistryPlugin,
@@ -941,6 +942,7 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
           },
           plugins: [
             { id: "orahako.runtime.storage", protected: true },
+            { id: "orahako.runtime.appearance", protected: true },
             { id: "orahako.runtime.slots", protected: true },
             { id: "orahako.runtime.ui", protected: true },
             { id: "orahako.runtime.i18n", protected: true },
@@ -954,6 +956,7 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
         },
         plugins: [
           storageRuntimePlugin,
+          appearanceRuntimePlugin,
           slotRegistryPlugin,
           uiRegistryPlugin,
           i18nRegistryPlugin,

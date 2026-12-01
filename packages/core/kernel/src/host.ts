@@ -12,6 +12,8 @@ import {
   type CompositionSource,
   type MarketplaceIndex,
   type MarketplaceRelease,
+  type PluginAppearanceService,
+  type PluginHapticsService,
   type PluginHostPreferences,
   type PluginHostPreferenceSnapshot,
   type PluginI18nRegistryService,
@@ -20,6 +22,7 @@ import {
   type PluginManifest,
   type PluginNativeService,
   type PluginNavigationService,
+  type PluginRouterService,
   type PluginSettingsService,
   type PluginSlotRegistryService,
   type PluginUIRegistryService,
@@ -243,13 +246,6 @@ export interface PluginHostOptions {
   readonly pluginStartTimeoutMs?: number
 }
 
-function toRuntimeExecutable(plugin: CompositionPlugin): RuntimePluginExecutable {
-  if ("definition" in plugin) {
-    return plugin.definition as RuntimePluginExecutable
-  }
-  return plugin
-}
-
 export class PluginHost {
   readonly packages: PluginPackageStore
   readonly preferences: PluginHostPreferences
@@ -263,6 +259,8 @@ export class PluginHost {
   private bootstrapPromise?: Promise<void>
   private disposal?: Promise<void>
   private hostModules?: HostModuleRegistry
+  private unsubscribeRuntime?: () => void
+  private bootFinishTimer?: ReturnType<typeof globalThis.setTimeout>
   private readonly platformModules: Readonly<Record<string, object>>
   private readonly bootFinishDelayMs: number
   private readonly pluginStartTimeoutMs: number
@@ -271,6 +269,19 @@ export class PluginHost {
   private readonly compositionPlugins: ReadonlyMap<string, CompositionPlugin>
   private readonly installFlights = new Map<string, Promise<PluginManifest>>()
   private readonly installingSource = createObservableSource<readonly string[]>([])
+  private readonly environmentSource = createObservableSource<{
+    readonly scopeId: string | null
+    readonly supportedPlugins?: readonly string[]
+  }>({ scopeId: null }, (left, right) => {
+    if (left.scopeId !== right.scopeId) return false
+    if (left.supportedPlugins === right.supportedPlugins) return true
+    if (!left.supportedPlugins || !right.supportedPlugins) return false
+    return (
+      left.supportedPlugins.length === right.supportedPlugins.length &&
+      left.supportedPlugins.every((id, index) => id === right.supportedPlugins![index])
+    )
+  })
+  private environmentToken = 0
 
   constructor(source: CompositionSource, options: PluginHostOptions = { platformModules: {} }) {
     this.appVersion = source.appVersion
@@ -327,6 +338,16 @@ export class PluginHost {
 
     this.runtime.context.set("pluginManager", {
       state: this.runtime.state,
+      environment: this.environmentSource,
+      setEnvironment: (snapshot) => {
+        const token = ++this.environmentToken
+        this.environmentSource.set(snapshot)
+        return () => {
+          if (this.environmentToken === token) {
+            this.environmentSource.set({ scopeId: null })
+          }
+        }
+      },
       enable: (id: string) => this.enable(id),
       suspend: (id: string) => this.suspend(id),
       disable: (id: string) => this.disable(id),
@@ -337,7 +358,7 @@ export class PluginHost {
       subscribe: this.runtime.subscribe,
     })
 
-    this.runtime.subscribe(() => {
+    this.unsubscribeRuntime = this.runtime.subscribe(() => {
       for (const id of this.external.keys()) {
         if (this.runtime.get(id)?.status === "active") {
           this.applyStyles(id)
@@ -371,6 +392,18 @@ export class PluginHost {
 
   get navigation(): PluginNavigationService | undefined {
     return this.runtime.context.get("navigation")
+  }
+
+  get router(): PluginRouterService | undefined {
+    return this.runtime.context.get("router")
+  }
+
+  get appearance(): PluginAppearanceService | undefined {
+    return this.runtime.context.get("appearance")
+  }
+
+  get haptics(): PluginHapticsService | undefined {
+    return this.runtime.context.get("haptics")
   }
 
   get http(): PluginHttpRegistryService | undefined {
@@ -608,6 +641,12 @@ export class PluginHost {
   }
 
   private async disposeInternal(): Promise<void> {
+    if (this.bootFinishTimer !== undefined) {
+      globalThis.clearTimeout(this.bootFinishTimer)
+      this.bootFinishTimer = undefined
+    }
+    this.unsubscribeRuntime?.()
+    this.unsubscribeRuntime = undefined
     try {
       // Runtime scopes may own async native cleanup; finish it before the
       // plugin module and host-module URLs disappear.
@@ -840,7 +879,7 @@ export class PluginHost {
               : plugin.manifest.configSchema
           this.runtime.register(
             plugin.manifest,
-            toRuntimeExecutable(plugin),
+            plugin,
             "builtin",
             validatePluginConfig({ id: plugin.manifest.id, configSchema: schema }, entry.config)
           )
@@ -870,10 +909,14 @@ export class PluginHost {
       }
     }
 
-    if (typeof globalThis.setTimeout === "function") {
-      const handle: unknown = globalThis.setTimeout(finishPluginBoot, this.bootFinishDelayMs)
+    if (typeof globalThis.setTimeout === "function" && !this.disposal) {
+      const handle = globalThis.setTimeout(() => {
+        this.bootFinishTimer = undefined
+        if (!this.disposal) finishPluginBoot()
+      }, this.bootFinishDelayMs)
+      this.bootFinishTimer = handle
       if (typeof handle === "object" && handle !== null && "unref" in handle) {
-        const unref = handle.unref
+        const unref = (handle as { unref?: unknown }).unref
         if (typeof unref === "function") unref.call(handle)
       }
     }

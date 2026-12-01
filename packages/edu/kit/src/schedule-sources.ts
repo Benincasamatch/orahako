@@ -1,9 +1,9 @@
 import type { QuerySnapshot } from "@orahako/academic-sdk"
-import type { ObservableSource } from "@orahako/sdk"
+import { createObservableSource, type ObservableSource } from "@orahako/sdk"
 
 const IDLE_REFRESH = async (): Promise<undefined> => undefined
 
-function createIdleQuerySnapshot<T>(): QuerySnapshot<T> {
+export function createIdleQuerySnapshot<T>(): QuerySnapshot<T> {
   return {
     status: "idle",
     data: undefined,
@@ -13,6 +13,90 @@ function createIdleQuerySnapshot<T>(): QuerySnapshot<T> {
     isStale: false,
     updatedAt: null,
     refresh: IDLE_REFRESH,
+  }
+}
+
+export interface ParameterizedQueryController<P, T> {
+  readonly source: ObservableSource<QuerySnapshot<T>>
+  readonly params: ObservableSource<P>
+  getParams(): P
+  setParams(next: P): void
+  refresh(): Promise<T | undefined>
+  dispose(): void
+}
+
+/**
+ * Stateful controller wrapper over `createParameterizedQuerySource` for plugins
+ * that manage a mutable query parameter (term, filter, search keyword, etc.)
+ * and expose `source`, `params`, `setParams`, `refresh`, and `dispose`.
+ */
+export function createParameterizedQueryController<P, T>(
+  initialParams: P,
+  buildSource: (params: P) => ObservableSource<QuerySnapshot<T>> | null,
+  options: {
+    readonly equals?: (left: P, right: P) => boolean
+    readonly serializeKey?: (params: P) => string
+  } = {}
+): ParameterizedQueryController<P, T> {
+  const equals = options.equals ?? Object.is
+  const paramsSource = createObservableSource<P>(initialParams, equals)
+  let disposed = false
+  let keyVersion = 0
+  let lastSerializedKey = "0"
+  let lastParamRef = initialParams
+
+  const serialize = (value: P): string => {
+    if (options.serializeKey) return options.serializeKey(value)
+    if (!equals(lastParamRef, value)) {
+      lastParamRef = value
+      keyVersion += 1
+      lastSerializedKey = String(keyVersion)
+    }
+    return lastSerializedKey
+  }
+
+  const idleSnapshot = createIdleQuerySnapshot<T>()
+  const innerSource = createParameterizedQuerySource<P, P, T>({
+    state: paramsSource,
+    selectKey: (value) => value,
+    serializeKey: serialize,
+    resolveSource: (value) => (disposed ? null : buildSource(value)),
+  })
+
+  const activeUnsubs = new Set<() => void>()
+  const source: ObservableSource<QuerySnapshot<T>> = {
+    getSnapshot: () => (disposed ? idleSnapshot : innerSource.getSnapshot()),
+    subscribe: (listener) => {
+      if (disposed) return () => {}
+      const unsub = innerSource.subscribe(listener)
+      activeUnsubs.add(unsub)
+      return () => {
+        activeUnsubs.delete(unsub)
+        unsub()
+      }
+    },
+  }
+
+  return {
+    source,
+    params: {
+      getSnapshot: paramsSource.getSnapshot,
+      subscribe: paramsSource.subscribe,
+    },
+    getParams: () => paramsSource.getSnapshot(),
+    setParams: (next) => {
+      if (disposed) return
+      paramsSource.set(next)
+    },
+    refresh: () => (disposed ? Promise.resolve(undefined) : source.getSnapshot().refresh()),
+    dispose: () => {
+      if (disposed) return
+      disposed = true
+      for (const unsub of Array.from(activeUnsubs)) {
+        unsub()
+      }
+      activeUnsubs.clear()
+    },
   }
 }
 

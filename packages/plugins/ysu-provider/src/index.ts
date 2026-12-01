@@ -2,9 +2,9 @@ import "@orahako/academic-sdk"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
 import { classifyYsuRequest, labelYsuRequest, ysuPluginTranslations } from "./activity"
 import { createYsuSchoolProvider } from "./ysu-provider"
-import { YSU_CONFIG } from "./ysu-config"
+import { YSU_CONFIG, YSU_PROVIDER_PLUGIN_ID } from "./ysu-config"
 
-export const YSU_PROVIDER_PLUGIN_ID = "ysu.provider"
+export { YSU_PROVIDER_PLUGIN_ID }
 
 const YSU_PROVIDER_INJECT = [
   "i18n",
@@ -26,6 +26,7 @@ export const manifest: PluginManifest = {
   entry: "index.js",
   description: "燕山大学 CAS / 教务 / 移动端 / 缴费平台 Provider",
   inject: [...YSU_PROVIDER_INJECT],
+  nativeCapabilities: ["background.tasks@1"],
 }
 
 export const ysuProviderPlugin = definePlugin({

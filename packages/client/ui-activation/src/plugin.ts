@@ -85,6 +85,27 @@ function createHydrationBarrier(hydrated: ObservableSource<boolean>): {
   }
 }
 
+export type ActivationVerifyOutcome = "ok" | "invalid" | "network"
+
+export async function verifyActivationToken(
+  verifyEndpoint: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<ActivationVerifyOutcome> {
+  try {
+    const res = await fetchImpl(verifyEndpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token }),
+    })
+    if (res.ok) return "ok"
+    if (res.status === 401) return "invalid"
+    return "network"
+  } catch {
+    return "network"
+  }
+}
+
 export const activationPlugin = definePlugin({
   manifest: {
     id: ACTIVATION_PLUGIN_ID,
@@ -150,8 +171,8 @@ export const activationPlugin = definePlugin({
           store: storeInstance,
           inject: (): ActivationGateInject => ({
             required,
-            verifyEndpoint,
             isNative: isCapacitor(),
+            verifyToken: (token) => verifyActivationToken(verifyEndpoint, token),
             hooks: {
               hydrated: storeInstance.hydrated,
             },

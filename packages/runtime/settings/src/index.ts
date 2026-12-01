@@ -168,10 +168,6 @@ export class PluginSettingsRegistry
       resolvedStore = ownedStore
     }
 
-    const boundInject: ((ctx: Context) => unknown) | undefined = spec.inject
-      ? () => spec.inject!()
-      : undefined
-
     const releaseStandaloneChildren = (): void => {
       const release = disposeStandaloneChildren
       disposeStandaloneChildren = undefined
@@ -190,7 +186,7 @@ export class PluginSettingsRegistry
             ...(spec.dictionary !== undefined ? { dictionary: spec.dictionary } : {}),
             ...(spec.children !== undefined ? { children: spec.children } : {}),
             ...(resolvedStore !== undefined ? { store: resolvedStore as Store } : {}),
-            ...(boundInject !== undefined ? { inject: boundInject as typeof spec.inject } : {}),
+            ...(spec.inject !== undefined ? { inject: spec.inject } : {}),
           },
           resolvedComponent
         )
@@ -232,7 +228,7 @@ export class PluginSettingsRegistry
       ...(spec.dictionary !== undefined ? { dictionary: spec.dictionary } : {}),
       ...(spec.children !== undefined ? { children: spec.children } : {}),
       ...(resolvedStore !== undefined ? { store: resolvedStore } : {}),
-      ...(boundInject !== undefined ? { inject: boundInject } : {}),
+      ...(spec.inject !== undefined ? { inject: spec.inject } : {}),
       component: resolvedComponent as SlotComponent<never>,
     }
 

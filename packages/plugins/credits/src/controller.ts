@@ -1,4 +1,8 @@
 import {
+  createParameterizedQueryController,
+  type ParameterizedQueryController,
+} from "@orahako/academic-kit"
+import {
   hasSlice,
   requireSlice,
   type CatalogPage,
@@ -108,80 +112,26 @@ export type CreditsUiStoreInstance = ReturnType<typeof creditsUiStore.create>
  */
 export class DynamicQuerySource<T, P> {
   readonly source: ObservableSource<QuerySnapshot<T>>
-  private currentKey: string
-  private currentInner: ObservableSource<QuerySnapshot<T>>
-  private unsubscribeInner: (() => void) | null = null
-  private readonly listeners = new Set<() => void>()
-  private disposed = false
+  private readonly controller: ParameterizedQueryController<P, T>
 
   constructor(
     initialParams: P,
-    private readonly serializeKey: (params: P) => string,
-    private readonly buildSource: (params: P) => ObservableSource<QuerySnapshot<T>>
+    serializeKey: (params: P) => string,
+    buildSource: (params: P) => ObservableSource<QuerySnapshot<T>>
   ) {
-    this.currentKey = serializeKey(initialParams)
-    this.currentInner = buildSource(initialParams)
-    this.source = {
-      getSnapshot: () => this.currentInner.getSnapshot(),
-      subscribe: (listener) => {
-        if (this.disposed) return () => {}
-        const wasEmpty = this.listeners.size === 0
-        this.listeners.add(listener)
-        if (wasEmpty) {
-          this.attachInner(this.currentInner)
-        }
-        let active = true
-        return () => {
-          if (!active) return
-          active = false
-          this.listeners.delete(listener)
-          if (this.listeners.size === 0) {
-            this.detachInner()
-          }
-        }
-      },
-    }
+    this.controller = createParameterizedQueryController(initialParams, buildSource, {
+      equals: (left, right) => serializeKey(left) === serializeKey(right),
+      serializeKey,
+    })
+    this.source = this.controller.source
   }
 
   setParams(params: P): void {
-    if (this.disposed) return
-    const nextKey = this.serializeKey(params)
-    if (nextKey === this.currentKey) return
-    this.currentKey = nextKey
-    const nextInner = this.buildSource(params)
-    const hadListeners = this.listeners.size > 0
-    if (hadListeners) {
-      this.detachInner()
-    }
-    this.currentInner = nextInner
-    if (hadListeners) {
-      this.attachInner(nextInner)
-      this.notify()
-    }
+    this.controller.setParams(params)
   }
 
   dispose(): void {
-    if (this.disposed) return
-    this.disposed = true
-    this.detachInner()
-    this.listeners.clear()
-  }
-
-  private attachInner(inner: ObservableSource<QuerySnapshot<T>>): void {
-    this.unsubscribeInner = inner.subscribe(() => {
-      this.notify()
-    })
-  }
-
-  private detachInner(): void {
-    this.unsubscribeInner?.()
-    this.unsubscribeInner = null
-  }
-
-  private notify(): void {
-    for (const listener of Array.from(this.listeners)) {
-      listener()
-    }
+    this.controller.dispose()
   }
 }
 
