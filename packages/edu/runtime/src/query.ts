@@ -475,6 +475,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
   private readonly latestHandleKeys = new Map<string, string>()
   private readonly activeHandles = new Set<QuerySourceHandle>()
   private activeRefreshCount = 0
+  private silentReloginFailedKey: string | null = null
 
   private unsubscribeProvider: (() => void) | null = null
   private unsubscribeSession: (() => void) | null = null
@@ -1164,16 +1165,85 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
         if (this.disposed || record.fetchEpoch !== epoch) {
           return record.fields.data
         }
-        record.inFlight = null
         const failureSession = this.session.getSnapshot()
-        record.failedSessionExpired = failureSession.sessionExpired
-        record.failedCredential = failureSession.credential
+        let finalErr: unknown = err
 
         if (
           isProviderError(err) &&
           err.code === ProviderErrorCode.AUTH_SESSION_EXPIRED &&
           this.isRecordMatchingCurrentEnv(record) &&
-          failureSession.isAuthenticated
+          failureSession.isAuthenticated &&
+          !failureSession.sessionExpired
+        ) {
+          const attemptKey = `${this.provider.getSnapshot().generation}|${failureSession.credential ?? ""}`
+          if (this.silentReloginFailedKey !== attemptKey) {
+            let recovered = false
+            try {
+              recovered = await this.provider.relogin({ silent: true })
+            } catch {
+              recovered = false
+            }
+            if (this.disposed || record.fetchEpoch !== epoch) {
+              return record.fields.data
+            }
+            if (recovered) {
+              this.silentReloginFailedKey = null
+              const refreshedProvider = this.provider.getSnapshot().provider ?? activeProvider
+              try {
+                const retryResult = await descriptor.fetcher(refreshedProvider)
+                if (this.disposed || record.fetchEpoch !== epoch) {
+                  return record.fields.data
+                }
+                const now = Date.now()
+                const currentPolicy = this.policy(descriptor.feature)
+                if (currentPolicy.persist && record.persistentKey) {
+                  this.writePersistent(record.persistentKey, {
+                    data: retryResult,
+                    updatedAt: now,
+                  })
+                }
+                record.inFlight = null
+                record.hasMemoryValue = true
+                record.failedFetch = false
+                record.failedSessionExpired = false
+                record.failedCredential = null
+                const changed = record.setFields({
+                  status: "success",
+                  data: retryResult,
+                  error: null,
+                  isLoading: false,
+                  isRefreshing: false,
+                  isStale: false,
+                  updatedAt: now,
+                })
+                this.recomputeActivity()
+                if (changed) {
+                  record.notify()
+                }
+                return retryResult
+              } catch (retryErr) {
+                if (this.disposed || record.fetchEpoch !== epoch) {
+                  return record.fields.data
+                }
+                finalErr = retryErr
+                this.silentReloginFailedKey = `${this.provider.getSnapshot().generation}|${this.session.getSnapshot().credential ?? ""}`
+              }
+            } else {
+              this.silentReloginFailedKey = attemptKey
+            }
+          }
+        }
+
+        record.inFlight = null
+        const settledSession = this.session.getSnapshot()
+        record.failedSessionExpired = settledSession.sessionExpired
+        record.failedCredential = settledSession.credential
+
+        if (
+          isProviderError(finalErr) &&
+          finalErr.code === ProviderErrorCode.AUTH_SESSION_EXPIRED &&
+          this.isRecordMatchingCurrentEnv(record) &&
+          settledSession.isAuthenticated
         ) {
           record.failedSessionExpired = true
           record.failedFetch = true
@@ -1205,7 +1275,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
           }
         }
 
-        const normalizedError = err instanceof Error ? err : new Error(String(err))
+        const normalizedError = finalErr instanceof Error ? finalErr : new Error(String(finalErr))
         record.hasMemoryValue = false
         record.failedFetch = true
         const changed = record.setFields({

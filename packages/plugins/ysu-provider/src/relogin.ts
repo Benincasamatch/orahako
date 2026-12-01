@@ -1,4 +1,8 @@
-import { REMEMBERED_PASSWORD_ARTIFACT, REMEMBERED_USERNAME_ARTIFACT } from "@orahako/academic-sdk"
+import {
+  REMEMBERED_PASSWORD_ARTIFACT,
+  REMEMBERED_USERNAME_ARTIFACT,
+  type ProviderReloginOptions,
+} from "@orahako/academic-sdk"
 import type { CasAuthApi } from "./cas-auth"
 import type { YSUContext } from "./context"
 import { CASCredential, type CASProtocol } from "./protocol/cas"
@@ -6,7 +10,7 @@ import type { YSUSessionLifecycle } from "./session"
 import { getYSUMfaMethods, isYSUMfaMethod } from "./types"
 
 export interface ReloginApi {
-  reloginYSU(): Promise<boolean>
+  reloginYSU(options?: ProviderReloginOptions): Promise<boolean>
 }
 
 interface RememberedCredentials {
@@ -49,8 +53,9 @@ export function createRelogin(
   const { withAuthTransition } = ctx.transition
   let inflightAutoLogin: Promise<boolean> | null = null
 
-  function reloginYSU(): Promise<boolean> {
+  function reloginYSU(options?: ProviderReloginOptions): Promise<boolean> {
     if (inflightAutoLogin) return inflightAutoLogin
+    const silent = Boolean(options?.silent)
 
     const attempt = (async () => {
       const generation = lifecycleGeneration?.()
@@ -84,8 +89,7 @@ export function createRelogin(
           }
 
           if (step1.needsMfa) {
-            if (!isActive()) return false
-            if (!ctx.mfa) {
+            if (!isActive() || silent || !ctx.mfa) {
               return false
             }
             try {

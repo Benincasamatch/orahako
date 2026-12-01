@@ -12,7 +12,7 @@ import type {
 } from "@orahako/sdk"
 import type { MfaChallenge, MfaMethod } from "./entities"
 import type { ProviderError } from "./errors"
-import type { AcademicSliceKey, SchoolProvider } from "./slices"
+import type { AcademicSliceKey, ProviderReloginOptions, SchoolProvider } from "./slices"
 
 export type { CookieJar } from "@orahako/sdk"
 
@@ -106,7 +106,7 @@ export interface ProviderRuntimeService {
   initialize(): Promise<SchoolProvider>
   reset(): Promise<void>
   logout(): Promise<void>
-  relogin(): Promise<boolean>
+  relogin(options?: ProviderReloginOptions): Promise<boolean>
 }
 
 export interface ProviderQueryPolicy {

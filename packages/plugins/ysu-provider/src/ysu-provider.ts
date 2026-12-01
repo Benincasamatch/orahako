@@ -1147,8 +1147,8 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
       }
       runtime.lifecycle.disposeSession()
     },
-    async relogin(): Promise<boolean> {
-      return runtime.relogin.reloginYSU()
+    async relogin(options): Promise<boolean> {
+      return runtime.relogin.reloginYSU(options)
     },
   })
 }

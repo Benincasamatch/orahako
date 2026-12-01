@@ -264,6 +264,11 @@ export const BUILT_IN_ACADEMIC_SLICES = [
  * Composable school provider contract replacing legacy monolithic
  * `AcademicProvider` / `BaseProvider`.
  */
+export interface ProviderReloginOptions {
+  /** When true, skip interactive prompts such as MFA dialogs and return false instead. */
+  readonly silent?: boolean
+}
+
 export interface SchoolProvider {
   readonly id: string
   readonly name: string
@@ -287,7 +292,7 @@ export interface SchoolProvider {
    * log out remotely or clear shared query/session/native state.
    */
   dispose(): Promise<void>
-  relogin(): Promise<boolean>
+  relogin(options?: ProviderReloginOptions): Promise<boolean>
 }
 
 export function defineSchoolProvider<T extends SchoolProvider>(provider: T): T {

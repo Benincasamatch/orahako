@@ -2,6 +2,7 @@ import {
   ProviderError,
   ProviderErrorCode,
   type ProviderRegistryService,
+  type ProviderReloginOptions,
   type ProviderRuntimeService,
   type ProviderRuntimeSnapshot,
   type SchoolProvider,
@@ -66,6 +67,7 @@ export class ProviderRuntime implements ProviderRuntimeService {
     readonly provider: SchoolProvider
     readonly generation: number
     readonly operation: number
+    readonly silent: boolean
     readonly promise: Promise<boolean>
   } | null = null
   private disposed = false
@@ -196,16 +198,18 @@ export class ProviderRuntime implements ProviderRuntimeService {
     }
   }
 
-  relogin = async (): Promise<boolean> => {
+  relogin = async (options?: ProviderReloginOptions): Promise<boolean> => {
     const provider = this.provider
     if (!provider) return false
     const generation = this.generation
     const operation = this.authOperation
+    const silent = Boolean(options?.silent)
     if (
       this.inflightRelogin &&
       this.inflightRelogin.provider === provider &&
       this.inflightRelogin.generation === generation &&
-      this.inflightRelogin.operation === operation
+      this.inflightRelogin.operation === operation &&
+      (this.inflightRelogin.silent === silent || !this.inflightRelogin.silent)
     ) {
       return this.inflightRelogin.promise
     }
@@ -240,7 +244,7 @@ export class ProviderRuntime implements ProviderRuntimeService {
         return true
       }
 
-      const success = await provider.relogin()
+      const success = await provider.relogin(options)
       if (!success || !isStillCurrent()) {
         return false
       }
@@ -251,7 +255,7 @@ export class ProviderRuntime implements ProviderRuntimeService {
       return true
     })()
 
-    const entry = { provider, generation, operation, promise }
+    const entry = { provider, generation, operation, silent, promise }
     this.inflightRelogin = entry
     void promise.finally(() => {
       if (this.inflightRelogin === entry) {

@@ -1348,4 +1348,40 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
     })
     rig.query.dispose()
   })
+
+  it("attempts silent auto-relogin once on AUTH_SESSION_EXPIRED and transparently retries", async () => {
+    const ysu = makeProvider("ysu", { grades: { getGrades: vi.fn() } })
+    const rig = createQueryTestRig({
+      provider: ysu,
+      policies: { grades: { ttl: 60_000, persist: false } },
+    })
+
+    const reloginSpy = vi.fn(async (options?: { readonly silent?: boolean }) => {
+      expect(options?.silent).toBe(true)
+      return true
+    })
+    rig.providerService.relogin = reloginSpy
+
+    let attempts = 0
+    const source = rig.query.source({
+      feature: "grades",
+      slice: "grades",
+      fetcher: async () => {
+        attempts += 1
+        if (attempts === 1) {
+          throw new ProviderError(ProviderErrorCode.AUTH_SESSION_EXPIRED, "expired", undefined, 401)
+        }
+        return [SAMPLE_GRADE]
+      },
+    })
+
+    const unsub = source.subscribe(() => {})
+    await vi.waitFor(() => expect(source.getSnapshot().status).toBe("success"))
+    expect(source.getSnapshot().data).toEqual([SAMPLE_GRADE])
+    expect(reloginSpy).toHaveBeenCalledTimes(1)
+    expect(rig.sessionService.setSessionExpired).not.toHaveBeenCalled()
+
+    unsub()
+    rig.query.dispose()
+  })
 })
