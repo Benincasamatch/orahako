@@ -162,4 +162,75 @@ describe("ProviderPluginRegistry & providerRegistryRuntimePlugin", () => {
 
     runtime.dispose()
   })
+
+  it("extends providers and runs relogin handlers with automatic plugin-scope cleanup", async () => {
+    const runtime = new PluginRuntime()
+    runtime.register(providerRegistryRuntimePlugin, "builtin")
+    await runtime.startAndWait(providerRegistryRuntimePlugin.manifest.id)
+
+    const basePlugin = definePlugin({
+      manifest: makeManifest("school.ysu.base"),
+      inject: ["providers"],
+      apply(ctx) {
+        ctx.providers.registerProvider("ysu", () => makeProvider("ysu", "YSU Base"))
+      },
+    })
+
+    const extensionPlugin = definePlugin({
+      manifest: makeManifest("school.ysu.ext", { kind: "feature" }),
+      inject: ["providers"],
+      apply(ctx) {
+        ctx.providers.extendProvider("ysu", (provider) => ({
+          ...provider,
+          name: `${provider.name} + Ext`,
+        }))
+        ctx.providers.registerReloginHandler("ysu", async () => ({
+          credential: { schoolId: "ysu", credential: "renewed-tgc", username: "20230001" },
+          artifacts: { externalSession: "renewed-session" },
+        }))
+      },
+    })
+
+    const failingReloginPlugin = definePlugin({
+      manifest: makeManifest("school.ysu.fail-relogin", { kind: "feature" }),
+      inject: ["providers"],
+      apply(ctx) {
+        ctx.providers.registerReloginHandler("ysu", async () => {
+          throw new Error("transient network error")
+        })
+      },
+    })
+
+    const notifications: string[] = []
+    const providersRoot = runtime.context.get("providers")!
+    providersRoot.subscribe((schoolId) => notifications.push(schoolId))
+
+    runtime.register(basePlugin, "builtin")
+    runtime.register(failingReloginPlugin, "external")
+    runtime.register(extensionPlugin, "external")
+
+    await runtime.startAndWait(basePlugin.manifest.id)
+    expect(providersRoot.createProvider("ysu").name).toBe("YSU Base")
+
+    await runtime.startAndWait(failingReloginPlugin.manifest.id)
+    await runtime.startAndWait(extensionPlugin.manifest.id)
+    expect(providersRoot.createProvider("ysu").name).toBe("YSU Base + Ext")
+    expect(notifications).toEqual(["ysu", "ysu"])
+
+    // Failing handler is skipped; subsequent handler succeeds.
+    const provider = providersRoot.createProvider("ysu")
+    const renewed = await providersRoot.runReloginHandlers("ysu", provider)
+    expect(renewed).toEqual({
+      credential: { schoolId: "ysu", credential: "renewed-tgc", username: "20230001" },
+      artifacts: { externalSession: "renewed-session" },
+    })
+
+    // Stopping extensionPlugin revokes both the extender and relogin handler.
+    runtime.stop(extensionPlugin.manifest.id)
+    expect(providersRoot.createProvider("ysu").name).toBe("YSU Base")
+    expect(notifications).toEqual(["ysu", "ysu", "ysu"])
+    expect(await providersRoot.runReloginHandlers("ysu", provider)).toBeNull()
+
+    runtime.dispose()
+  })
 })

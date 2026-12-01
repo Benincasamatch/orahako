@@ -62,8 +62,7 @@ export function createSessionLifecycle(
   const { cas, jwxt, mobile, ldxt, scxt, xgxt, epay, ecard } = protocols
 
   async function initializeSession(): Promise<void> {
-    epay.resetEpay()
-    ecard.resetEcard()
+    resetDerivedSessions()
 
     const snapshot = ctx.session.getSnapshot()
     if (snapshot.credential) {

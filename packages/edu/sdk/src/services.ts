@@ -22,8 +22,35 @@ export const REMEMBERED_PASSWORD_ARTIFACT = "remembered-password"
 
 export type ProviderFactory = (ctx: Context) => SchoolProvider
 
+export type ProviderExtender = (provider: SchoolProvider, ctx: Context) => SchoolProvider | void
+
+export interface ProviderReloginResult {
+  readonly credential: CredentialInput
+  readonly artifacts?: Readonly<Record<string, string>>
+}
+
+export type ProviderReloginHandler = (
+  ctx: Context,
+  provider: SchoolProvider
+) => Promise<ProviderReloginResult | null | undefined>
+
 export interface ProviderRegistryService {
   registerProvider(schoolId: string, factory: ProviderFactory): () => void
+  /**
+   * Extends a registered school provider with additional slices or behavior.
+   * Automatically revoked when the registering plugin is disposed.
+   */
+  extendProvider(schoolId: string, extender: ProviderExtender): () => void
+  /**
+   * Registers an external session-renewal handler for a school (e.g. from a
+   * third-party login method plugin). Tried in registration order before the
+   * provider's built-in `relogin()`. Automatically revoked on plugin dispose.
+   */
+  registerReloginHandler(schoolId: string, handler: ProviderReloginHandler): () => void
+  runReloginHandlers(
+    schoolId: string,
+    provider: SchoolProvider
+  ): Promise<ProviderReloginResult | null>
   hasProvider(schoolId: string): boolean
   listProviders(): readonly string[]
   createProvider(schoolId: string): SchoolProvider

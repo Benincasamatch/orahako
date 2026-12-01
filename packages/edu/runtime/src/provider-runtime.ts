@@ -19,7 +19,8 @@ import {
 export type ProviderCatalog = Pick<
   ProviderRegistryService,
   "hasProvider" | "createProvider" | "subscribe"
->
+> &
+  Partial<Pick<ProviderRegistryService, "runReloginHandlers">>
 
 export interface ProviderRuntimeConfig extends PluginConfig {
   readonly defaultSchoolId?: string
@@ -61,6 +62,12 @@ export class ProviderRuntime implements ProviderRuntimeService {
   private generation = 0
   private authOperation = 0
   private pending: PendingInitialization | null = null
+  private inflightRelogin: {
+    readonly provider: SchoolProvider
+    readonly generation: number
+    readonly operation: number
+    readonly promise: Promise<boolean>
+  } | null = null
   private disposed = false
   /**
    * Serializes asynchronous retirement of replaced provider instances. A new
@@ -194,21 +201,64 @@ export class ProviderRuntime implements ProviderRuntimeService {
     if (!provider) return false
     const generation = this.generation
     const operation = this.authOperation
-    const success = await provider.relogin()
     if (
-      this.disposed ||
-      !success ||
-      operation !== this.authOperation ||
-      generation !== this.generation ||
-      this.provider !== provider
+      this.inflightRelogin &&
+      this.inflightRelogin.provider === provider &&
+      this.inflightRelogin.generation === generation &&
+      this.inflightRelogin.operation === operation
     ) {
-      return false
+      return this.inflightRelogin.promise
     }
-    this.session.setSessionExpired(false)
-    if (this.stateSource.getSnapshot().error !== null) {
-      this.update({ error: null })
-    }
-    return true
+
+    const isStillCurrent = (): boolean =>
+      !this.disposed &&
+      operation === this.authOperation &&
+      generation === this.generation &&
+      this.provider === provider
+
+    const schoolId = this.schoolId ?? provider.id
+    const promise = (async () => {
+      const renewed = await this.registry.runReloginHandlers?.(schoolId, provider)
+      if (renewed) {
+        if (!isStillCurrent()) return false
+        this.session.setCredential(renewed.credential)
+        if (renewed.artifacts) {
+          for (const [key, value] of Object.entries(renewed.artifacts)) {
+            this.session.setArtifact(key, value, renewed.credential.schoolId)
+          }
+        }
+        try {
+          await provider.initialize()
+        } catch {
+          return false
+        }
+        if (!isStillCurrent()) return false
+        this.session.setSessionExpired(false)
+        if (this.stateSource.getSnapshot().error !== null) {
+          this.update({ error: null })
+        }
+        return true
+      }
+
+      const success = await provider.relogin()
+      if (!success || !isStillCurrent()) {
+        return false
+      }
+      this.session.setSessionExpired(false)
+      if (this.stateSource.getSnapshot().error !== null) {
+        this.update({ error: null })
+      }
+      return true
+    })()
+
+    const entry = { provider, generation, operation, promise }
+    this.inflightRelogin = entry
+    void promise.finally(() => {
+      if (this.inflightRelogin === entry) {
+        this.inflightRelogin = null
+      }
+    })
+    return promise
   }
 
   private activate(schoolId: string): SchoolProvider {

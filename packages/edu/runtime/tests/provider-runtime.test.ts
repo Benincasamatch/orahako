@@ -326,4 +326,64 @@ describe("ProviderRuntime & providerRuntimePlugin", () => {
 
     kernel.dispose()
   })
+
+  it("prefers external relogin handlers, persists renewed credential and artifacts, and falls back to provider.relogin", async () => {
+    const registry = new ProviderPluginRegistry()
+    const ysu = makeProvider("ysu", "YSU")
+    registry.registerProvider("ysu", () => ysu)
+    const session = makeMockSession("ysu")
+    const runtime = new ProviderRuntime({
+      ctx: new Context(),
+      registry,
+      session,
+    })
+
+    await runtime.initialize()
+    ysu.initialize.mockClear()
+
+    let resolveHandler!: (
+      value: {
+        credential: { schoolId: string; credential: string; username: string }
+        artifacts: Record<string, string>
+      } | null
+    ) => void
+    const externalHandler = vi.fn(
+      () =>
+        new Promise<{
+          credential: { schoolId: string; credential: string; username: string }
+          artifacts: Record<string, string>
+        } | null>((resolve) => {
+          resolveHandler = resolve
+        })
+    )
+    const disposeHandler = registry.registerReloginHandler("ysu", externalHandler)
+
+    // Concurrent relogin calls should be deduplicated into one handler invocation.
+    const pendingA = runtime.relogin()
+    const pendingB = runtime.relogin()
+    expect(externalHandler).toHaveBeenCalledTimes(1)
+
+    resolveHandler({
+      credential: { schoolId: "ysu", credential: "fresh-tgc", username: "20230001" },
+      artifacts: { externalSession: '{"token":"next"}' },
+    })
+
+    await expect(Promise.all([pendingA, pendingB])).resolves.toEqual([true, true])
+    expect(session.setCredential).toHaveBeenCalledWith({
+      schoolId: "ysu",
+      credential: "fresh-tgc",
+      username: "20230001",
+    })
+    expect(session.setArtifact).toHaveBeenCalledWith("externalSession", '{"token":"next"}', "ysu")
+    expect(ysu.initialize).toHaveBeenCalledTimes(1)
+    expect(ysu.relogin).not.toHaveBeenCalled()
+    expect(session.setSessionExpired).toHaveBeenCalledWith(false)
+
+    // After disposing the external handler, relogin falls back to built-in provider.relogin().
+    disposeHandler()
+    await expect(runtime.relogin()).resolves.toBe(true)
+    expect(ysu.relogin).toHaveBeenCalledTimes(1)
+
+    await runtime.dispose()
+  })
 })
