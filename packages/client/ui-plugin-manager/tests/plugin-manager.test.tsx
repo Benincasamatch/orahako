@@ -901,7 +901,31 @@ describe("@orahako/ui-plugin-manager", () => {
     }
   })
 
-  it("keeps install buttons disabled after the page remounts while a download is in flight", async () => {
+  it("keeps installing state and refreshes installed packages across page remounts", async () => {
+    let blobCounter = 0
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code = blob instanceof Blob ? "export default { apply() {} }" : ""
+      return `data:text/javascript;base64,${btoa(code)}#remount-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const encoder = new TextEncoder()
+    const slowZip = zipSync({
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          id: "community.slow",
+          name: "Slow Plugin",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "feature",
+          categories: ["toybox"],
+          entry: "index.js",
+        })
+      ),
+      "index.js": encoder.encode("export default { apply() {} }\n"),
+    })
+    const slowHash = await sha256Hex(slowZip)
+
     // The download is held open so the test controls when it finishes.
     const { promise: downloadGate, resolve: finishDownload } = Promise.withResolvers<void>()
     const marketIndex: MarketplaceIndex = {
@@ -909,19 +933,19 @@ describe("@orahako/ui-plugin-manager", () => {
       updatedAt: "2026-11-26T00:00:00Z",
       plugins: [
         {
-          id: "community.theme.slow",
-          name: "Slow Theme",
+          id: "community.slow",
+          name: "Slow Plugin",
           summary: "Downloads slowly",
           author: "orahako",
-          categories: ["theme"],
+          categories: ["toybox"],
           versions: [
             {
               version: "1.0.0",
               apiVersion: 1,
               platforms: ["web", "android"],
               zipUrl: "v1/slow-1.0.0.zip",
-              sha256: "a".repeat(64),
-              size: 150,
+              sha256: slowHash,
+              size: slowZip.byteLength,
               publishedAt: "2026-11-26T00:00:00Z",
             },
           ],
@@ -933,7 +957,7 @@ describe("@orahako/ui-plugin-manager", () => {
       const url = String(input instanceof Request ? input.url : input)
       if (url.endsWith(".zip")) {
         await downloadGate
-        return new Response("not a real zip", { status: 200 })
+        return new Response(new Uint8Array(slowZip), { status: 200 })
       }
       return new Response(JSON.stringify(marketIndex), { status: 200 })
     })
@@ -978,8 +1002,6 @@ describe("@orahako/ui-plugin-manager", () => {
         if (typeof onClick === "function") onClick()
       })
     }
-    const installDisabled = (container: MiniDomNode): boolean =>
-      findButton(container, "安装")?.attributes.has("disabled") ?? false
     const mountPage = async (): Promise<ReturnType<typeof mountDom>> => {
       const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
       const dom = mountDom()
@@ -1003,23 +1025,32 @@ describe("@orahako/ui-plugin-manager", () => {
       const pkgRuntime = host.runtime.context.get("packageRuntime")!
 
       const first = await mountPage()
-      expect(first.container.textContent).toContain("Slow Theme")
-      expect(installDisabled(first.container)).toBe(false)
+      expect(first.container.textContent).toContain("Slow Plugin")
+      expect(findButton(first.container, "安装")?.attributes.has("disabled")).toBe(false)
       await clickNode(findButton(first.container, "安装"))
-      // The host now owns an in-flight install; the page reflects it immediately.
-      expect(pkgRuntime.installing!.getSnapshot()).toEqual(["community.theme.slow"])
-      expect(installDisabled(first.container)).toBe(true)
+      // The host and plugin controller both reflect the in-flight install immediately.
+      expect(pkgRuntime.installing!.getSnapshot()).toEqual(["community.slow"])
+      expect(findButton(first.container, "安装中…")?.attributes.has("disabled")).toBe(true)
 
-      // Leaving the page unmounts the component (and its `busy` state)…
+      // Leaving the page unmounts the component…
       await first.unmount()
-      expect(pkgRuntime.installing!.getSnapshot()).toEqual(["community.theme.slow"])
+      expect(pkgRuntime.installing!.getSnapshot()).toEqual(["community.slow"])
 
-      // …but the remounted page still sees the host's install and stays locked.
+      // …but the remounted page still shows the exact installing state and stays locked.
       const second = await mountPage()
-      expect(installDisabled(second.container)).toBe(true)
+      expect(findButton(second.container, "安装中…")?.attributes.has("disabled")).toBe(true)
 
-      finishDownload()
+      await act(async () => {
+        finishDownload()
+        await new Promise((resolve) => setTimeout(resolve, 60))
+      })
       await vi.waitFor(() => expect(pkgRuntime.installing!.getSnapshot()).toEqual([]))
+      const marketGroup = second.container.findAll((node) =>
+        node.attributes.has("data-market-group")
+      )[0]!
+      await vi.waitFor(() =>
+        expect(findButton(marketGroup, "已安装")?.attributes.has("disabled")).toBe(true)
+      )
       await second.unmount()
     } finally {
       host.dispose()

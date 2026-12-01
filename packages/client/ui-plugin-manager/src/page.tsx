@@ -41,6 +41,7 @@ import {
   useIsMobile,
 } from "@orahako/ui-primitives"
 import { groupByPluginCategory, pluginCategory, type PluginCategory } from "./categories"
+import type { PluginManagerActivitySnapshot } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
 import type { PluginManagerPreferencesStore } from "./store"
 
@@ -55,7 +56,8 @@ export interface PluginsPageInject {
   readonly enablePlugin: (id: string) => Promise<void>
   readonly disablePlugin: (id: string) => void
   readonly isProtected: (id: string) => boolean
-  readonly listInstalled: () => Promise<readonly InstalledPluginSummary[]>
+  readonly refreshPackages: () => Promise<readonly InstalledPluginSummary[]>
+  readonly runAction: (id: string, task: () => Promise<unknown>) => Promise<void>
   readonly installPackage: (input: Uint8Array | ArrayBuffer | Blob) => Promise<PluginManifest>
   readonly uninstallPlugin: (id: string) => Promise<void>
   readonly installFromUrl: (
@@ -88,6 +90,8 @@ export interface PluginsPageInject {
     readonly preference: ObservableSource<PluginHostPreferenceSnapshot>
     /** Plugin ids with an install in flight, owned by the host so it survives remounts. */
     readonly installing: ObservableSource<readonly string[]>
+    /** Plugin-scoped mutation busy state and persisted package summaries. */
+    readonly activity: ObservableSource<PluginManagerActivitySnapshot>
   }
 }
 
@@ -164,7 +168,8 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     enablePlugin,
     disablePlugin,
     isProtected,
-    listInstalled,
+    refreshPackages,
+    runAction,
     installPackage,
     uninstallPlugin,
     installFromUrl,
@@ -200,7 +205,6 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const [defaultMarketUrl] = useState(() => getMarketUrl())
   const marketUrl = marketEnabled ? customMarketUrl.trim() || defaultMarketUrl : undefined
 
-  const [packages, setPackages] = useState<readonly InstalledPluginSummary[]>([])
   const [market, setMarket] = useState<PluginMarketResult | undefined>(() =>
     marketUrl ? loadCachedPluginMarket(marketUrl) : undefined
   )
@@ -208,15 +212,15 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   // and fell back to cache — never simply because initial state hydrated from cache.
   const [marketOffline, setMarketOffline] = useState(false)
   const [marketError, setMarketError] = useState<string | undefined>()
-  const [busy, setBusy] = useState<string | undefined>()
   const [checking, setChecking] = useState(false)
   const [activeTab, setActiveTab] = useState<"installed" | "market">("installed")
   const checkingRef = useRef(false)
   const initialFetchUrlRef = useRef<string | undefined>(undefined)
 
+  const { busyId, packages } = props.useActivity()
   const installing = props.useInstalling()
-  // Host-owned installs keep the page locked even after it remounts mid-download.
-  const locked = Boolean(busy) || installing.length > 0
+  // Plugin- and host-owned states survive page remounts while actions are in flight.
+  const locked = busyId !== null || installing.length > 0
   const platform = getPlatform()
   const isMobile = useIsMobile()
   const currentFormFactor: PluginFormFactor = isMobile ? "mobile" : "desktop"
@@ -227,10 +231,6 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
 
   const activeShellId = preference.activeShell ?? getActiveShell() ?? getDefaultShell?.()
   const activeThemeId = preference.activeTheme ?? getActiveTheme?.() ?? ""
-
-  const refreshPackages = useCallback(async () => {
-    setPackages(await listInstalled())
-  }, [listInstalled])
 
   const refreshMarket = useCallback(async () => {
     if (checkingRef.current) return
@@ -274,19 +274,6 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       void refreshMarket()
     }
   }, [autoCheckUpdates, lastUpdateCheck, marketUrl, refreshMarket, refreshPackages])
-
-  async function runAction(id: string, task: () => Promise<unknown>): Promise<void> {
-    if (busy) return
-    setBusy(id)
-    try {
-      await task()
-      await refreshPackages()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setBusy(undefined)
-    }
-  }
 
   const askConfirmFormFactor = (
     name: string,
@@ -589,7 +576,10 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                   disabled={locked}
                   onClick={() => void handleUpdateAll(availableUpdates)}
                 >
-                  {t("updateAll", { count: availableUpdates.length })}
+                  {busyId === "update-all" && <Spinner data-icon="inline-start" />}
+                  {busyId === "update-all"
+                    ? t("updating")
+                    : t("updateAll", { count: availableUpdates.length })}
                 </Button>
               )}
             </div>
@@ -761,9 +751,9 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                     disabled={complete || locked}
                     onClick={() => void handleEnableBundle(bundle)}
                   >
-                    {busy === bundle.id && <Spinner data-icon="inline-start" />}
+                    {busyId === bundle.id && <Spinner data-icon="inline-start" />}
                     {t(
-                      busy === bundle.id
+                      busyId === bundle.id
                         ? "bundleWorking"
                         : complete
                           ? "bundleComplete"
@@ -831,6 +821,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                     )
                   : null
               const exclusive = exclusiveFormFactor(release.formFactors)
+              const isPluginInstalling = installing.includes(plugin.id) || busyId === plugin.id
               return (
                 <Card key={plugin.id} className="py-0">
                   <CardContent className="flex items-center gap-3 p-4">
@@ -880,7 +871,18 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                         disabled={locked || (Boolean(installed) && !hasUpdate)}
                         onClick={() => void handleInstallRelease(plugin)}
                       >
-                        {t(hasUpdate ? "update" : installed ? "installedBadge" : "install")}
+                        {isPluginInstalling && <Spinner data-icon="inline-start" />}
+                        {t(
+                          isPluginInstalling
+                            ? hasUpdate
+                              ? "updating"
+                              : "installing"
+                            : hasUpdate
+                              ? "update"
+                              : installed
+                                ? "installedBadge"
+                                : "install"
+                        )}
                       </Button>
                     )}
                   </CardContent>

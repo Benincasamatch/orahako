@@ -15,6 +15,11 @@ import {
   type PluginCategory,
   type PluginCategoryInput,
 } from "./categories"
+import {
+  createPluginManagerController,
+  type PluginManagerActivitySnapshot,
+  type PluginManagerController,
+} from "./controller"
 import { pluginsDictionary, type PluginsDictionary } from "./dictionary"
 import {
   PluginsHeaderActions,
@@ -35,6 +40,7 @@ import {
 } from "./store"
 
 export {
+  createPluginManagerController,
   groupByPluginCategory,
   pluginCategory,
   pluginManagerPreferencesStore,
@@ -44,6 +50,8 @@ export {
   type OptionalProviderSnapshot,
   type PluginCategory,
   type PluginCategoryInput,
+  type PluginManagerActivitySnapshot,
+  type PluginManagerController,
   type PluginManagerPreferencesState,
   type PluginManagerPreferencesStore,
   type PluginManagerPreferencesStoreInstance,
@@ -165,6 +173,13 @@ export const pluginManagerPlugin = definePlugin({
     const preferenceSource: ObservableSource<PluginHostPreferenceSnapshot> =
       ctx.packageRuntime.preferenceState ?? STATIC_PREFERENCE_SOURCE
     const installingSource = ctx.packageRuntime.installing ?? STATIC_INSTALLING_SOURCE
+    const listInstalled = () =>
+      ctx.packageRuntime.listInstalled ? ctx.packageRuntime.listInstalled() : Promise.resolve([])
+    const controller = createPluginManagerController({
+      listInstalled,
+      installing: installingSource,
+    })
+    ctx.effect(() => () => controller.dispose())
 
     ctx.slots.inject("shell.header.actions", () =>
       ctx.slots.register(
@@ -203,10 +218,8 @@ export const pluginManagerPlugin = definePlugin({
             enablePlugin: (id: string) => ctx.pluginManager.enable(id),
             disablePlugin: (id: string) => ctx.pluginManager.disable(id),
             isProtected: (id: string) => ctx.pluginManager.isProtected(id),
-            listInstalled: () =>
-              ctx.packageRuntime.listInstalled
-                ? ctx.packageRuntime.listInstalled()
-                : Promise.resolve([]),
+            refreshPackages: controller.refreshPackages,
+            runAction: controller.runAction,
             installPackage: (input: Uint8Array | ArrayBuffer | Blob) => {
               if (!ctx.packageRuntime.installPackage) {
                 throw new Error("Plugin package sideload is unavailable")
@@ -222,7 +235,7 @@ export const pluginManagerPlugin = definePlugin({
             installFromUrl: (
               url: string,
               sha256: string,
-              expected: { id: string; version: string }
+              expected: { id: string; version: string; label?: string }
             ) => ctx.packageRuntime.installFromUrl(url, sha256, expected),
             applyPluginBundle: (
               pluginIds: readonly string[],
@@ -251,6 +264,7 @@ export const pluginManagerPlugin = definePlugin({
               provider: providerProjection.source,
               preference: preferenceSource,
               installing: installingSource,
+              activity: controller.activity,
             },
           }
         },
