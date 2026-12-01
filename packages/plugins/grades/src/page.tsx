@@ -701,26 +701,28 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
       <ResponsiveModal open={detailOpen} onOpenChange={setDetailOpen}>
         <ResponsiveModalContent className="sm:max-w-lg">
           <ResponsiveModalHeader>
-            <ResponsiveModalTitle>
-              {selectedGrade?.courseName || t("grades.stats.title")}
-            </ResponsiveModalTitle>
-            {selectedGrade && (selectedGrade.courseType || selectedGrade.credit) && (
-              <div
-                data-grade-detail-badges=""
-                className="flex flex-wrap items-center justify-center gap-1 pt-1"
-              >
-                {selectedGrade.courseType && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                    {selectedGrade.courseType}
-                  </Badge>
-                )}
-                {selectedGrade.credit && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                    {t("grades.table.credit")} {selectedGrade.credit}
-                  </Badge>
-                )}
-              </div>
-            )}
+            <div className="flex flex-col items-center gap-1 md:flex-row md:flex-wrap md:items-center md:gap-2 md:pr-8">
+              <ResponsiveModalTitle>
+                {selectedGrade?.courseName || t("grades.stats.title")}
+              </ResponsiveModalTitle>
+              {selectedGrade && (selectedGrade.courseType || selectedGrade.credit) && (
+                <div
+                  data-grade-detail-badges=""
+                  className="flex flex-wrap items-center justify-center gap-1 pt-0.5 md:justify-start md:pt-0"
+                >
+                  {selectedGrade.courseType && (
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                      {selectedGrade.courseType}
+                    </Badge>
+                  )}
+                  {selectedGrade.credit && (
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                      {t("grades.table.credit")} {selectedGrade.credit}
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </div>
             <ResponsiveModalDescription className="sr-only">
               {t("grades.stats.description")}
             </ResponsiveModalDescription>
