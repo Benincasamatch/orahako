@@ -171,7 +171,7 @@ export const UpdaterOverlay: SlotComponent<UpdaterOverlayProps> = (props) => {
             ) : phase === "error" ? (
               <p className="text-sm text-destructive">{errorMsg}</p>
             ) : (
-              <div className="min-w-0 max-w-full space-y-2 text-sm wrap-break-word">
+              <div className="max-w-full min-w-0 space-y-2 text-sm wrap-break-word">
                 {updateInfo?.body ? (
                   <Markdown components={markdownComponents}>{updateInfo.body}</Markdown>
                 ) : (
