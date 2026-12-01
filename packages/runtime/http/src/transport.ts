@@ -1,5 +1,6 @@
 import { CapacitorHttp, type HttpOptions, type HttpResponseType } from "@capacitor/core"
 import {
+  bytesToBase64,
   extractSetCookies,
   followRedirects,
   isCapacitor,
@@ -71,10 +72,12 @@ function resolveCapacitorResponseType(raw: string | undefined): HttpResponseType
 }
 
 async function proxyHttpSend(req: HttpRequest, proxyPath: string): Promise<HttpResponse> {
+  const isFormData = typeof FormData !== "undefined" && req.body instanceof FormData
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers ?? {})) {
     const lower = key.toLowerCase()
     if (lower === "cookie") continue
+    if (isFormData && lower === "content-type") continue
     if (lower === "user-agent") {
       headers.set("x-proxy-ua", value)
     } else if (lower === "referer") {
@@ -168,6 +171,39 @@ async function proxyHttpSend(req: HttpRequest, proxyPath: string): Promise<HttpR
   }
 }
 
+type CapacitorFormDataEntry =
+  | { readonly type: "string"; readonly key: string; readonly value: string }
+  | {
+      readonly type: "base64File"
+      readonly key: string
+      readonly value: string
+      readonly fileName: string
+      readonly contentType: string
+    }
+
+async function serializeCapacitorFormData(form: FormData): Promise<CapacitorFormDataEntry[]> {
+  const entries: CapacitorFormDataEntry[] = []
+  for (const [key, value] of form.entries()) {
+    if (typeof value === "string") {
+      entries.push({ type: "string", key, value })
+    } else {
+      const bytes = new Uint8Array(await value.arrayBuffer())
+      const fileName =
+        "name" in value && typeof value.name === "string" && value.name.length > 0
+          ? value.name
+          : "file"
+      entries.push({
+        type: "base64File",
+        key,
+        value: bytesToBase64(bytes),
+        fileName,
+        contentType: value.type || "application/octet-stream",
+      })
+    }
+  }
+  return entries
+}
+
 async function capacitorHttpSend(req: HttpRequest): Promise<HttpResponse> {
   if (typeof CapacitorHttp?.request !== "function") {
     throw new Error("CapacitorHttp not available")
@@ -176,10 +212,16 @@ async function capacitorHttpSend(req: HttpRequest): Promise<HttpResponse> {
     throw new DOMException("The operation was aborted.", "AbortError")
   }
 
+  const isFormData = typeof FormData !== "undefined" && req.body instanceof FormData
   const headers: Record<string, string> = {}
   for (const [key, value] of Object.entries(req.headers ?? {})) {
-    if (key.toLowerCase() === "cookie") continue
+    const lower = key.toLowerCase()
+    if (lower === "cookie") continue
+    if (isFormData && lower === "content-type") continue
     headers[key] = value
+  }
+  if (isFormData) {
+    headers["Content-Type"] = "multipart/form-data"
   }
 
   const cookieHeader = mergeScopedCookies(extractHeaderCookie(req.headers), req.url, req.cookies)
@@ -205,9 +247,14 @@ async function capacitorHttpSend(req: HttpRequest): Promise<HttpResponse> {
     readTimeout: req.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     disableRedirects: true,
     responseType: resolveCapacitorResponseType(req.responseType),
-    ...(req.body !== undefined
-      ? { data: req.body instanceof URLSearchParams ? req.body.toString() : req.body }
-      : {}),
+    ...(isFormData
+      ? {
+          dataType: "formData",
+          data: await serializeCapacitorFormData(req.body as FormData),
+        }
+      : req.body !== undefined
+        ? { data: req.body instanceof URLSearchParams ? req.body.toString() : req.body }
+        : {}),
   }
 
   const response = await CapacitorHttp.request(options)

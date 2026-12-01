@@ -1069,4 +1069,66 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
     root.dispose()
     vi.unstubAllGlobals()
   })
+
+  it("serializes FormData bodies for CapacitorHttp formData uploads and Web proxy fetch", async () => {
+    const form = new FormData()
+    form.append("key", "photos/test.png")
+    form.append(
+      "file",
+      new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: "image/png" }),
+      "test.png"
+    )
+
+    capacitorMocks.isNative = true
+    capacitorMocks.request.mockResolvedValueOnce({
+      status: 204,
+      headers: {},
+      data: "",
+      url: "https://example.edu/upload",
+    })
+    const nativeRes = await executeStatelessTransport({
+      method: "POST",
+      url: "https://example.edu/upload",
+      body: form,
+      redirect: "manual",
+    })
+    expect(nativeRes.status).toBe(204)
+    expect(capacitorMocks.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: "POST",
+        url: "https://example.edu/upload",
+        dataType: "formData",
+        headers: expect.objectContaining({ "Content-Type": "multipart/form-data" }),
+        data: [
+          { type: "string", key: "key", value: "photos/test.png" },
+          {
+            type: "base64File",
+            key: "file",
+            value: "iVBORw==",
+            fileName: "test.png",
+            contentType: "image/png",
+          },
+        ],
+      })
+    )
+
+    capacitorMocks.isNative = false
+    const fetchSpy = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response("", { status: 200, headers: { "x-proxy-status": "204" } })
+    )
+    vi.stubGlobal("fetch", fetchSpy)
+    const webRes = await executeStatelessTransport({
+      method: "POST",
+      url: "https://example.edu/upload",
+      headers: { "Content-Type": "multipart/form-data" },
+      body: form,
+      redirect: "manual",
+    })
+    expect(webRes.status).toBe(204)
+    const fetchInit = fetchSpy.mock.calls[0]?.[1]
+    expect(fetchInit?.body).toBe(form)
+    expect(new Headers(fetchInit?.headers).get("content-type")).toBeNull()
+    vi.unstubAllGlobals()
+  })
 })

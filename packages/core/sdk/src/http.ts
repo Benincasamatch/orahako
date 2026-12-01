@@ -60,7 +60,7 @@ export interface HttpRequest {
   readonly url: string
   readonly headers?: Readonly<Record<string, string>>
   readonly cookies?: readonly CookieEntry[]
-  readonly body?: string | URLSearchParams
+  readonly body?: string | URLSearchParams | FormData
   readonly redirect: "manual" | "follow"
   readonly timeoutMs?: number
   readonly signal?: AbortSignal
