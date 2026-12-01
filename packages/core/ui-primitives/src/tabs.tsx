@@ -220,7 +220,7 @@ function Tabs({
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",
         isSwipeable &&
-          "touch-pan-y overflow-x-clip has-[[data-slot=tabs-content]]:min-h-[calc(100dvh-11rem)] md:min-h-0",
+          "-mx-1 touch-pan-y overflow-x-clip px-1 has-[[data-slot=tabs-content]]:min-h-[calc(100dvh-11rem)] md:min-h-0",
         className
       )}
       {...props}
@@ -467,7 +467,7 @@ function SwipeableTabsPanels<T extends string = string>({
       ref={containerRef}
       data-slot="swipeable-tabs-panels"
       className={cn(
-        "min-h-[calc(100dvh-11rem)] min-w-0 flex-1 touch-pan-y overflow-x-clip",
+        "-mx-1 min-h-[calc(100dvh-11rem)] min-w-0 flex-1 touch-pan-y overflow-x-clip px-1",
         className
       )}
       {...props}
