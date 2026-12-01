@@ -15,7 +15,9 @@ import {
 import type { YSUContext } from "../context"
 import { errorMessage, isPlainRecord } from "../http-utils"
 import type { YSUMfaMethod } from "../types"
-import { YSU_SECURE_KEY_CAS_TGC } from "../ysu-config"
+import { YSU_SECURE_KEY_CAS_TGC, YSU_STORAGE_KEY_MFA_FINGERPRINT } from "../ysu-config"
+
+const MFA_FINGERPRINT_COOKIE = "MULTIFACTOR_BROWSER_FINGERPRINT"
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
 
@@ -487,14 +489,54 @@ export function createCAS(ctx: YSUContext): CASProtocol {
     return credentialApplied
   }
 
+  async function saveMfaFingerprint(): Promise<void> {
+    try {
+      const allCookies = await casJar.getAllCookies()
+      const fingerprint = allCookies.find(
+        (c) =>
+          c.name === MFA_FINGERPRINT_COOKIE &&
+          Boolean(c.value) &&
+          isCasCookie(c, ctx.urls.casCookieDomain)
+      )
+      if (fingerprint) {
+        await ctx.storage.local.setItem(
+          YSU_STORAGE_KEY_MFA_FINGERPRINT,
+          JSON.stringify({ ...fingerprint })
+        )
+      }
+    } catch {
+      // Best-effort device fingerprint persistence; never fail auth flows.
+    }
+  }
+
+  async function restoreMfaFingerprint(): Promise<void> {
+    try {
+      const existing = await collectCookies(casJar, (e) => e.name === MFA_FINGERPRINT_COOKIE)
+      if (existing.length > 0) return
+      const raw = await ctx.storage.local.getItem(YSU_STORAGE_KEY_MFA_FINGERPRINT)
+      if (!raw) return
+      const parsed: unknown = JSON.parse(raw)
+      if (!isPlainRecord(parsed)) return
+      const entry = cookieEntryFromJSON(parsed)
+      if (!entry.value) return
+      const normalized: CookieEntry = entry.domain
+        ? entry
+        : { ...entry, domain: ctx.urls.casCookieDomain }
+      await installCookies(casJar, [normalized])
+    } catch {
+      // Ignore malformed or unavailable persisted fingerprint.
+    }
+  }
+
   async function saveCASTGC(): Promise<void> {
     const allCookies = await casJar.getAllCookies()
     for (const c of allCookies) {
       if (c.name === "CASTGC" && c.value) {
         await ctx.storage.secure.setItem(YSU_SECURE_KEY_CAS_TGC, c.value)
-        return
+        break
       }
     }
+    await saveMfaFingerprint()
   }
 
   async function logoutCAS(): Promise<void> {
@@ -641,6 +683,7 @@ export function createCAS(ctx: YSUContext): CASProtocol {
     loginPageInflight = (async () => {
       try {
         loginPageCache = null
+        await restoreMfaFingerprint()
         const url = `${casUrls.authLogin}?service=${encodeURIComponent(casUrls.defaultLoginService)}`
 
         let resp = await _fetch({
@@ -649,6 +692,7 @@ export function createCAS(ctx: YSUContext): CASProtocol {
           redirect: "follow",
           timeoutMs,
         })
+        await saveMfaFingerprint()
 
         if (resp.url.includes("/authserver/login")) {
           const staleTgc = await collectCookies(casJar, (e) => e.name === "CASTGC")
