@@ -219,7 +219,8 @@ function Tabs({
       onClickCapture={handleClickCapture}
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",
-        isSwipeable && "min-h-[calc(100dvh-11rem)] touch-pan-y overflow-x-clip md:min-h-0",
+        isSwipeable &&
+          "touch-pan-y overflow-x-clip has-[[data-slot=tabs-content]]:min-h-[calc(100dvh-11rem)] md:min-h-0",
         className
       )}
       {...props}

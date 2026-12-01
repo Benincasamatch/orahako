@@ -808,7 +808,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                 {activityNode}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1 md:gap-2">
+            <div className="relative z-10 flex shrink-0 items-center gap-1 md:gap-2">
               {headerActionsNode}
               <div
                 className={cn("flex items-center", showMobileThemeToggle ? "" : "hidden md:flex")}
