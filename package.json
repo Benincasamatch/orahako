@@ -1,6 +1,6 @@
 {
   "name": "orahako",
-  "version": "0.15.0-canary.6",
+  "version": "0.15.0-canary.7",
   "type": "module",
   "private": true,
   "scripts": {
