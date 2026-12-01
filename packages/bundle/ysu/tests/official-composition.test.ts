@@ -14,10 +14,7 @@ describe("official composition", () => {
     expect([...ids].sort()).toEqual(plugins.map(({ manifest }) => manifest.id).sort())
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids[0]).toBe("orahako.runtime.slots")
-    expect(ids.indexOf("orahako.meter")).toBeGreaterThan(
-      ids.indexOf("orahako.runtime.provider-registry")
-    )
-    expect(ids.indexOf("orahako.meter")).toBeLessThan(ids.indexOf("ysu.provider"))
+    expect(ids).not.toContain("orahako.meter")
     expect(ids.at(-1)).toBe("ysu.provider")
     expect(ids).not.toContain("orahako.activation")
     expect(PLUGIN_API_VERSION).toBe(1)
@@ -95,7 +92,7 @@ describe("official composition", () => {
       true
     )
     expect([...pwaIds].sort()).toEqual(pwaSource.plugins.map(({ manifest }) => manifest.id).sort())
-    expect(pwaIds).toContain("orahako.meter")
+    expect(pwaIds).not.toContain("orahako.meter")
 
     expect(composition.plugins.some(({ id }) => id === "orahako.activation")).toBe(false)
     expect(plugins.some(({ manifest }) => manifest.id === "orahako.activation")).toBe(false)
@@ -113,7 +110,7 @@ describe("official composition", () => {
       expect([...host.loadErrors]).toEqual([])
       expect(host.runtime.context.get("providers")?.listProviders()).toEqual(["demo", "ysu"])
       expect(host.runtime.get("ysu.provider")?.status).toBe("active")
-      expect(host.runtime.get("orahako.meter")?.status).toBe("active")
+      expect(host.runtime.get("orahako.meter")).toBeUndefined()
       expect(host.runtime.get("orahako.runtime.appearance")?.status).toBe("active")
       expect(host.runtime.get("orahako.runtime.native-lifecycle")?.status).toBe("active")
       expect(host.runtime.context.get("appearance")).toBeDefined()

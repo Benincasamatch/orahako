@@ -33,7 +33,7 @@ packages/bundle/{platform,academic,ysu}
 
 非教务应用只需选择 `platform`（可选配自己的 Shell 和功能插件），不应叠加 `academic` 或依赖它的 `ysu`。通用插件必须能在没有 `provider`、`session`、`query` 的情况下启动。层可插入条目、替换整份插件配置或停用条目，不会删除条目；重复条目和未知 patch ID 会报错。
 
-Activation 只由 `scripts/deploy-website.sh` 的 `APP_DEPLOYMENT=edgeone-pwa` 构建插入，用于 EdgeOne 同源代理鉴权；Android 和普通 platform 组合不安装该插件，Native 直连也不会发送 `x-activation`。YSU 专属的 Meter 位于 `ysu` 层，不属于通用平台层。
+Activation 只由 `scripts/deploy-website.sh` 的 `APP_DEPLOYMENT=edgeone-pwa` 构建插入，用于 EdgeOne 同源代理鉴权；Android 和普通 platform 组合不安装该插件，Native 直连也不会发送 `x-activation`。
 
 ## 静态入口与根查询路由
 

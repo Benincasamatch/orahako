@@ -10,7 +10,6 @@ import freeRoomsPlugin from "@orahako/plugin-free-rooms"
 import gradesPlugin from "@orahako/plugin-grades"
 import laborPlugin from "@orahako/plugin-labor"
 import makeupExamsPlugin from "@orahako/plugin-makeup-exams"
-import meterPlugin from "@orahako/plugin-meter"
 import notificationsPlugin from "@orahako/plugin-notifications"
 import onboardingPlugin from "@orahako/plugin-onboarding"
 import overviewPlugin from "@orahako/plugin-overview"
@@ -97,7 +96,6 @@ export const officialPlugins = [
   laborPlugin,
   creditsPlugin,
   comprehensivePlugin,
-  meterPlugin,
   ysuProviderPlugin,
 ] satisfies readonly AnyDefinedPlugin[]
 

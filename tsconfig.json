@@ -151,9 +151,6 @@
       "@orahako/plugin-makeup-exams": [
         "./packages/plugins/makeup-exams/src/index.ts"
       ],
-      "@orahako/plugin-meter": [
-        "./packages/plugins/meter/src/index.ts"
-      ],
       "@orahako/plugin-student-info": [
         "./packages/plugins/student-info/src/index.ts"
       ],

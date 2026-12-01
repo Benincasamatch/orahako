@@ -39,7 +39,6 @@ const businessFeatures: Record<string, true> = {
   evaluation: true,
   ecard: true,
   epay: true,
-  meter: true,
   labor: true,
   credits: true,
   comprehensive: true,
