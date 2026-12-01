@@ -46,6 +46,12 @@ export interface PluginManifest {
   configSchema?: Record<string, unknown>
   /** Versioned Android capabilities required by this package, when applicable. */
   nativeCapabilities?: string[]
+  /**
+   * External network hostnames (e.g. `["seat.ysu.edu.cn"]`) this plugin
+   * declares it communicates with. Informational metadata surfaced to users
+   * during installation and used for registry/proxy review; not a sandbox.
+   */
+  hosts?: string[]
   /** Marks provider-like functionality as always supported; manager protection comes from composition. */
   required?: boolean
   /**
@@ -57,6 +63,30 @@ export interface PluginManifest {
 
 const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*$/
 const PACKAGE_FILE_PATTERN = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._/-]+$/
+const DECLARED_HOST_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
+
+export function isValidDeclaredHost(value: string): boolean {
+  if (!value || value.length > 253 || !DECLARED_HOST_PATTERN.test(value)) {
+    return false
+  }
+  try {
+    const parsed = new URL(`https://${value}`)
+    return parsed.hostname === value && parsed.port === "" && parsed.pathname === "/"
+  } catch {
+    return false
+  }
+}
+
+export function isDeclaredHostArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry): entry is string => typeof entry === "string" && isValidDeclaredHost(entry)
+    ) &&
+    new Set(value).size === value.length
+  )
+}
 
 export class PluginManifestError extends Error {
   constructor(readonly issues: string[]) {
@@ -194,6 +224,9 @@ export function validatePluginManifest(input: unknown): PluginManifest {
   ) {
     issues.push("nativeCapabilities must use the <capability-id>@<version> form")
   }
+  if (input.hosts !== undefined && !isDeclaredHostArray(input.hosts)) {
+    issues.push("hosts must be a list of unique lowercase hostnames without scheme, port, or path")
+  }
   if (input.configSchema !== undefined && !isPlainRecord(input.configSchema)) {
     issues.push("configSchema must be a JSON Schema object")
   }
@@ -240,6 +273,7 @@ export function validatePluginManifest(input: unknown): PluginManifest {
     ...(isStringArray(input.nativeCapabilities)
       ? { nativeCapabilities: [...input.nativeCapabilities] }
       : {}),
+    ...(isDeclaredHostArray(input.hosts) ? { hosts: [...input.hosts] } : {}),
     ...(typeof input.required === "boolean" ? { required: input.required } : {}),
     ...(typeof input.providerIndependent === "boolean"
       ? { providerIndependent: input.providerIndependent }

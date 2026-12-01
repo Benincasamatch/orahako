@@ -11,6 +11,7 @@ import { routerRuntimePlugin } from "@orahako/runtime-router"
 import { ContributionOutlet, slotRegistryPlugin } from "@orahako/runtime-slots"
 import { storageRuntimePlugin } from "@orahako/runtime-storage"
 import { uiRegistryPlugin } from "@orahako/runtime-ui"
+import { DialogScopeProvider } from "@orahako/ui-primitives"
 import {
   groupByPluginCategory,
   pluginCategory,
@@ -87,6 +88,25 @@ class MiniDomNode {
   addEventListener(): void {}
   removeEventListener(): void {}
   focus(): void {}
+  dispatchEvent(): boolean {
+    return true
+  }
+  remove(): void {
+    this.parentNode?.removeChild(this)
+  }
+  contains(target: unknown): boolean {
+    if (target === this) return true
+    return this.childNodes.some((child) => child.contains(target))
+  }
+  insertAdjacentElement(position: string, element: MiniDomNode): MiniDomNode {
+    if (position === "afterbegin") {
+      return this.insertBefore(element, this.childNodes[0] ?? null)
+    }
+    return this.appendChild(element)
+  }
+  querySelectorAll(): MiniDomNode[] {
+    return []
+  }
   findAll(predicate: (node: MiniDomNode) => boolean): MiniDomNode[] {
     const matches: MiniDomNode[] = []
     const visit = (node: MiniDomNode) => {
@@ -128,6 +148,7 @@ function mountDom() {
   const prevGetComputedStyle = globals.getComputedStyle
   const prevRaf = globals.requestAnimationFrame
   const prevCancelRaf = globals.cancelAnimationFrame
+  const prevNodeFilter = globals.NodeFilter
 
   const getComputedStyleStub = () => ({ animationName: "none" })
   const rafStub = (cb: () => void) => {
@@ -143,6 +164,8 @@ function mountDom() {
     getComputedStyle: getComputedStyleStub,
     requestAnimationFrame: rafStub,
     cancelAnimationFrame: cancelRafStub,
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
     addEventListener: () => {},
     removeEventListener: () => {},
     confirm: vi.fn(() => true),
@@ -171,6 +194,9 @@ function mountDom() {
       node.ownerDocument = docWithFactories
       return node
     },
+    createTreeWalker() {
+      return { nextNode: () => null }
+    },
     body: new MiniDomNode(1, "BODY"),
   })
   docWithFactories.body.ownerDocument = docWithFactories
@@ -183,6 +209,7 @@ function mountDom() {
   globals.getComputedStyle = getComputedStyleStub
   globals.requestAnimationFrame = rafStub
   globals.cancelAnimationFrame = cancelRafStub
+  globals.NodeFilter = { SHOW_ELEMENT: 1, FILTER_ACCEPT: 1, FILTER_SKIP: 3 }
 
   const container = docWithFactories.createElement("div")
   const root = createRoot(container as never)
@@ -207,6 +234,7 @@ function mountDom() {
       globals.getComputedStyle = prevGetComputedStyle
       globals.requestAnimationFrame = prevRaf
       globals.cancelAnimationFrame = prevCancelRaf
+      globals.NodeFilter = prevNodeFilter
     },
   }
 }
@@ -1078,6 +1106,408 @@ describe("@orahako/ui-plugin-manager", () => {
       )
       await second.unmount()
     } finally {
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("shows declared hosts in an install confirmation dialog before downloading", async () => {
+    let blobCounter = 0
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code = blob instanceof Blob ? "export default { apply() {} }" : ""
+      return `data:text/javascript;base64,${btoa(code)}#pm-hosts-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const encoder = new TextEncoder()
+    const seatZip = zipSync({
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          id: "ysu.library-seat",
+          name: "图书馆座位预约",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "feature",
+          entry: "index.js",
+          categories: ["campus"],
+          hosts: ["seat.ysu.edu.cn"],
+        })
+      ),
+      "index.js": encoder.encode("export default { apply() {} }\n"),
+    })
+    const seatSha = await sha256Hex(seatZip)
+    const marketIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-01T00:00:00Z",
+      plugins: [
+        {
+          id: "ysu.library-seat",
+          name: "图书馆座位预约",
+          summary: "燕山大学图书馆座位与研讨间预约",
+          author: "orahako",
+          trust: "official",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              hosts: ["seat.ysu.edu.cn"],
+              zipUrl: "https://market.example.com/seat.zip",
+              sha256: seatSha,
+              size: seatZip.byteLength,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+
+    let zipFetches = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input)
+        if (url === "https://market.example.com/plugins.json") {
+          return new Response(JSON.stringify(marketIndex), { status: 200 })
+        }
+        if (url === "https://market.example.com/seat.zip") {
+          zipFetches += 1
+          return new Response(seatZip, { status: 200 })
+        }
+        return new Response("not found", { status: 404 })
+      })
+    )
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-hosts",
+        composition: {
+          id: "test.pm.hosts",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      if (!node) throw new Error("expected clickable node")
+      await act(async () => {
+        const props = findReactProps(node)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        const onClick = props.onClick
+        if (typeof onClick === "function") onClick()
+      })
+    }
+
+    const dom = mountDom()
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      await clickNode(marketTab)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      // Clicking install opens the confirmation dialog instead of fetching immediately.
+      await clickNode(findButton(dom.container, "安装"))
+      expect(zipFetches).toBe(0)
+      expect(dom.container.textContent).toContain("seat.ysu.edu.cn")
+
+      // Canceling closes the dialog without downloading.
+      await clickNode(findButton(dom.container, "取消"))
+      expect(zipFetches).toBe(0)
+      expect(dom.container.textContent).not.toContain("seat.ysu.edu.cn")
+
+      // Re-open and confirm to perform the installation.
+      await clickNode(findButton(dom.container, "安装"))
+      expect(dom.container.textContent).toContain("seat.ysu.edu.cn")
+      await clickNode(findButton(dom.container, "继续安装"))
+
+      await vi.waitFor(() => expect(zipFetches).toBe(1))
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("opens plugin detail page from list and installs an older compatible version from the index", async () => {
+    let blobCounter = 0
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code = blob instanceof Blob ? "export default { apply() {} }" : ""
+      return `data:text/javascript;base64,${btoa(code)}#pm-detail-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const encoder = new TextEncoder()
+    const makeZip = (version: string) =>
+      zipSync({
+        "manifest.json": encoder.encode(
+          JSON.stringify({
+            id: "ysu.library-seat",
+            name: "图书馆座位预约",
+            version,
+            apiVersion: 1,
+            kind: "feature",
+            entry: "index.js",
+            categories: ["campus"],
+            hosts: ["seat.ysu.edu.cn"],
+          })
+        ),
+        "index.js": encoder.encode("export default { apply() {} }\n"),
+      })
+
+    const zipV1 = makeZip("1.0.0")
+    const zipV2 = makeZip("2.0.0")
+    const shaV1 = await sha256Hex(zipV1)
+    const shaV2 = await sha256Hex(zipV2)
+
+    const marketIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-01T00:00:00Z",
+      plugins: [
+        {
+          id: "ysu.library-seat",
+          name: "图书馆座位预约",
+          summary: "燕山大学图书馆座位与研讨间预约",
+          author: "orahako",
+          trust: "official",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "2.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              hosts: ["seat.ysu.edu.cn"],
+              changelog: "新增研讨间预约",
+              zipUrl: "https://market.example.com/seat-2.0.0.zip",
+              sha256: shaV2,
+              size: zipV2.byteLength,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              hosts: ["seat.ysu.edu.cn"],
+              changelog: "初始版本",
+              zipUrl: "https://market.example.com/seat-1.0.0.zip",
+              sha256: shaV1,
+              size: zipV1.byteLength,
+              publishedAt: "2026-11-20T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+
+    const fetchedZips: string[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input)
+        if (url === "https://market.example.com/plugins.json") {
+          return new Response(JSON.stringify(marketIndex), { status: 200 })
+        }
+        if (url === "https://market.example.com/seat-1.0.0.zip") {
+          fetchedZips.push(url)
+          return new Response(zipV1, { status: 200 })
+        }
+        if (url === "https://market.example.com/seat-2.0.0.zip") {
+          fetchedZips.push(url)
+          return new Response(zipV2, { status: 200 })
+        }
+        return new Response("not found", { status: 404 })
+      })
+    )
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-detail",
+        composition: {
+          id: "test.pm.detail",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      if (!node) throw new Error("expected clickable node")
+      await act(async () => {
+        const props = findReactProps(node)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        const onClick = props.onClick
+        if (typeof onClick === "function") onClick()
+      })
+    }
+
+    const dom = mountDom()
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+
+      const listEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={listEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      await clickNode(marketTab)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      // Click the plugin body in the marketplace list to navigate to its detail page.
+      const detailTrigger = dom.container.findAll(
+        (node) => node.attributes.get("data-market-detail") === "ysu.library-seat"
+      )[0]
+      await clickNode(detailTrigger)
+
+      const router = host.runtime.context.get("router")!
+      expect(router.current.getSnapshot().route).toBe("plugin-detail")
+      expect(router.current.getSnapshot().params.id).toBe("ysu.library-seat")
+
+      // Render the detail page and verify hosts + both versions are shown.
+      const detailEntry = host.ui!.findPage("orahako.plugin-manager", "detail")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={detailEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(dom.container.textContent).toContain("seat.ysu.edu.cn")
+      expect(dom.container.textContent).toContain("v2.0.0")
+      expect(dom.container.textContent).toContain("v1.0.0")
+      expect(dom.container.textContent).toContain("初始版本")
+
+      // Install the older v1.0.0 release from the version list.
+      const v1Row = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-version") === "1.0.0"
+      )[0]!
+      await clickNode(findButton(v1Row, "安装"))
+      await clickNode(findButton(dom.container, "继续安装"))
+
+      await vi.waitFor(() =>
+        expect(fetchedZips).toEqual(["https://market.example.com/seat-1.0.0.zip"])
+      )
+
+      // Returning from the detail page back to the plugin list preserves the marketplace tab.
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={listEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      const marketTriggerAfterBack = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      expect(marketTriggerAfterBack?.attributes.get("data-state")).toBe("active")
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-market-group")).length
+      ).toBeGreaterThan(0)
+    } finally {
+      await dom.unmount()
       host.dispose()
       vi.unstubAllGlobals()
     }

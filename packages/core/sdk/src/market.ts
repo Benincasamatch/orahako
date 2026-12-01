@@ -1,5 +1,5 @@
 import semver from "semver"
-import { PLUGIN_API_VERSION, type PluginFormFactor } from "./manifest"
+import { isDeclaredHostArray, PLUGIN_API_VERSION, type PluginFormFactor } from "./manifest"
 
 export type PluginPlatform = "web" | "android"
 export type MarketplacePluginTrust = "official" | "community"
@@ -11,6 +11,7 @@ export interface MarketplaceRelease {
   platforms: PluginPlatform[]
   formFactors?: PluginFormFactor[]
   nativeCapabilities?: string[]
+  hosts?: string[]
   inject?: string[]
   provides?: string[]
   requires?: Record<string, string>
@@ -107,12 +108,12 @@ export function isAppVersionCompatible(appVersion: string, minAppVersion: string
   return semver.gte(appBase, parsedMin)
 }
 
-export function selectCompatibleRelease(
+export function listCompatibleReleases(
   plugin: MarketplacePlugin,
   appVersion: string,
   platform: PluginPlatform,
   nativeCapabilities: readonly string[] = []
-): MarketplaceRelease | undefined {
+): MarketplaceRelease[] {
   return plugin.versions
     .filter((release) => release.apiVersion === PLUGIN_API_VERSION)
     .filter((release) => release.platforms.includes(platform))
@@ -125,7 +126,16 @@ export function selectCompatibleRelease(
       (release) =>
         !release.minAppVersion || isAppVersionCompatible(appVersion, release.minAppVersion)
     )
-    .sort((a, b) => semver.rcompare(a.version, b.version))[0]
+    .sort((a, b) => semver.rcompare(a.version, b.version))
+}
+
+export function selectCompatibleRelease(
+  plugin: MarketplacePlugin,
+  appVersion: string,
+  platform: PluginPlatform,
+  nativeCapabilities: readonly string[] = []
+): MarketplaceRelease | undefined {
+  return listCompatibleReleases(plugin, appVersion, platform, nativeCapabilities)[0]
 }
 
 export interface AvailablePluginUpdate {
@@ -286,6 +296,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
             new Set(rawRelease.formFactors).size !== rawRelease.formFactors.length)) ||
         (rawRelease.nativeCapabilities !== undefined &&
           !isNonEmptyStringArray(rawRelease.nativeCapabilities)) ||
+        (rawRelease.hosts !== undefined && !isDeclaredHostArray(rawRelease.hosts)) ||
         (rawRelease.inject !== undefined && !isNonEmptyStringArray(rawRelease.inject)) ||
         (rawRelease.provides !== undefined && !isNonEmptyStringArray(rawRelease.provides)) ||
         (rawRelease.requires !== undefined && !isSemverRangeRecord(rawRelease.requires)) ||
@@ -313,6 +324,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
         ...(rawRelease.nativeCapabilities
           ? { nativeCapabilities: [...rawRelease.nativeCapabilities] }
           : {}),
+        ...(rawRelease.hosts ? { hosts: [...rawRelease.hosts] } : {}),
         ...(rawRelease.inject ? { inject: [...rawRelease.inject] } : {}),
         ...(rawRelease.provides ? { provides: [...rawRelease.provides] } : {}),
         ...(rawRelease.requires ? { requires: { ...rawRelease.requires } } : {}),

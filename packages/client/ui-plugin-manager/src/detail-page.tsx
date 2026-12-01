@@ -1,0 +1,646 @@
+import { ExternalLink, Globe, Package, Puzzle, Trash2 } from "lucide-react"
+import { useEffect, useState } from "react"
+import semver from "semver"
+import { toast } from "sonner"
+import {
+  listCompatibleReleases,
+  loadCachedPluginMarket,
+  loadPluginMarket,
+  type DerivedComponentProps,
+  type MarketplacePlugin,
+  type MarketplaceRelease,
+  type ObservableSource,
+  type PluginFormFactor,
+  type PluginHostPreferenceSnapshot,
+  type PluginManagerState,
+  type PluginManifest,
+  type PluginMarketResult,
+  type PluginPlatform,
+  type RouteLocation,
+  type SlotComponent,
+} from "@orahako/sdk"
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  GroupedList,
+  SettingsSection,
+  Skeleton,
+  Spinner,
+  Switch,
+  useIsMobile,
+} from "@orahako/ui-primitives"
+import type { PluginManagerActivitySnapshot } from "./controller"
+import type { PluginsDictionary } from "./dictionary"
+
+export interface PluginDetailPageInject {
+  readonly enablePlugin: (id: string) => Promise<void>
+  readonly disablePlugin: (id: string) => void
+  readonly isProtected: (id: string) => boolean
+  readonly runAction: (id: string, task: () => Promise<unknown>) => Promise<void>
+  readonly uninstallPlugin: (id: string) => Promise<void>
+  readonly installFromUrl: (
+    url: string,
+    sha256: string,
+    expected: { id: string; version: string; label?: string }
+  ) => Promise<PluginManifest>
+  readonly getMarketUrl: () => string | undefined
+  readonly getAppVersion: () => string
+  readonly getNativeCapabilities: () => readonly string[]
+  readonly getLoadErrors: () => ReadonlyMap<string, string>
+  readonly getPlatform: () => PluginPlatform
+  readonly confirmUninstall?: (message: string) => boolean
+  readonly navigateBack: () => void
+  readonly hooks: {
+    readonly location: ObservableSource<RouteLocation>
+    readonly states: ObservableSource<readonly PluginManagerState[]>
+    readonly preference: ObservableSource<PluginHostPreferenceSnapshot>
+    readonly installing: ObservableSource<readonly string[]>
+    readonly activity: ObservableSource<PluginManagerActivitySnapshot>
+  }
+}
+
+export type PluginDetailPageProps = DerivedComponentProps<
+  Record<string, never>,
+  PluginsDictionary,
+  undefined,
+  undefined,
+  PluginDetailPageInject
+>
+
+function exclusiveFormFactor(
+  formFactors?: readonly PluginFormFactor[]
+): PluginFormFactor | undefined {
+  if (!formFactors || formFactors.length !== 1) return undefined
+  return formFactors[0]
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const kb = bytes / 1024
+  if (kb < 1024) return `${kb.toFixed(kb >= 100 ? 0 : 1)} KB`
+  return `${(kb / 1024).toFixed(1)} MB`
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return date.toISOString().slice(0, 10)
+}
+
+export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) => {
+  const {
+    t,
+    enablePlugin,
+    disablePlugin,
+    isProtected,
+    runAction,
+    uninstallPlugin,
+    installFromUrl,
+    getMarketUrl,
+    getAppVersion,
+    getNativeCapabilities,
+    getLoadErrors,
+    getPlatform,
+    confirmUninstall,
+    navigateBack,
+    useLocation,
+    useStates,
+    usePreference,
+    useInstalling,
+    useActivity,
+  } = props
+
+  const location = useLocation()
+  const states = useStates()
+  const preference = usePreference()
+  const installing = useInstalling()
+  const { busyId, packages } = useActivity()
+
+  const pluginId = location.params.id?.trim() ?? ""
+  const marketEnabled = preference.marketEnabled ?? false
+  const customMarketUrl = preference.customMarketUrl ?? ""
+  const [defaultMarketUrl] = useState(() => getMarketUrl())
+  const marketUrl = marketEnabled ? customMarketUrl.trim() || defaultMarketUrl : undefined
+
+  const [market, setMarket] = useState<PluginMarketResult | undefined>(() =>
+    marketUrl ? loadCachedPluginMarket(marketUrl) : undefined
+  )
+  const [loadingMarket, setLoadingMarket] = useState(() => Boolean(marketUrl && !market))
+  const [pendingRelease, setPendingRelease] = useState<{
+    plugin: MarketplacePlugin
+    release: MarketplaceRelease
+    mode: "install" | "update" | "switch"
+  } | null>(null)
+  const [activeVersionTarget, setActiveVersionTarget] = useState<string | null>(null)
+
+  const platform = getPlatform()
+  const isMobile = useIsMobile()
+  const currentFormFactor: PluginFormFactor = isMobile ? "mobile" : "desktop"
+  const appVersion = getAppVersion()
+  const nativeCapabilities = getNativeCapabilities()
+  const loadErrors = getLoadErrors()
+  const locked = busyId !== null || installing.length > 0
+
+  useEffect(() => {
+    if (!marketUrl) {
+      setLoadingMarket(false)
+      return
+    }
+    let cancelled = false
+    setLoadingMarket(true)
+    void loadPluginMarket(marketUrl)
+      .then((result) => {
+        if (!cancelled) setMarket(result)
+      })
+      .catch(() => {
+        // Keep cached market index if available; installed metadata still renders offline.
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMarket(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [marketUrl])
+
+  const stateEntry = states.find((entry) => entry.manifest.id === pluginId)
+  const packageEntry = packages.find((entry) => entry.manifest.id === pluginId)
+  const installedManifest = stateEntry?.manifest ?? packageEntry?.manifest
+  const marketPlugin = market?.index.plugins.find((entry) => entry.id === pluginId)
+  const compatibleReleases = marketPlugin
+    ? listCompatibleReleases(marketPlugin, appVersion, platform, nativeCapabilities)
+    : []
+  const latestRelease = compatibleReleases[0]
+
+  const isInstalled = Boolean(installedManifest)
+  const installedVersion = installedManifest?.version
+  const source: "builtin" | "external" | undefined = installedManifest
+    ? (stateEntry?.source ?? (packageEntry ? "external" : "builtin"))
+    : undefined
+  const status =
+    stateEntry?.status ??
+    (packageEntry ? (loadErrors.has(pluginId) ? "failed" : "disabled") : undefined)
+  const error = stateEntry?.error ?? loadErrors.get(pluginId)
+  const protectedPlugin = pluginId ? isProtected(pluginId) : false
+
+  const displayName = marketPlugin?.name ?? installedManifest?.name ?? pluginId
+  const displayDescription = marketPlugin?.summary ?? installedManifest?.description
+  const displayAuthor = marketPlugin?.author ?? installedManifest?.author
+  const displayHomepage = marketPlugin?.homepage ?? installedManifest?.homepage
+  const displayHosts =
+    installedManifest?.hosts && installedManifest.hosts.length > 0
+      ? installedManifest.hosts
+      : (latestRelease?.hosts ?? [])
+  const displayFormFactors = installedManifest?.formFactors ?? latestRelease?.formFactors
+  const exclusive = exclusiveFormFactor(displayFormFactors)
+
+  const askConfirmFormFactor = (
+    name: string,
+    formFactors?: readonly PluginFormFactor[]
+  ): boolean => {
+    const exclusiveTarget = exclusiveFormFactor(formFactors)
+    if (!exclusiveTarget || exclusiveTarget === currentFormFactor) return true
+    const promptText = t(
+      exclusiveTarget === "desktop" ? "formFactorConfirmDesktop" : "formFactorConfirmMobile",
+      { name }
+    )
+    if (confirmUninstall) return confirmUninstall(promptText)
+    if (typeof window !== "undefined" && typeof window.confirm === "function") {
+      return window.confirm(promptText)
+    }
+    return true
+  }
+
+  async function executeInstall(
+    plugin: MarketplacePlugin,
+    release: MarketplaceRelease,
+    mode: "install" | "update" | "switch"
+  ): Promise<void> {
+    if (!marketUrl) return
+    setActiveVersionTarget(release.version)
+    try {
+      await runAction(plugin.id, async () => {
+        await installFromUrl(new URL(release.zipUrl, marketUrl).toString(), release.sha256, {
+          id: plugin.id,
+          version: release.version,
+          label: plugin.name,
+        })
+        if (mode === "switch") {
+          toast.success(t("detailSwitchedSuccess", { name: plugin.name, version: release.version }))
+        } else {
+          toast.success(t("installedSuccess", { name: plugin.name }))
+        }
+      })
+    } finally {
+      setActiveVersionTarget(null)
+    }
+  }
+
+  async function requestInstall(
+    plugin: MarketplacePlugin,
+    release: MarketplaceRelease,
+    mode: "install" | "update" | "switch"
+  ): Promise<void> {
+    if (!askConfirmFormFactor(plugin.name, release.formFactors)) return
+    if (release.hosts && release.hosts.length > 0) {
+      setPendingRelease({ plugin, release, mode })
+      return
+    }
+    await executeInstall(plugin, release, mode)
+  }
+
+  async function confirmPendingRelease(): Promise<void> {
+    const pending = pendingRelease
+    if (!pending) return
+    setPendingRelease(null)
+    await executeInstall(pending.plugin, pending.release, pending.mode)
+  }
+
+  async function handleUninstall(): Promise<void> {
+    if (!installedManifest) return
+    const promptText = t("uninstallConfirm", { name: displayName })
+    const accepted = confirmUninstall
+      ? confirmUninstall(promptText)
+      : typeof window !== "undefined" && typeof window.confirm === "function"
+        ? window.confirm(promptText)
+        : true
+    if (!accepted) return
+    await runAction(installedManifest.id, () => uninstallPlugin(installedManifest.id))
+    if (!marketPlugin) {
+      navigateBack()
+    }
+  }
+
+  if (!pluginId || (!installedManifest && !marketPlugin)) {
+    if (loadingMarket) {
+      return <Skeleton className="h-44 w-full" />
+    }
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Puzzle />
+          </EmptyMedia>
+          <EmptyTitle>{t("detailNotFound")}</EmptyTitle>
+          <EmptyDescription>{t("detailNotFoundDesc")}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant="outline" onClick={navigateBack}>
+            {t("detailBackToPlugins")}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    )
+  }
+
+  const isPluginBusy = installing.includes(pluginId) || busyId === pluginId
+  const hasLatestUpdate = Boolean(
+    installedVersion && latestRelease && semver.gt(latestRelease.version, installedVersion)
+  )
+  const canToggle = Boolean(
+    isInstalled && !protectedPlugin && !installedManifest?.required && status !== undefined
+  )
+  const canUninstall = Boolean(source === "external" && !protectedPlugin)
+  const isEnabled = status === "active" || status === "starting" || status === "waiting"
+
+  const requiresEntries = Object.entries(
+    installedManifest?.requires ?? latestRelease?.requires ?? {}
+  )
+  const declaredCapabilities =
+    installedManifest?.nativeCapabilities ?? latestRelease?.nativeCapabilities ?? []
+  const minAppVersion = installedManifest?.minAppVersion ?? latestRelease?.minAppVersion
+  const platforms = latestRelease?.platforms ?? []
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <CardContent className="flex flex-col gap-4 pt-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-lg font-semibold text-foreground">{displayName}</h2>
+                {marketPlugin?.trust === "official" && (
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                    {t("official")}
+                  </Badge>
+                )}
+                {marketPlugin?.trust === "community" && (
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                    {t("community")}
+                  </Badge>
+                )}
+                {source === "builtin" && !marketPlugin?.trust && (
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                    {t("builtin")}
+                  </Badge>
+                )}
+                {exclusive && (
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                    {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
+                  </Badge>
+                )}
+              </div>
+              <p className="mt-1 font-mono text-xs text-muted-foreground">
+                {pluginId}
+                {installedVersion ? ` · v${installedVersion}` : ""}
+              </p>
+            </div>
+            {canToggle && (
+              <Switch
+                checked={isEnabled}
+                disabled={locked}
+                aria-label={t("toggle", { name: displayName })}
+                onCheckedChange={(checked) => {
+                  if (checked) {
+                    void runAction(pluginId, () => enablePlugin(pluginId))
+                  } else {
+                    disablePlugin(pluginId)
+                  }
+                }}
+              />
+            )}
+          </div>
+
+          {displayDescription && (
+            <p className="text-sm leading-relaxed text-muted-foreground">{displayDescription}</p>
+          )}
+
+          {error && (
+            <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {error}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {marketPlugin && latestRelease && (!isInstalled || hasLatestUpdate) && (
+              <Button
+                size="sm"
+                disabled={locked}
+                onClick={() =>
+                  void requestInstall(
+                    marketPlugin,
+                    latestRelease,
+                    hasLatestUpdate ? "update" : "install"
+                  )
+                }
+              >
+                {isPluginBusy && <Spinner data-icon="inline-start" />}
+                {t(
+                  isPluginBusy
+                    ? hasLatestUpdate
+                      ? "updating"
+                      : "installing"
+                    : hasLatestUpdate
+                      ? "update"
+                      : "install"
+                )}
+              </Button>
+            )}
+            {displayHomepage && (
+              <Button asChild size="sm" variant="outline">
+                <a href={displayHomepage} target="_blank" rel="noreferrer">
+                  <ExternalLink data-icon="inline-start" className="size-3.5" />
+                  {t("detailSource")}
+                </a>
+              </Button>
+            )}
+            {canUninstall && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={locked}
+                className="text-destructive hover:text-destructive"
+                onClick={() => void handleUninstall()}
+              >
+                <Trash2 data-icon="inline-start" className="size-3.5" />
+                {t("uninstall")}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {displayHosts.length > 0 && (
+        <SettingsSection title={t("detailSectionHosts")}>
+          <GroupedList inset="edge">
+            {displayHosts.map((host) => (
+              <div key={host} className="flex items-center gap-2.5 px-4 py-3">
+                <Globe className="size-4 shrink-0 text-muted-foreground" />
+                <span className="truncate font-mono text-xs text-foreground">{host}</span>
+              </div>
+            ))}
+          </GroupedList>
+          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+            {t("installDialogHostsNote")}
+          </p>
+        </SettingsSection>
+      )}
+
+      {marketPlugin && compatibleReleases.length > 0 && (
+        <SettingsSection title={t("detailSectionVersions")}>
+          <GroupedList inset="edge">
+            {compatibleReleases.map((release, index) => {
+              const isCurrent = installedVersion === release.version
+              const isLatest = index === 0
+              const mode: "install" | "update" | "switch" = !installedVersion
+                ? "install"
+                : semver.gt(release.version, installedVersion)
+                  ? "update"
+                  : "switch"
+              const isThisBusy = isPluginBusy && activeVersionTarget === release.version
+              return (
+                <div
+                  key={release.version}
+                  data-plugin-version={release.version}
+                  className="flex items-start justify-between gap-3 px-4 py-3.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-sm font-medium text-foreground">
+                        v{release.version}
+                      </span>
+                      {isCurrent && (
+                        <Badge variant="default" className="h-5 px-1.5 text-[10px]">
+                          {t("detailVersionCurrent")}
+                        </Badge>
+                      )}
+                      {isLatest && (
+                        <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                          {t("detailVersionLatest")}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">
+                      {formatDate(release.publishedAt)} · {formatBytes(release.size)}
+                    </p>
+                    {release.changelog && (
+                      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                        {release.changelog}
+                      </p>
+                    )}
+                    {release.hosts && release.hosts.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {release.hosts.map((host) => (
+                          <span
+                            key={host}
+                            className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
+                          >
+                            <Globe className="size-3" />
+                            {host}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={isCurrent ? "outline" : mode === "switch" ? "secondary" : "default"}
+                    disabled={locked || isCurrent}
+                    onClick={() => void requestInstall(marketPlugin, release, mode)}
+                  >
+                    {isThisBusy && <Spinner data-icon="inline-start" />}
+                    {t(
+                      isCurrent
+                        ? "detailVersionCurrent"
+                        : isThisBusy
+                          ? mode === "update"
+                            ? "updating"
+                            : mode === "switch"
+                              ? "detailSwitching"
+                              : "installing"
+                          : mode === "update"
+                            ? "update"
+                            : mode === "switch"
+                              ? "detailSwitchVersion"
+                              : "install"
+                    )}
+                  </Button>
+                </div>
+              )
+            })}
+          </GroupedList>
+        </SettingsSection>
+      )}
+
+      <SettingsSection title={t("detailSectionInfo")}>
+        <GroupedList inset="edge">
+          {displayAuthor && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="text-muted-foreground">{t("detailAuthor")}</span>
+              <span className="font-mono text-xs text-foreground">{displayAuthor}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+            <span className="text-muted-foreground">{t("detailPluginId")}</span>
+            <span className="font-mono text-xs text-foreground">{pluginId}</span>
+          </div>
+          {installedManifest && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="text-muted-foreground">{t("detailKind")}</span>
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-foreground">
+                <Package className="size-3.5 text-muted-foreground" />
+                {installedManifest.kind}
+              </span>
+            </div>
+          )}
+          {minAppVersion && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="text-muted-foreground">{t("detailMinAppVersion")}</span>
+              <span className="font-mono text-xs text-foreground">≥ v{minAppVersion}</span>
+            </div>
+          )}
+          {platforms.length > 0 && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="text-muted-foreground">{t("detailPlatforms")}</span>
+              <span className="font-mono text-xs text-foreground">{platforms.join(", ")}</span>
+            </div>
+          )}
+          {requiresEntries.length > 0 && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="text-muted-foreground">{t("detailRequires")}</span>
+              <span className="font-mono text-xs text-foreground">
+                {requiresEntries.map(([id, range]) => `${id} (${range})`).join(", ")}
+              </span>
+            </div>
+          )}
+          {declaredCapabilities.length > 0 && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="text-muted-foreground">{t("detailNativeCapabilities")}</span>
+              <span className="font-mono text-xs text-foreground">
+                {declaredCapabilities.join(", ")}
+              </span>
+            </div>
+          )}
+        </GroupedList>
+      </SettingsSection>
+
+      <Dialog
+        open={pendingRelease !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRelease(null)
+        }}
+      >
+        {pendingRelease && (
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex flex-wrap items-center gap-2">
+                <span>
+                  {t(
+                    pendingRelease.mode === "update" ? "updateDialogTitle" : "installDialogTitle",
+                    {
+                      name: pendingRelease.plugin.name,
+                    }
+                  )}
+                </span>
+                <span className="font-mono text-xs font-normal text-muted-foreground">
+                  v{pendingRelease.release.version}
+                </span>
+              </DialogTitle>
+              <DialogDescription>{t("installDialogHostsDesc")}</DialogDescription>
+            </DialogHeader>
+            <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
+              {(pendingRelease.release.hosts ?? []).map((host) => (
+                <li
+                  key={host}
+                  className="flex items-center gap-2 font-mono text-xs text-foreground"
+                >
+                  <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{host}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t("installDialogHostsNote")}
+            </p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPendingRelease(null)}>
+                {t("installDialogCancel")}
+              </Button>
+              <Button disabled={locked} onClick={() => void confirmPendingRelease()}>
+                {t(
+                  pendingRelease.mode === "update"
+                    ? "installDialogConfirmUpdate"
+                    : "installDialogConfirmInstall"
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+    </div>
+  )
+}

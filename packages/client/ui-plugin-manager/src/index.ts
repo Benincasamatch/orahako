@@ -18,8 +18,14 @@ import {
   createPluginManagerController,
   type PluginManagerActivitySnapshot,
   type PluginManagerController,
+  type PluginManagerTab,
 } from "./controller"
 import { pluginsDictionary, type PluginsDictionary } from "./dictionary"
+import {
+  PluginDetailPage,
+  type PluginDetailPageInject,
+  type PluginDetailPageProps,
+} from "./detail-page"
 import {
   PluginsHeaderActions,
   type PluginsHeaderActionsInject,
@@ -39,13 +45,17 @@ export {
   pluginCategory,
   pluginManagerPreferencesStore,
   pluginsDictionary,
+  PluginDetailPage,
   PluginsHeaderActions,
   PluginsPage,
   type PluginCategory,
   type PluginCategoryInput,
+  type PluginDetailPageInject,
+  type PluginDetailPageProps,
   type PluginEnvironmentSnapshot,
   type PluginManagerActivitySnapshot,
   type PluginManagerController,
+  type PluginManagerTab,
   type PluginManagerPreferencesState,
   type PluginManagerPreferencesStore,
   type PluginManagerPreferencesStoreInstance,
@@ -204,6 +214,10 @@ export const pluginManagerPlugin = definePlugin({
             openThemeSettings: () => {
               ctx.router.push({ route: "theme" })
             },
+            openPluginDetail: (id: string) => {
+              ctx.router.push({ route: "plugin-detail", params: { id } })
+            },
+            setActiveTab: controller.setActiveTab,
             isSafeMode: () => ctx.packageRuntime.safeMode?.() ?? false,
             getPlatform: () => (isCapacitor() ? "android" : "web"),
             registerPullRefresh: (handler) => {
@@ -221,6 +235,51 @@ export const pluginManagerPlugin = definePlugin({
         },
       },
       PluginsPage
+    )
+
+    ctx.ui.registerPage(
+      {
+        id: "detail",
+        route: "plugin-detail",
+        title: "插件详情",
+        titleKey: "detailTitle",
+        requiresProvider: false,
+        parent: "plugins",
+        dictionary: pluginsDictionary,
+        inject: (): PluginDetailPageInject => ({
+          enablePlugin: (id: string) => ctx.pluginManager.enable(id),
+          disablePlugin: (id: string) => ctx.pluginManager.disable(id),
+          isProtected: (id: string) => ctx.pluginManager.isProtected(id),
+          runAction: controller.runAction,
+          uninstallPlugin: (id: string) => {
+            if (!ctx.packageRuntime.uninstall) {
+              throw new Error("Plugin uninstall is unavailable")
+            }
+            return ctx.packageRuntime.uninstall(id)
+          },
+          installFromUrl: (
+            url: string,
+            sha256: string,
+            expected: { id: string; version: string; label?: string }
+          ) => ctx.packageRuntime.installFromUrl(url, sha256, expected),
+          getMarketUrl: () => ctx.packageRuntime.marketUrl?.(),
+          getAppVersion: () => ctx.packageRuntime.appVersion?.() ?? "0.0.0",
+          getNativeCapabilities: () => ctx.packageRuntime.nativeCapabilities(),
+          getLoadErrors: () => ctx.packageRuntime.loadErrors?.() ?? EMPTY_LOAD_ERRORS,
+          getPlatform: () => (isCapacitor() ? "android" : "web"),
+          navigateBack: () => {
+            ctx.router.push({ route: "plugins" })
+          },
+          hooks: {
+            location: ctx.router.current,
+            states: ctx.pluginManager.state,
+            preference: preferenceSource,
+            installing: installingSource,
+            activity: controller.activity,
+          },
+        }),
+      },
+      PluginDetailPage
     )
 
     ctx.ui.registerNavigation({

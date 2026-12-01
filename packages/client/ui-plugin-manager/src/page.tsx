@@ -1,4 +1,14 @@
-import { Check, Download, Package, Palette, Puzzle, RefreshCw, Store, Trash2 } from "lucide-react"
+import {
+  Check,
+  Download,
+  Globe,
+  Package,
+  Palette,
+  Puzzle,
+  RefreshCw,
+  Store,
+  Trash2,
+} from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import semver from "semver"
 import { toast } from "sonner"
@@ -13,6 +23,7 @@ import {
   type MarketplaceBundle,
   type MarketplaceIndex,
   type MarketplacePlugin,
+  type MarketplaceRelease,
   type ObservableSource,
   type PluginEnvironmentSnapshot,
   type PluginFormFactor,
@@ -31,6 +42,12 @@ import {
   Button,
   Card,
   CardContent,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -48,7 +65,7 @@ import {
   useIsMobile,
 } from "@orahako/ui-primitives"
 import { groupByPluginCategory, pluginCategory, type PluginCategory } from "./categories"
-import type { PluginManagerActivitySnapshot } from "./controller"
+import type { PluginManagerActivitySnapshot, PluginManagerTab } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
 import type { PluginManagerPreferencesStore } from "./store"
 
@@ -82,6 +99,8 @@ export interface PluginsPageInject {
   readonly getActiveTheme?: () => string | undefined
   readonly setActiveTheme?: (themeId: string | undefined) => void
   readonly openThemeSettings?: () => void
+  readonly openPluginDetail?: (id: string) => void
+  readonly setActiveTab?: (tab: PluginManagerTab) => void
   readonly isSafeMode: () => boolean
   readonly getPlatform: () => PluginPlatform
   readonly confirmUninstall?: (message: string) => boolean
@@ -188,6 +207,8 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     getActiveTheme,
     setActiveTheme,
     openThemeSettings,
+    openPluginDetail,
+    setActiveTab: setControllerTab,
     isSafeMode,
     getPlatform,
     confirmUninstall,
@@ -218,11 +239,24 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const [marketOffline, setMarketOffline] = useState(false)
   const [marketError, setMarketError] = useState<string | undefined>()
   const [checking, setChecking] = useState(false)
-  const [activeTab, setActiveTab] = useState<"installed" | "market">("installed")
+  const [fallbackTab, setFallbackTab] = useState<PluginManagerTab>("installed")
+  const [pendingInstall, setPendingInstall] = useState<{
+    plugin: MarketplacePlugin
+    release: MarketplaceRelease
+    isUpdate: boolean
+  } | null>(null)
   const checkingRef = useRef(false)
   const initialFetchUrlRef = useRef<string | undefined>(undefined)
 
-  const { busyId, packages } = props.useActivity()
+  const { busyId, packages, activeTab: controllerTab } = props.useActivity()
+  const activeTab: PluginManagerTab = setControllerTab ? controllerTab : fallbackTab
+  const setActiveTab = (next: PluginManagerTab): void => {
+    if (setControllerTab) {
+      setControllerTab(next)
+    } else {
+      setFallbackTab(next)
+    }
+  }
   const installing = props.useInstalling()
   // Plugin- and host-owned states survive page remounts while actions are in flight.
   const locked = busyId !== null || installing.length > 0
@@ -310,11 +344,11 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     return true
   }
 
-  async function handleInstallRelease(plugin: MarketplacePlugin): Promise<void> {
+  async function executeInstallRelease(
+    plugin: MarketplacePlugin,
+    release: MarketplaceRelease
+  ): Promise<void> {
     if (!marketUrl) return
-    const release = selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)
-    if (!release) return
-    if (!askConfirmFormFactor(plugin.name, release.formFactors)) return
     await runAction(plugin.id, async () => {
       await installFromUrl(new URL(release.zipUrl, marketUrl).toString(), release.sha256, {
         id: plugin.id,
@@ -323,6 +357,25 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       })
       toast.success(t("installedSuccess", { name: plugin.name }))
     })
+  }
+
+  async function handleInstallRelease(plugin: MarketplacePlugin, isUpdate = false): Promise<void> {
+    if (!marketUrl) return
+    const release = selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)
+    if (!release) return
+    if (!askConfirmFormFactor(plugin.name, release.formFactors)) return
+    if (release.hosts && release.hosts.length > 0) {
+      setPendingInstall({ plugin, release, isUpdate })
+      return
+    }
+    await executeInstallRelease(plugin, release)
+  }
+
+  async function confirmPendingInstall(): Promise<void> {
+    const pending = pendingInstall
+    if (!pending) return
+    setPendingInstall(null)
+    await executeInstallRelease(pending.plugin, pending.release)
   }
 
   async function handleUpdateAll(updates: readonly AvailablePluginUpdate[]): Promise<void> {
@@ -662,7 +715,12 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                   return (
                     <div key={plugin.id} className="flex flex-col gap-2.5 px-4 py-3.5">
                       <div className="flex min-w-0 items-center justify-between gap-3">
-                        <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          data-plugin-detail={plugin.id}
+                          onClick={() => openPluginDetail?.(plugin.id)}
+                          className="min-w-0 flex-1 cursor-pointer text-left transition-opacity hover:opacity-80"
+                        >
                           <div className="flex items-center gap-1.5">
                             <span className="truncate text-[15px] font-medium text-foreground">
                               {plugin.name}
@@ -689,7 +747,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                               {t(statusKey)}
                             </span>
                           </div>
-                        </div>
+                        </button>
                         {!plugin.protected && (
                           <Switch
                             checked={
@@ -859,29 +917,36 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                 return (
                   <div key={plugin.id} className="flex items-center gap-3 px-4 py-3.5">
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[15px] font-medium text-foreground">
-                          {plugin.name}
-                        </span>
-                        {plugin.trust === "official" && (
-                          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                            {t("official")}
-                          </Badge>
-                        )}
-                        {plugin.trust === "community" && (
-                          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                            {t("community")}
-                          </Badge>
-                        )}
-                        {exclusive && (
-                          <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                            {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {plugin.summary}
-                      </p>
+                      <button
+                        type="button"
+                        data-market-detail={plugin.id}
+                        onClick={() => openPluginDetail?.(plugin.id)}
+                        className="block w-full cursor-pointer text-left transition-opacity hover:opacity-80"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[15px] font-medium text-foreground">
+                            {plugin.name}
+                          </span>
+                          {plugin.trust === "official" && (
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                              {t("official")}
+                            </Badge>
+                          )}
+                          {plugin.trust === "community" && (
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                              {t("community")}
+                            </Badge>
+                          )}
+                          {exclusive && (
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                              {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                          {plugin.summary}
+                        </p>
+                      </button>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-muted-foreground">
                         <span>
                           {plugin.author} ·{" "}
@@ -908,7 +973,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                       <Button
                         size="sm"
                         disabled={locked || (Boolean(installed) && !hasUpdate)}
-                        onClick={() => void handleInstallRelease(plugin)}
+                        onClick={() => void handleInstallRelease(plugin, hasUpdate)}
                       >
                         {isPluginInstalling && <Spinner data-icon="inline-start" />}
                         {t(
@@ -971,6 +1036,57 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       ) : (
         installedSection
       )}
+
+      <Dialog
+        open={pendingInstall !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingInstall(null)
+        }}
+      >
+        {pendingInstall && (
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex flex-wrap items-center gap-2">
+                <span>
+                  {t(pendingInstall.isUpdate ? "updateDialogTitle" : "installDialogTitle", {
+                    name: pendingInstall.plugin.name,
+                  })}
+                </span>
+                <span className="font-mono text-xs font-normal text-muted-foreground">
+                  v{pendingInstall.release.version}
+                </span>
+              </DialogTitle>
+              <DialogDescription>{t("installDialogHostsDesc")}</DialogDescription>
+            </DialogHeader>
+            <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
+              {(pendingInstall.release.hosts ?? []).map((host) => (
+                <li
+                  key={host}
+                  className="flex items-center gap-2 font-mono text-xs text-foreground"
+                >
+                  <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{host}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t("installDialogHostsNote")}
+            </p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPendingInstall(null)}>
+                {t("installDialogCancel")}
+              </Button>
+              <Button disabled={locked} onClick={() => void confirmPendingInstall()}>
+                {t(
+                  pendingInstall.isUpdate
+                    ? "installDialogConfirmUpdate"
+                    : "installDialogConfirmInstall"
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   )
 }

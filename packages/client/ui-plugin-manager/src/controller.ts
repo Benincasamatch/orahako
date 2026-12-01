@@ -5,15 +5,20 @@ import {
   type ObservableSource,
 } from "@orahako/sdk"
 
+export type PluginManagerTab = "installed" | "market"
+
 export interface PluginManagerActivitySnapshot {
   /** Action id currently running through the plugin manager (plugin id, bundle id, "update-all", "sideload"). */
   readonly busyId: string | null
   /** Installed external package summaries persisted in the package store. */
   readonly packages: readonly InstalledPluginSummary[]
+  /** Active tab preserved across sub-page navigation (e.g. marketplace -> plugin detail -> back). */
+  readonly activeTab: PluginManagerTab
 }
 
 export interface PluginManagerController {
   readonly activity: ObservableSource<PluginManagerActivitySnapshot>
+  setActiveTab(tab: PluginManagerTab): void
   refreshPackages(): Promise<readonly InstalledPluginSummary[]>
   runAction(id: string, task: () => Promise<unknown>): Promise<void>
   dispose(): void
@@ -32,6 +37,7 @@ export function createPluginManagerController(options: {
   const activity = createObservableSource<PluginManagerActivitySnapshot>({
     busyId: null,
     packages: [],
+    activeTab: "installed",
   })
   let disposed = false
   let prevInstallingCount = installing.getSnapshot().length
@@ -73,8 +79,13 @@ export function createPluginManagerController(options: {
     }
   }
 
+  const setActiveTab = (tab: PluginManagerTab): void => {
+    update({ activeTab: tab })
+  }
+
   return {
     activity,
+    setActiveTab,
     refreshPackages,
     runAction,
     dispose: () => {

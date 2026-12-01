@@ -275,4 +275,94 @@ describe("marketplace index validation & v1 release selection", () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it("validates optional declared hosts on manifests and marketplace releases", () => {
+    const manifest = validatePluginManifest({
+      id: "ysu.library-seat",
+      name: "图书馆座位预约",
+      version: "1.0.0",
+      apiVersion: 1,
+      kind: "feature",
+      entry: "index.js",
+      hosts: ["seat.ysu.edu.cn", "202.206.247.49"],
+    })
+    expect(manifest.hosts).toEqual(["seat.ysu.edu.cn", "202.206.247.49"])
+
+    for (const invalidHosts of [
+      ["https://seat.ysu.edu.cn"],
+      ["seat.ysu.edu.cn/ic-web"],
+      ["seat.ysu.edu.cn:443"],
+      ["Seat.YSU.edu.cn"],
+      ["*.ysu.edu.cn"],
+      ["seat.ysu.edu.cn", "seat.ysu.edu.cn"],
+      ["999.999.999.999"],
+    ]) {
+      expect(() =>
+        validatePluginManifest({
+          id: "ysu.library-seat",
+          name: "图书馆座位预约",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "feature",
+          entry: "index.js",
+          hosts: invalidHosts,
+        })
+      ).toThrow(PluginManifestError)
+    }
+
+    const indexWithHosts = validateMarketplaceIndex({
+      schemaVersion: 1,
+      updatedAt: "2026-12-01T00:00:00Z",
+      plugins: [
+        {
+          id: "ysu.library-seat",
+          name: "图书馆座位预约",
+          summary: "燕山大学图书馆座位预约",
+          author: "orahako",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              hosts: ["seat.ysu.edu.cn"],
+              zipUrl: "https://example.com/seat.zip",
+              sha256: "b".repeat(64),
+              size: 1024,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    })
+    expect(indexWithHosts.plugins[0]?.versions[0]?.hosts).toEqual(["seat.ysu.edu.cn"])
+
+    expect(() =>
+      validateMarketplaceIndex({
+        schemaVersion: 1,
+        updatedAt: "2026-12-01T00:00:00Z",
+        plugins: [
+          {
+            id: "ysu.library-seat",
+            name: "图书馆座位预约",
+            summary: "燕山大学图书馆座位预约",
+            author: "orahako",
+            categories: ["campus"],
+            versions: [
+              {
+                version: "1.0.0",
+                apiVersion: 1,
+                platforms: ["web"],
+                hosts: ["https://seat.ysu.edu.cn"],
+                zipUrl: "https://example.com/seat.zip",
+                sha256: "b".repeat(64),
+                size: 1024,
+                publishedAt: "2026-12-01T00:00:00Z",
+              },
+            ],
+          },
+        ],
+      })
+    ).toThrow(/Invalid release/)
+  })
 })
