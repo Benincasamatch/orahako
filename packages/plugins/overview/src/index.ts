@@ -161,7 +161,11 @@ export const overviewPlugin = definePlugin({
         dictionary: overviewDictionary,
         children: OVERVIEW_PAGE_CHILDREN,
         store: layoutStore,
-        pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
+        pullRefresh: {
+          onRefresh: async () => {
+            await Promise.allSettled([refreshActiveQueries(query), registry.triggerRefresh()])
+          },
+        },
         inject: (): OverviewPageInject => ({
           hooks: {
             layoutHydrated: layoutStore.hydrated,

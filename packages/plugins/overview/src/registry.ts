@@ -1,5 +1,6 @@
 import type { Context } from "@cordisjs/core"
 import type {
+  OverviewRefreshHandler,
   OverviewService,
   OverviewWidgetContribution,
   OverviewWidgetSpec,
@@ -64,6 +65,7 @@ export class OverviewRegistry implements OverviewService, ScopedPluginService<Ov
   readonly state: ObservableSource<readonly OverviewWidgetContribution[]>
   private readonly stateSource = createObservableSource<readonly OverviewWidgetContribution[]>([])
   private readonly widgets = new Map<string, OverviewWidgetContribution>()
+  private readonly refreshHandlers = new Set<OverviewRefreshHandler>()
 
   constructor(
     private readonly ownerSlots: PluginSlotService,
@@ -119,6 +121,7 @@ export class OverviewRegistry implements OverviewService, ScopedPluginService<Ov
       state: this.state,
       getSnapshot: this.getSnapshot,
       subscribe: this.subscribe,
+      onRefresh: (handler) => trackPluginRegistration(ctx, () => this.onRefresh(handler)),
       registerWidget: registerScoped as OverviewService["registerWidget"],
     }
   }
@@ -129,6 +132,20 @@ export class OverviewRegistry implements OverviewService, ScopedPluginService<Ov
 
   subscribe = (listener: () => void): (() => void) => {
     return this.stateSource.subscribe(listener)
+  }
+
+  onRefresh = (handler: OverviewRefreshHandler): (() => void) => {
+    this.refreshHandlers.add(handler)
+    return () => {
+      this.refreshHandlers.delete(handler)
+    }
+  }
+
+  async triggerRefresh(): Promise<void> {
+    if (this.refreshHandlers.size === 0) return
+    await Promise.allSettled(
+      [...this.refreshHandlers].map((handler) => Promise.resolve().then(handler))
+    )
   }
 
   registerWidget<

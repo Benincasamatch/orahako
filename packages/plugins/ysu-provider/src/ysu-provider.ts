@@ -3,11 +3,14 @@ import {
   defineSchoolProvider,
   ProviderError,
   ProviderErrorCode,
+  wrapError,
   type AcademicCompletion,
   type AcademicSliceMap,
   type AcademicWarning,
   type AuthSlice,
   type AuthStatus,
+  type CasServiceTicket,
+  type CasSlice,
   type CatalogPage,
   type CatalogQueryOptions,
   type ClassPeriod,
@@ -93,6 +96,7 @@ import {
 } from "@orahako/academic-sdk"
 import type { YSUContextSource } from "./context"
 import { YSU_GPA_SCALE, YSU_GRADE_SCALE } from "./grade-letters"
+import { CASError, CASProtocolError } from "./protocol/cas"
 import type {
   AcademicCompletion as ProtocolAcademicCompletion,
   Course as JWXTCourse,
@@ -1071,6 +1075,58 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
     },
   }
 
+  const casSlice: CasSlice = {
+    async acquireServiceTicket(serviceUrl: string): Promise<CasServiceTicket> {
+      const snapshot = runtime.ctx.session.getSnapshot()
+      if (!snapshot.username || !snapshot.credential || !snapshot.isAuthenticated) {
+        throw new ProviderError(ProviderErrorCode.AUTH_REQUIRED, "请先登录后获取 CAS 票据")
+      }
+      const identity = {
+        schoolId: snapshot.activeSchoolId,
+        username: snapshot.username,
+        credential: snapshot.credential,
+      }
+      const isSameIdentity = (): boolean => {
+        const current = runtime.ctx.session.getSnapshot()
+        return (
+          current.activeSchoolId === identity.schoolId &&
+          current.username === identity.username &&
+          current.credential === identity.credential
+        )
+      }
+
+      try {
+        const result = await runtime.ctx.transition.withAuthTransition(() =>
+          runtime.cas.acquireServiceTicket(serviceUrl)
+        )
+        if (!isSameIdentity()) {
+          throw new ProviderError(ProviderErrorCode.AUTH_REQUIRED, "CAS 票据获取期间账户已切换")
+        }
+        return result
+      } catch (e) {
+        let error = runtime.auth.mapCASSessionError(e)
+        if (!error) {
+          if (e instanceof CASProtocolError) {
+            error = new ProviderError(ProviderErrorCode.BACKEND_PROTOCOL_ERROR, e.message, e, 500)
+          } else if (e instanceof CASError) {
+            error = new ProviderError(ProviderErrorCode.BACKEND_BUSINESS_ERROR, e.message, e, 500)
+          } else {
+            error = wrapError(e)
+          }
+        }
+        const current = runtime.ctx.session.getSnapshot()
+        if (
+          error.code === ProviderErrorCode.AUTH_SESSION_EXPIRED &&
+          current.isAuthenticated &&
+          isSameIdentity()
+        ) {
+          runtime.ctx.session.setSessionExpired(true)
+        }
+        throw error
+      }
+    },
+  }
+
   const nativePollingSlice: NativePollingSlice = runtime.nativePolling
 
   const slices: YsuAcademicSlices = {
@@ -1088,6 +1144,7 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
     labor: laborSlice,
     credits: creditsSlice,
     comprehensive: comprehensiveSlice,
+    cas: casSlice,
     nativePolling: nativePollingSlice,
   }
 

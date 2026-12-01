@@ -59,6 +59,8 @@ const ALLOWED_HOSTS = new Set([
   'epay.ysu.edu.cn',
   // ehall 一卡通（余额查询，只读）
   'ehall.ysu.edu.cn',
+  // 燕山大学图书馆共享空间（座位/研讨间预约）
+  'seat.ysu.edu.cn',
   // Perlica 社区插件（账号与车辆服务）
   'client3.uqbike.cn',
 ]);

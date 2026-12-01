@@ -207,6 +207,19 @@ export interface ComprehensiveSlice {
   getComprehensiveReport(options?: { year?: string }): Promise<ComprehensiveReportPage>
 }
 
+export interface CasServiceTicket {
+  readonly ticket: string
+  readonly redirectUrl: string
+}
+
+export interface CasSlice {
+  /**
+   * Acquires a one-time CAS service ticket for `serviceUrl` using the active
+   * provider's CAS session without exposing the underlying CAS TGC cookie.
+   */
+  acquireServiceTicket(serviceUrl: string): Promise<CasServiceTicket>
+}
+
 export interface NativePollingSlice {
   readonly handlerId?: string
   readonly pluginId?: string
@@ -237,6 +250,7 @@ export interface AcademicSliceMap {
   labor: LaborSlice
   credits: CreditsSlice
   comprehensive: ComprehensiveSlice
+  cas: CasSlice
   nativePolling: NativePollingSlice
 }
 
@@ -257,6 +271,7 @@ export const BUILT_IN_ACADEMIC_SLICES = [
   "labor",
   "credits",
   "comprehensive",
+  "cas",
   "nativePolling",
 ] as const satisfies readonly AcademicSliceKey[]
 

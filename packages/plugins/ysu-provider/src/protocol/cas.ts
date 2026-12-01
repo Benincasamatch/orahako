@@ -1,7 +1,7 @@
 /**
  * CAS 认证模块 —— 燕山大学统一身份认证网关。
  */
-import type { CookieJar } from "@orahako/academic-sdk"
+import type { CasServiceTicket, CookieJar } from "@orahako/academic-sdk"
 import {
   bytesToBase64,
   collectCookies,
@@ -366,6 +366,7 @@ export interface CASProtocol {
   }>
   completeWechatMFA(code: string, state: string): Promise<CASCredential>
   authorize(serviceUrl: string, targetJar?: CookieJar): Promise<CookieJar>
+  acquireServiceTicket(serviceUrl: string): Promise<CasServiceTicket>
 }
 
 export type CasAuthorizer = Pick<CASProtocol, "authorize" | "getCredentialApplied">
@@ -1314,6 +1315,103 @@ export function createCAS(ctx: YSUContext): CASProtocol {
     return target
   }
 
+  async function acquireServiceTicket(serviceUrl: string): Promise<CasServiceTicket> {
+    let parsedService: URL
+    try {
+      parsedService = new URL(serviceUrl)
+    } catch {
+      throw new CASProtocolError(`invalid CAS service URL: ${serviceUrl}`)
+    }
+    if (parsedService.protocol !== "http:" && parsedService.protocol !== "https:") {
+      throw new CASProtocolError(`unsupported CAS service URL protocol: ${parsedService.protocol}`)
+    }
+
+    const casUrls = ctx.urls.cas
+    const casCookieDomain = ctx.urls.casCookieDomain
+    const casOrigin = new URL(casUrls.authLogin).origin
+    const source = casJar
+    const ticketJar = ctx.session.createCookieJar()
+    await credentialApplied
+    await (await CASCredential.fromJar(source, casCookieDomain)).apply(ticketJar)
+
+    let currentUrl = `${casUrls.authLogin}?service=${encodeURIComponent(serviceUrl)}`
+    const maxSameOriginRedirects = 3
+
+    for (let hop = 0; hop <= maxSameOriginRedirects; hop += 1) {
+      let resp: HttpResponse
+      try {
+        resp = await ctx.session.fetchWithJar(ticketJar, {
+          method: "GET",
+          url: currentUrl,
+          redirect: "manual",
+          timeoutMs,
+        })
+      } catch (e) {
+        throw new CASProtocolError(`CAS ticket request failed: ${errorMessage(e)}`)
+      }
+
+      if (source !== casJar) {
+        throw new NotAuthenticatedError("CAS session changed during ticket acquisition")
+      }
+
+      if (REDIRECT_STATUSES.has(resp.status)) {
+        const rawLocation = headerSingle(resp.headers, "location")
+        if (!rawLocation) {
+          throw new CASProtocolError("CAS ticket redirect missing Location header")
+        }
+        const resolved = new URL(rawLocation, currentUrl)
+        const resolvedStr = resolved.toString()
+
+        if (
+          isUnauthenticatedLocation(resolvedStr, casUrls.authLogin) ||
+          isReauthLocation(resolvedStr, casUrls.authLogin)
+        ) {
+          throw new NotAuthenticatedError("CAS requires login or secondary authentication")
+        }
+
+        const ticket = resolved.searchParams.get("ticket")
+        if (ticket) {
+          const updated = await CASCredential.fromJar(ticketJar, casCookieDomain)
+          if (source !== casJar) {
+            throw new NotAuthenticatedError("CAS session changed during ticket acquisition")
+          }
+          await updated.apply(source)
+          if (source !== casJar) {
+            throw new NotAuthenticatedError("CAS session changed during ticket acquisition")
+          }
+          await saveCASTGC()
+          return { ticket, redirectUrl: resolvedStr }
+        }
+
+        if (resolved.origin === casOrigin && hop < maxSameOriginRedirects) {
+          currentUrl = resolvedStr
+          continue
+        }
+
+        throw new CASProtocolError("CAS redirect did not include a service ticket")
+      }
+
+      if (resp.status === 401 || resp.status === 403) {
+        throw new NotAuthenticatedError("CAS requires login or secondary authentication")
+      }
+      if (resp.status >= 400) {
+        throw new CASProtocolError(`CAS ticket request returned HTTP ${resp.status}`)
+      }
+      if (resp.status >= 200 && resp.status < 300) {
+        const html = await resp.text()
+        if (
+          isReauthPage(html) ||
+          isUnauthenticatedLocation(resp.url || currentUrl, casUrls.authLogin)
+        ) {
+          throw new NotAuthenticatedError("CAS requires login or secondary authentication")
+        }
+      }
+      throw new CASProtocolError("CAS did not issue a service ticket")
+    }
+
+    throw new CASProtocolError("CAS ticket acquisition exceeded redirect limit")
+  }
+
   return {
     getJar,
     setJar,
@@ -1334,5 +1432,6 @@ export function createCAS(ctx: YSUContext): CASProtocol {
     pollWechatQR,
     completeWechatMFA,
     authorize,
+    acquireServiceTicket,
   }
 }

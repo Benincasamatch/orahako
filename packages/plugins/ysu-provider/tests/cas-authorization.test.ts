@@ -201,4 +201,64 @@ describe("CAS service authorization boundaries & isAuthenticated verification", 
       )
     ).rejects.toBeInstanceOf(MFAFailedError)
   })
+
+  it("acquires a one-time CAS service ticket without following off-CAS redirects", async () => {
+    const fetchWithJar = vi.fn<JarFetch>()
+    const { ctx, secureStore } = createTestContext({ fetchWithJar })
+    const cas = createCAS(ctx)
+    await cas
+      .getJar()
+      .setCookie(
+        "CASTGC=TGT-old; Domain=cer.ysu.edu.cn; Path=/authserver; Secure",
+        "https://cer.ysu.edu.cn/authserver/login"
+      )
+
+    const serviceUrl = "http://seat.ysu.edu.cn/authcenter/doAuth/0123456789abcdef0123456789abcdef"
+    fetchWithJar.mockImplementationOnce(async (jar, req) => {
+      expect(req.redirect).toBe("manual")
+      expect(req.url).toBe(
+        `https://cer.ysu.edu.cn/authserver/login?service=${encodeURIComponent(serviceUrl)}`
+      )
+      await jar.setCookie(
+        "CASTGC=TGT-refreshed; Domain=cer.ysu.edu.cn; Path=/authserver; Secure",
+        "https://cer.ysu.edu.cn/authserver/login"
+      )
+      return response(req.url, 302, "", {
+        location: `${serviceUrl}?ticket=ST-999-abc-ciapserver2`,
+      })
+    })
+
+    const result = await cas.acquireServiceTicket(serviceUrl)
+    expect(result).toEqual({
+      ticket: "ST-999-abc-ciapserver2",
+      redirectUrl: `${serviceUrl}?ticket=ST-999-abc-ciapserver2`,
+    })
+    expect(secureStore.get(YSU_SECURE_KEY_CAS_TGC)).toBe("TGT-refreshed")
+  })
+
+  it("rejects with NotAuthenticatedError when CAS redirects to login during ticket acquisition", async () => {
+    const fetchWithJar = vi.fn<JarFetch>()
+    const { ctx } = createTestContext({ fetchWithJar })
+    const cas = createCAS(ctx)
+
+    fetchWithJar.mockResolvedValueOnce(
+      response("https://cer.ysu.edu.cn/authserver/login", 200, LOGIN_FORM_HTML)
+    )
+
+    await expect(
+      cas.acquireServiceTicket("http://seat.ysu.edu.cn/authcenter/doAuth/abcdef")
+    ).rejects.toBeInstanceOf(NotAuthenticatedError)
+  })
+
+  it("rejects invalid service URLs with CASProtocolError", async () => {
+    const fetchWithJar = vi.fn<JarFetch>()
+    const { ctx } = createTestContext({ fetchWithJar })
+    const cas = createCAS(ctx)
+
+    await expect(cas.acquireServiceTicket("not-a-url")).rejects.toBeInstanceOf(CASProtocolError)
+    await expect(cas.acquireServiceTicket("javascript:alert(1)")).rejects.toBeInstanceOf(
+      CASProtocolError
+    )
+    expect(fetchWithJar).not.toHaveBeenCalled()
+  })
 })

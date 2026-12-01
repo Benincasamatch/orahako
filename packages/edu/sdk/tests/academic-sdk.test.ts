@@ -139,7 +139,7 @@ describe("SchoolProvider & AcademicSliceMap helpers", () => {
   })
 
   it("exposes all 15 built-in orthogonal slices plus module-augmented slices", async () => {
-    expect(BUILT_IN_ACADEMIC_SLICES).toHaveLength(15)
+    expect(BUILT_IN_ACADEMIC_SLICES).toHaveLength(16)
     expect(hasSlice(provider, "timetable")).toBe(true)
     expect(hasSlice(provider, "exams")).toBe(false)
     expect(hasSlice(provider, "customLibrary")).toBe(true)

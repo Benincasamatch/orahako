@@ -268,10 +268,13 @@ export interface OverviewWidgetContribution {
   readonly component: SlotComponent<never>
 }
 
+export type OverviewRefreshHandler = () => void | Promise<void>
+
 export interface OverviewService {
   readonly state: ObservableSource<readonly OverviewWidgetContribution[]>
   getSnapshot(): readonly OverviewWidgetContribution[]
   subscribe(listener: () => void): () => void
+  onRefresh(handler: OverviewRefreshHandler): () => void
   registerWidget<
     Dict = undefined,
     const Children extends ChildrenSpec | undefined = undefined,

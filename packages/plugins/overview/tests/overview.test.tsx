@@ -21,11 +21,7 @@ import { StatelessHttpService } from "@orahako/runtime-http"
 import { i18nRegistryPlugin, PluginI18nRegistry } from "@orahako/runtime-i18n"
 import { navigationRuntimePlugin, routerRuntimePlugin } from "@orahako/runtime-router"
 import { settingsRegistryPlugin, type PluginSettingsRegistry } from "@orahako/runtime-settings"
-import {
-  ContributionOutlet,
-  slotRegistryPlugin,
-  type PluginSlotRegistry,
-} from "@orahako/runtime-slots"
+import { ContributionOutlet, PluginSlotRegistry, slotRegistryPlugin } from "@orahako/runtime-slots"
 import { NamespacedStorageService } from "@orahako/runtime-storage"
 import { uiRegistryPlugin } from "@orahako/runtime-ui"
 import {
@@ -40,6 +36,7 @@ import {
   OVERVIEW_PLUGIN_ID,
   OVERVIEW_PROFILE_WIDGET_ID,
   OVERVIEW_WEEK_SUMMARY_WIDGET_ID,
+  OverviewRegistry,
   overviewPlugin,
   resolveOverviewWidgetText,
 } from "../src"
@@ -610,6 +607,48 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
       expect(resolveOverviewWidgetText(widget, "title", "en")).toBe("widgetTitle")
     } finally {
       runtime.stop(contributor.manifest.id)
+      runtime.dispose()
+    }
+  })
+
+  it("invokes onRefresh handlers on triggerRefresh and removes them when the plugin stops", async () => {
+    const runtime = new PluginRuntime()
+    const slots = new PluginSlotRegistry()
+    const storage = {
+      local: createMemoryStorage(),
+      secure: createMemoryStorage(),
+    }
+    const registry = new OverviewRegistry(slots, storage)
+    runtime.context.set("overview", registry)
+
+    const onRefresh = vi.fn(async () => {})
+    const contributor = definePlugin({
+      manifest: {
+        id: "test.external-overview-card",
+        name: "External Card",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["overview"],
+      },
+      inject: ["overview"] as const,
+      apply(ctx) {
+        ctx.overview.onRefresh(onRefresh)
+      },
+    })
+
+    try {
+      runtime.register(contributor, "external")
+      runtime.start(contributor.manifest.id)
+
+      await registry.triggerRefresh()
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+
+      runtime.stop(contributor.manifest.id)
+      await registry.triggerRefresh()
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+    } finally {
       runtime.dispose()
     }
   })
