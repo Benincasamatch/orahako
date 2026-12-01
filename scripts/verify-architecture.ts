@@ -14,6 +14,7 @@ type Rule =
   | "business-context"
   | "display-scoped-context"
   | "feature-exports"
+  | "raw-html-select"
 
 type Diagnostic = { file: string; line: number; rule: Rule; message: string }
 type Report = (rule: Rule, message: string, node?: ts.Node) => void
@@ -498,6 +499,18 @@ function verifySource(
           node
         )
       }
+    }
+    if (
+      displayTsx &&
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      ts.isIdentifier(node.tagName) &&
+      node.tagName.text === "select"
+    ) {
+      report(
+        "raw-html-select",
+        "Use ResponsiveSelect from @orahako/ui-primitives instead of a raw HTML <select> element.",
+        node.tagName
+      )
     }
     if (
       displayTsx &&

@@ -62,6 +62,7 @@ export interface PluginManifest {
 }
 
 const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*$/
+const NATIVE_CAPABILITY_PATTERN = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+@\d+$/
 const PACKAGE_FILE_PATTERN = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._/-]+$/
 const DECLARED_HOST_PATTERN =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
@@ -220,9 +221,12 @@ export function validatePluginManifest(input: unknown): PluginManifest {
   }
   if (
     isStringArray(input.nativeCapabilities) &&
-    input.nativeCapabilities.some((capability) => !/^[^\s@]+@\d+$/.test(capability))
+    (input.nativeCapabilities.some((capability) => !NATIVE_CAPABILITY_PATTERN.test(capability)) ||
+      new Set(input.nativeCapabilities).size !== input.nativeCapabilities.length)
   ) {
-    issues.push("nativeCapabilities must use the <capability-id>@<version> form")
+    issues.push(
+      "nativeCapabilities must contain unique namespaced <namespace>.<name>@<version> references (e.g. native.geolocation@1)"
+    )
   }
   if (input.hosts !== undefined && !isDeclaredHostArray(input.hosts)) {
     issues.push("hosts must be a list of unique lowercase hostnames without scheme, port, or path")

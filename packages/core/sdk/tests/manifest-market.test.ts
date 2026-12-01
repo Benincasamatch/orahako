@@ -78,6 +78,18 @@ describe("manifest v1 & platform modules", () => {
         nativeCapabilities: ["unversioned"],
       })
     ).toThrow(/entry must be a safe relative|must not depend on itself|nativeCapabilities/)
+
+    expect(() =>
+      validatePluginManifest({
+        id: "bad.capability",
+        name: "Bad Capability",
+        version: "1.0.0",
+        apiVersion: 1,
+        kind: "feature",
+        entry: "dist/index.js",
+        nativeCapabilities: ["geolocation@1"],
+      })
+    ).toThrow(/nativeCapabilities must contain unique namespaced/)
   })
 })
 
