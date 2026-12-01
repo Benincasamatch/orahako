@@ -27,9 +27,11 @@ export const EMPTY_UPDATE: UpdateInfo = {
   available: false,
   version: "",
   downloadUrl: "",
+  webChecksum: "",
   body: "",
   apkUpdateAvailable: false,
   apkDownloadUrl: "",
+  apkChecksum: "",
 }
 
 export interface ConfiguredUpdateOptions {
@@ -94,8 +96,10 @@ function toTopLevelEntry(data: UpdateManifest): UpdateManifestEntry {
   return {
     ...(data.webVersion !== undefined ? { webVersion: data.webVersion } : {}),
     ...(data.webDownloadUrl !== undefined ? { webDownloadUrl: data.webDownloadUrl } : {}),
+    ...(data.webChecksum !== undefined ? { webChecksum: data.webChecksum } : {}),
     ...(data.apkVersionCode !== undefined ? { apkVersionCode: data.apkVersionCode } : {}),
     ...(data.apkDownloadUrl !== undefined ? { apkDownloadUrl: data.apkDownloadUrl } : {}),
+    ...(data.apkChecksum !== undefined ? { apkChecksum: data.apkChecksum } : {}),
     ...(data.minApkVersionCode !== undefined ? { minApkVersionCode: data.minApkVersionCode } : {}),
     ...(data.body !== undefined ? { body: data.body } : {}),
   }
@@ -219,9 +223,11 @@ export class ConfiguredUpdateService implements PluginUpdateService {
       let body = displayCandidate.body ?? ""
       let apkUpdateAvailable = false
       let apkDownloadUrl = ""
+      let apkChecksum = ""
       const downloadUrl = displayCandidate.webDownloadUrl
         ? this.withMirror(mirror, displayCandidate.webDownloadUrl)
         : ""
+      const webChecksum = displayCandidate.webChecksum ?? ""
 
       if (this.isNativePlatform()) {
         const installedBuild = await this.getInstalledBuild()
@@ -239,6 +245,7 @@ export class ConfiguredUpdateService implements PluginUpdateService {
           apkDownloadUrl = apkCandidate.apkDownloadUrl
             ? this.withMirror(mirror, apkCandidate.apkDownloadUrl)
             : ""
+          apkChecksum = apkCandidate.apkChecksum ?? ""
           available = false
         }
       }
@@ -247,9 +254,11 @@ export class ConfiguredUpdateService implements PluginUpdateService {
         available,
         version,
         downloadUrl,
+        webChecksum,
         body,
         apkUpdateAvailable,
         apkDownloadUrl,
+        apkChecksum,
       }
     } catch (error) {
       if (automatic) return EMPTY_UPDATE
@@ -258,6 +267,7 @@ export class ConfiguredUpdateService implements PluginUpdateService {
   }
 
   async downloadAndApply(info: UpdateInfo, onProgress?: (percent: number) => void): Promise<void> {
+    if (!info.webChecksum) throw new Error("Release manifest missing web checksum")
     const listener = await CapacitorUpdater.addListener("download", (state) => {
       onProgress?.(state.percent)
     })
@@ -265,6 +275,7 @@ export class ConfiguredUpdateService implements PluginUpdateService {
       const bundle = await CapacitorUpdater.download({
         url: info.downloadUrl,
         version: info.version,
+        checksum: info.webChecksum,
       })
       await CapacitorUpdater.next({ id: bundle.id })
       await this.write(this.otaCleanupStorageKey, "1")
@@ -289,6 +300,7 @@ export class ConfiguredUpdateService implements PluginUpdateService {
 
   async downloadApkInApp(info: UpdateInfo, onProgress?: (percent: number) => void): Promise<void> {
     if (!info.apkDownloadUrl) throw new Error("No APK download URL")
+    if (!info.apkChecksum) throw new Error("Release manifest missing APK checksum")
 
     const listener = await onNativeCapabilityEvent<{ percent: number }>(
       "native.files",
@@ -300,9 +312,11 @@ export class ConfiguredUpdateService implements PluginUpdateService {
       const result = this.native
         ? await this.native.capabilities.invoke<{ path: string }>("native.files", "downloadApk", {
             url: info.apkDownloadUrl,
+            sha256: info.apkChecksum,
           })
         : await invokeNativeCapability<{ path: string }>("native.files", "downloadApk", {
             url: info.apkDownloadUrl,
+            sha256: info.apkChecksum,
           })
       this.lastDownloadedApkPath = result.path
     } finally {

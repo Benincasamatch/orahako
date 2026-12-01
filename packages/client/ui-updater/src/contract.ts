@@ -8,8 +8,12 @@ export interface UpdateMirror {
 export interface UpdateManifestEntry {
   readonly webVersion?: string
   readonly webDownloadUrl?: string
+  /** SHA-256 (lowercase hex) of the web bundle zip. */
+  readonly webChecksum?: string
   readonly apkVersionCode?: number
   readonly apkDownloadUrl?: string
+  /** SHA-256 (lowercase hex) of the signed APK. */
+  readonly apkChecksum?: string
   readonly minApkVersionCode?: number
   readonly body?: string
 }
@@ -22,9 +26,11 @@ export interface UpdateInfo {
   readonly available: boolean
   readonly version: string
   readonly downloadUrl: string
+  readonly webChecksum: string
   readonly body: string
   readonly apkUpdateAvailable: boolean
   readonly apkDownloadUrl: string
+  readonly apkChecksum: string
 }
 
 export interface UpdateCheckOptions {

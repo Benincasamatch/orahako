@@ -70,6 +70,9 @@ function jsonResponse(body: unknown): Response {
   })
 }
 
+const WEB_SHA = "a".repeat(64)
+const APK_SHA = "b".repeat(64)
+
 describe("@orahako/ui-updater", () => {
   beforeEach(() => {
     capUpdaterMocks.notifyAppReady.mockClear()
@@ -90,6 +93,7 @@ describe("@orahako/ui-updater", () => {
       jsonResponse({
         webVersion: "1.2.0",
         webDownloadUrl: "https://downloads.example.test/bundle.zip",
+        webChecksum: WEB_SHA,
         body: "Release notes",
       })
     )
@@ -116,10 +120,20 @@ describe("@orahako/ui-updater", () => {
       available: true,
       version: "1.2.0",
       downloadUrl: "https://mirror.example.test/https://downloads.example.test/bundle.zip",
+      webChecksum: WEB_SHA,
       body: "Release notes",
       apkUpdateAvailable: false,
       apkDownloadUrl: "",
+      apkChecksum: "",
     })
+
+    await service.downloadAndApply(mirrored)
+    expect(capUpdaterMocks.download).toHaveBeenCalledWith({
+      url: "https://mirror.example.test/https://downloads.example.test/bundle.zip",
+      version: "1.2.0",
+      checksum: WEB_SHA,
+    })
+    expect(capUpdaterMocks.next).toHaveBeenCalledWith({ id: "bundle-1" })
 
     // Non-mirrorable asset origin stays untouched
     fetchMock.mockResolvedValueOnce(
@@ -218,9 +232,11 @@ describe("@orahako/ui-updater", () => {
       available: true,
       version: "1.1.0-rc.1",
       downloadUrl: "https://downloads.example.test/dist-1.1.0-rc.1.zip",
+      webChecksum: "",
       body: "Beta OTA",
       apkUpdateAvailable: false,
       apkDownloadUrl: "",
+      apkChecksum: "",
     })
 
     // Canary channel sees canary > beta > stable
@@ -253,9 +269,11 @@ describe("@orahako/ui-updater", () => {
       available: true,
       version: "1.2.0-canary.1",
       downloadUrl: "https://downloads.example.test/dist-1.2.0-canary.1.zip",
+      webChecksum: "",
       body: "Canary OTA",
       apkUpdateAvailable: false,
       apkDownloadUrl: "",
+      apkChecksum: "",
     })
 
     // Beta Web OTA requires minApkVersionCode 110 > installed build 100 -> falls back to APK update
@@ -285,9 +303,11 @@ describe("@orahako/ui-updater", () => {
       available: false,
       version: "1.1.0",
       downloadUrl: "https://downloads.example.test/dist-1.2.0-rc.1.zip",
+      webChecksum: "",
       body: "Stable native",
       apkUpdateAvailable: true,
       apkDownloadUrl: "https://downloads.example.test/app-1.1.0.apk",
+      apkChecksum: "",
     })
   })
 
@@ -299,6 +319,7 @@ describe("@orahako/ui-updater", () => {
           webVersion: "1.3.0",
           apkVersionCode: 120,
           apkDownloadUrl: "https://downloads.example.test/app-1.3.0.apk",
+          apkChecksum: APK_SHA,
           body: "## Faster launch",
         })
       )
@@ -372,11 +393,13 @@ describe("@orahako/ui-updater", () => {
       const apkInfo = await updater.checkForUpdate()
       expect(apkInfo.apkUpdateAvailable).toBe(true)
       expect(apkInfo.version).toBe("1.3.0")
+      expect(apkInfo.apkChecksum).toBe(APK_SHA)
 
       await updater.downloadApkInApp(apkInfo)
       await updater.installDownloadedApk()
       expect(invokeSpy).toHaveBeenCalledWith("native.files", "downloadApk", {
         url: "https://downloads.example.test/app-1.3.0.apk",
+        sha256: APK_SHA,
       })
       expect(invokeSpy).toHaveBeenCalledWith("native.files", "installApk", {
         path: "/cache/app-1.3.0.apk",

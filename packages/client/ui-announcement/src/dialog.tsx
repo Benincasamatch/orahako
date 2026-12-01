@@ -84,9 +84,9 @@ export function AnnouncementDialog(props: AnnouncementDialogProps): ReactNode {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="my-4 min-h-0 flex-1 overflow-y-auto">
+        <div className="my-4 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           {announcementInfo.content ? (
-            <div className="max-w-none space-y-2 text-sm">
+            <div className="min-w-0 max-w-full space-y-2 text-sm wrap-break-word">
               <Markdown components={markdownComponents}>{announcementInfo.content}</Markdown>
             </div>
           ) : (

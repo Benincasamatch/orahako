@@ -22,6 +22,8 @@ jobs:
       channel: ${{ steps.versions.outputs.channel }}
       apk_version_name: ${{ steps.versions.outputs.apk_version_name }}
       apk_version_code: ${{ steps.versions.outputs.apk_version_code }}
+      web_checksum: ${{ steps.checksums.outputs.web_checksum }}
+      apk_checksum: ${{ steps.checksums.outputs.apk_checksum }}
 
     env:
       TAG: ${{ github.event.release.tag_name }}
@@ -122,6 +124,17 @@ jobs:
           set -euo pipefail
           cp android/app/build/outputs/apk/release/app-release.apk "app-release-${VERSION}.apk"
 
+      - name: Compute artifact checksums
+        id: checksums
+        run: |
+          set -euo pipefail
+          WEB_CHECKSUM=$(sha256sum dist.zip | cut -d' ' -f1)
+          APK_CHECKSUM=$(sha256sum "app-release-${VERSION}.apk" | cut -d' ' -f1)
+          echo "web_checksum=$WEB_CHECKSUM" >> "$GITHUB_OUTPUT"
+          echo "apk_checksum=$APK_CHECKSUM" >> "$GITHUB_OUTPUT"
+          echo "Web checksum: $WEB_CHECKSUM"
+          echo "APK checksum: $APK_CHECKSUM"
+
       - name: Upload build assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -144,6 +157,8 @@ jobs:
       CHANNEL: ${{ needs.build.outputs.channel }}
       VERSION: ${{ needs.build.outputs.version }}
       APK_VERSION_CODE: ${{ needs.build.outputs.apk_version_code }}
+      WEB_CHECKSUM: ${{ needs.build.outputs.web_checksum }}
+      APK_CHECKSUM: ${{ needs.build.outputs.apk_checksum }}
       VERSION_API_URL: ${{ vars.VERSION_API_URL || 'https://orahako.welain.com/api/version' }}
 
     steps:
@@ -163,16 +178,20 @@ jobs:
             --arg channel "$CHANNEL" \
             --arg webVersion "$VERSION" \
             --arg webDownloadUrl "$DIST_URL" \
+            --arg webChecksum "$WEB_CHECKSUM" \
             --arg apkDownloadUrl "$APK_URL" \
+            --arg apkChecksum "$APK_CHECKSUM" \
             --arg body "$BODY" \
             --argjson apkVersionCode "$APK_VERSION_CODE" \
             '{
               channel: $channel,
               webVersion: $webVersion,
               webDownloadUrl: $webDownloadUrl,
+              webChecksum: $webChecksum,
               apkVersionCode: $apkVersionCode,
               minApkVersionCode: $apkVersionCode,
               apkDownloadUrl: $apkDownloadUrl,
+              apkChecksum: $apkChecksum,
               body: $body
             }' > channel-payload.json
 

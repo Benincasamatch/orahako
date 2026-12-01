@@ -47,3 +47,12 @@
 6. 发布后修改 notes 时，重新运行 `release.yml` 以同步 `/api/version`；草稿阶段的编辑不会触发构建。
 
 GitHub Release 仅保存不可变构建产物（`dist.zip`、`app-release-*.apk`），OTA 更新清单由 EdgeOne `/api/version`（`STATS_KV` 按 `stable` / `beta` / `canary` 通道独立存储，写入由 `RELEASE_TOKEN` 鉴权）实时合成，与 `scripts/deploy-website.sh` 静态部署解耦。
+
+## 产物校验和
+
+`/api/version` 中的每个通道条目必须同时携带两个 SHA-256（小写十六进制）：
+
+- `webChecksum`：`dist.zip` 的 SHA-256，客户端传给 `CapacitorUpdater.download`。
+- `apkChecksum`：签名 APK 的 SHA-256，原生 `native.files.downloadApk` 下载完成后校验，不匹配会删除文件并拒绝安装。
+
+两者由 `release.yml` 在 APK 签名完成后计算，随 `sync-version` 写入通道元数据；Edge Function 对缺失、格式错误或与下载 URL 不成对的校验和直接返回 `400`。不要手工构造 manifest，否则会 fail-closed。

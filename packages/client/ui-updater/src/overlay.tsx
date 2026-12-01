@@ -160,7 +160,7 @@ export const UpdaterOverlay: SlotComponent<UpdaterOverlayProps> = (props) => {
             <DialogDescription className="sr-only">{t("dialogDescription")}</DialogDescription>
           </DialogHeader>
 
-          <div className="my-4 min-h-0 flex-1 overflow-y-auto">
+          <div className="my-4 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
             {phase === "downloading" ? (
               <div className="flex flex-col gap-2">
                 <span className="text-sm text-muted-foreground">
@@ -171,7 +171,7 @@ export const UpdaterOverlay: SlotComponent<UpdaterOverlayProps> = (props) => {
             ) : phase === "error" ? (
               <p className="text-sm text-destructive">{errorMsg}</p>
             ) : (
-              <div className="max-w-none space-y-2 text-sm">
+              <div className="min-w-0 max-w-full space-y-2 text-sm wrap-break-word">
                 {updateInfo?.body ? (
                   <Markdown components={markdownComponents}>{updateInfo.body}</Markdown>
                 ) : (

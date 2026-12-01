@@ -54,6 +54,16 @@ function isHttpsUrl(value) {
   }
 }
 
+const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/;
+
+function normalizeSha256(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+function isSha256Hex(value) {
+  return SHA256_HEX_PATTERN.test(value);
+}
+
 function isPositiveInt(value) {
   return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
@@ -79,9 +89,15 @@ function parseChannelEntry(body) {
     return { error: 'webDownloadUrl must be a valid https URL' };
   }
 
+  const webChecksum = normalizeSha256(body.webChecksum);
+  if (!isSha256Hex(webChecksum)) {
+    return { error: 'webChecksum must be a SHA-256 hex digest' };
+  }
+
   const hasApkCode = body.apkVersionCode !== undefined && body.apkVersionCode !== null;
   const hasApkUrl =
     typeof body.apkDownloadUrl === 'string' && body.apkDownloadUrl.trim().length > 0;
+  const hasApkChecksum = body.apkChecksum !== undefined && body.apkChecksum !== null;
 
   if (channel === 'stable' && (!hasApkCode || !hasApkUrl)) {
     return { error: 'Stable channel requires apkVersionCode and apkDownloadUrl' };
@@ -89,10 +105,14 @@ function parseChannelEntry(body) {
   if (hasApkCode !== hasApkUrl) {
     return { error: 'apkVersionCode and apkDownloadUrl must be provided together' };
   }
+  if (hasApkUrl !== hasApkChecksum) {
+    return { error: 'apkChecksum and apkDownloadUrl must be provided together' };
+  }
 
   const entry = {
     webVersion,
     webDownloadUrl,
+    webChecksum,
   };
 
   if (hasApkCode) {
@@ -103,8 +123,13 @@ function parseChannelEntry(body) {
     if (!isHttpsUrl(apkDownloadUrl)) {
       return { error: 'apkDownloadUrl must be a valid https URL' };
     }
+    const apkChecksum = normalizeSha256(body.apkChecksum);
+    if (!isSha256Hex(apkChecksum)) {
+      return { error: 'apkChecksum must be a SHA-256 hex digest' };
+    }
     entry.apkVersionCode = body.apkVersionCode;
     entry.apkDownloadUrl = apkDownloadUrl;
+    entry.apkChecksum = apkChecksum;
   }
 
   if (body.minApkVersionCode !== undefined && body.minApkVersionCode !== null) {

@@ -927,7 +927,7 @@ importers:
         specifier: ^8.1.0
         version: 8.1.2(@capacitor/core@8.6.3)
       '@capgo/capacitor-updater':
-        specifier: ^8.47.4
+        specifier: ^8.54.2
         version: 8.54.2(@capacitor/core@8.6.3)
       '@orahako/sdk':
         specifier: workspace:*

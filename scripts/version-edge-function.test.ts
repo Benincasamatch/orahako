@@ -27,6 +27,8 @@ function createMemoryKv() {
 
 describe("EdgeOne /api/version Edge Function", () => {
   const releaseToken = "release-secret-token-123456"
+  const WEB_SHA = "a".repeat(64)
+  const APK_SHA = "b".repeat(64)
 
   it("enforces RELEASE_TOKEN auth, stores channels independently, and synthesizes the manifest with no-cache", async () => {
     const kv = createMemoryKv()
@@ -74,9 +76,11 @@ describe("EdgeOne /api/version Edge Function", () => {
           channel: "stable",
           webVersion: "0.16.0",
           webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+          webChecksum: WEB_SHA,
           apkVersionCode: 1060099,
           apkDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/app-release-0.16.0.apk",
+          apkChecksum: APK_SHA,
           body: "## 0.16.0",
         }),
       }),
@@ -97,6 +101,7 @@ describe("EdgeOne /api/version Edge Function", () => {
           webVersion: "0.17.0-rc.1",
           webDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.17.0-rc.1/dist.zip",
+          webChecksum: WEB_SHA,
           minApkVersionCode: 1060099,
           body: "## 0.17.0-rc.1",
         }),
@@ -118,6 +123,7 @@ describe("EdgeOne /api/version Edge Function", () => {
           webVersion: "0.18.0-canary.1",
           webDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.18.0-canary.1/dist.zip",
+          webChecksum: WEB_SHA,
           minApkVersionCode: 1060099,
           body: "## 0.18.0-canary.1",
         }),
@@ -134,25 +140,30 @@ describe("EdgeOne /api/version Edge Function", () => {
     expect(manifest).toEqual({
       webVersion: "0.16.0",
       webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+      webChecksum: WEB_SHA,
       apkVersionCode: 1060099,
       minApkVersionCode: 1060099,
       apkDownloadUrl:
         "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/app-release-0.16.0.apk",
+      apkChecksum: APK_SHA,
       body: "## 0.16.0",
       channels: {
         stable: {
           webVersion: "0.16.0",
           webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+          webChecksum: WEB_SHA,
           apkVersionCode: 1060099,
           minApkVersionCode: 1060099,
           apkDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/app-release-0.16.0.apk",
+          apkChecksum: APK_SHA,
           body: "## 0.16.0",
         },
         beta: {
           webVersion: "0.17.0-rc.1",
           webDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.17.0-rc.1/dist.zip",
+          webChecksum: WEB_SHA,
           minApkVersionCode: 1060099,
           body: "## 0.17.0-rc.1",
         },
@@ -160,6 +171,7 @@ describe("EdgeOne /api/version Edge Function", () => {
           webVersion: "0.18.0-canary.1",
           webDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.18.0-canary.1/dist.zip",
+          webChecksum: WEB_SHA,
           minApkVersionCode: 1060099,
           body: "## 0.18.0-canary.1",
         },
@@ -182,6 +194,7 @@ describe("EdgeOne /api/version Edge Function", () => {
           channel: "stable",
           webVersion: "0.16.0",
           webDownloadUrl: "https://github.com/Youwenqwq/orahako/releases/download/v0.16.0/dist.zip",
+          webChecksum: WEB_SHA,
         }),
       }),
       env,
@@ -200,12 +213,50 @@ describe("EdgeOne /api/version Edge Function", () => {
           webVersion: "0.17.0-rc.1",
           webDownloadUrl:
             "https://github.com/Youwenqwq/orahako/releases/download/v0.17.0-rc.1/dist.zip",
+          webChecksum: WEB_SHA,
           apkVersionCode: 1070051,
         }),
       }),
       env,
     })
     expect(partialApk.status).toBe(400)
+
+    const missingChecksum = await putVersion({
+      request: new Request("https://orahako.welain.com/api/version", {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${releaseToken}`,
+        },
+        body: JSON.stringify({
+          channel: "beta",
+          webVersion: "0.17.0-rc.1",
+          webDownloadUrl:
+            "https://github.com/Youwenqwq/orahako/releases/download/v0.17.0-rc.1/dist.zip",
+        }),
+      }),
+      env,
+    })
+    expect(missingChecksum.status).toBe(400)
+
+    const invalidChecksum = await putVersion({
+      request: new Request("https://orahako.welain.com/api/version", {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${releaseToken}`,
+        },
+        body: JSON.stringify({
+          channel: "beta",
+          webVersion: "0.17.0-rc.1",
+          webDownloadUrl:
+            "https://github.com/Youwenqwq/orahako/releases/download/v0.17.0-rc.1/dist.zip",
+          webChecksum: "not-a-sha256",
+        }),
+      }),
+      env,
+    })
+    expect(invalidChecksum.status).toBe(400)
   })
 })
 

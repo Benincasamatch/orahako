@@ -19,6 +19,26 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+
+private const val SHA256_ALGORITHM = "SHA-256"
+private const val HEX_DIGITS = "0123456789abcdef"
+private val SHA256_HEX_PATTERN = Regex("^[0-9a-f]{64}$")
+
+internal fun isSha256Hex(value: String): Boolean = SHA256_HEX_PATTERN.matches(value)
+
+internal fun ByteArray.toHexDigits(): String {
+    val chars = CharArray(size * 2)
+    for (index in indices) {
+        val value = this[index].toInt() and 0xff
+        chars[index * 2] = HEX_DIGITS[value ushr 4]
+        chars[index * 2 + 1] = HEX_DIGITS[value and 0x0f]
+    }
+    return String(chars)
+}
+
+internal fun sha256Hex(bytes: ByteArray): String =
+    MessageDigest.getInstance(SHA256_ALGORITHM).digest(bytes).toHexDigits()
 
 /**
  * APK cache management, installer hand-off and gallery export.
@@ -78,6 +98,16 @@ class FilesCapability(
             result.reject("Missing url")
             return
         }
+        val rawSha256 = payload["sha256"]
+        if (rawSha256 != null && rawSha256 !is String) {
+            result.reject("sha256 must be a string")
+            return
+        }
+        val expectedSha256 = rawSha256?.trim()?.lowercase()
+        if (expectedSha256 != null && !isSha256Hex(expectedSha256)) {
+            result.reject("Invalid sha256")
+            return
+        }
         val fileName = payload["fileName"] as? String ?: DEFAULT_APK_NAME
 
         val directory = getApkDirectory()
@@ -105,6 +135,7 @@ class FilesCapability(
                 val total = connection.contentLength.toLong()
                 var downloaded = 0L
                 var lastPercent = -1
+                val digest = MessageDigest.getInstance(SHA256_ALGORITHM)
 
                 connection.inputStream.use { input ->
                     FileOutputStream(destination).use { output ->
@@ -112,6 +143,7 @@ class FilesCapability(
                         var read: Int
                         while (input.read(buffer).also { read = it } != -1) {
                             output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
                             downloaded += read
                             if (total > 0) {
                                 val percent = (downloaded * 100 / total).toInt()
@@ -121,6 +153,15 @@ class FilesCapability(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (expectedSha256 != null) {
+                    val actualSha256 = digest.digest().toHexDigits()
+                    if (actualSha256 != expectedSha256) {
+                        destination.delete()
+                        result.reject("APK checksum mismatch")
+                        return@Thread
                     }
                 }
 
