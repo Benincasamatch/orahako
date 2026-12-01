@@ -242,9 +242,9 @@ describe("marketplace index validation & v1 release selection", () => {
   it("uses the official API with Raw fallback while preserving third-party URL behavior", async () => {
     const apiUrl = "https://orahako.welain.com/api/plugins"
     const rawUrl =
-      "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/main/dist/plugins.json"
+      "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/index/plugins.json"
     const cdnUrl =
-      "https://cdn.jsdelivr.net/gh/Youwenqwq/orahako-plugin-registry@main/dist/plugins.json"
+      "https://cdn.jsdelivr.net/gh/Youwenqwq/orahako-plugin-registry@index/plugins.json"
     const thirdPartyRaw =
       "https://raw.githubusercontent.com/example/community-registry/main/plugins.json"
     const thirdPartyCdn = "https://cdn.jsdelivr.net/gh/example/community-registry@main/plugins.json"
