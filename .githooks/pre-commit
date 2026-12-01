@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+staged_files=()
+while IFS= read -r -d '' file; do
+  staged_files+=("$file")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx')
+
+if (( ${#staged_files[@]} == 0 )); then
+  exit 0
+fi
+
+if ! pnpm exec prettier --check "${staged_files[@]}"; then
+  echo ""
+  echo "Pre-commit check failed: staged TypeScript files are not formatted."
+  echo "Run: pnpm exec prettier --write ${staged_files[*]}"
+  exit 1
+fi

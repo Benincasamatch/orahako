@@ -18,7 +18,8 @@
     "publish:packages": "pnpm run build:packages && pnpm -r --filter @orahako/sdk --filter @orahako/ui-primitives --filter @orahako/academic-sdk --filter @orahako/cli publish --access public --no-git-checks",
     "plugin": "tsx scripts/plugin.ts",
     "announce": "tsx scripts/announce.ts",
-    "release": "bash scripts/release.sh"
+    "release": "bash scripts/release.sh",
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
