@@ -133,7 +133,11 @@ export const SessionExpiredBanner: SlotComponent<SessionExpiredBannerProps> = (p
   }
 
   return (
-    <Alert data-session-expired-banner="" variant="destructive" className="w-auto">
+    <Alert
+      data-session-expired-banner=""
+      variant="destructive"
+      className="w-auto items-center [&>svg]:translate-y-0"
+    >
       <TriangleAlert />
       <AlertTitle className="flex flex-wrap items-center gap-3">
         <span>{props.t("session.expired")}</span>

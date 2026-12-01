@@ -291,6 +291,14 @@ export const authUiPlugin = definePlugin({
         session.getSnapshot().isAuthenticated
 
       void (async () => {
+        const trySilentRecovery = async (): Promise<boolean> => {
+          try {
+            return await provider.relogin({ silent: true })
+          } catch {
+            return false
+          }
+        }
+
         let status = await auth.checkAuthStatus()
         if (!status.authenticated && isCapacitor()) {
           await new Promise<void>((resolve) => {
@@ -305,14 +313,36 @@ export const authUiPlugin = definePlugin({
           session.setSessionExpired(false)
           invokeWarmup(targetProvider, auth)
         } else {
-          session.setSessionExpired(true)
-          toast.error(t("session.expired"))
+          const recovered = await trySilentRecovery()
+          if (!isStillCurrent()) return
+          if (recovered) {
+            session.setSessionExpired(false)
+            invokeWarmup(targetProvider, auth)
+          } else {
+            session.setSessionExpired(true)
+            toast.error(t("session.expired"))
+          }
         }
       })().catch((err: unknown) => {
         if (!isStillCurrent()) return
         if (isAuthExpiredError(err)) {
-          session.setSessionExpired(true)
-          toast.error(t("session.expired"))
+          void provider
+            .relogin({ silent: true })
+            .then((recovered) => {
+              if (!isStillCurrent()) return
+              if (recovered) {
+                session.setSessionExpired(false)
+                invokeWarmup(targetProvider, auth)
+              } else {
+                session.setSessionExpired(true)
+                toast.error(t("session.expired"))
+              }
+            })
+            .catch(() => {
+              if (!isStillCurrent()) return
+              session.setSessionExpired(true)
+              toast.error(t("session.expired"))
+            })
         }
       })
     }

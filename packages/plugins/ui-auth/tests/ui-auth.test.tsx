@@ -715,7 +715,11 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
   it("retries checkAuthStatus on Capacitor and marks sessionExpired WITHOUT logging out or redirecting when expired", async () => {
     capacitorFlag.native = true
     const checkAuthStatus = vi.fn(async () => ({ authenticated: false }))
-    const env = setupAuthRuntime({ initialHref: "/?route=settings", checkAuthStatus })
+    const env = setupAuthRuntime({
+      initialHref: "/?route=settings",
+      checkAuthStatus,
+      reloginResult: false,
+    })
 
     const session = env.runtime.context.get("session")!
     const router = env.runtime.context.get("router") as PluginRouterService
@@ -744,6 +748,7 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
   it("marks sessionExpired on AUTH_SESSION_EXPIRED error from checkAuthStatus while ignoring transient network errors", async () => {
     const envExpired = setupAuthRuntime({
       initialHref: "/?route=settings",
+      reloginResult: false,
       checkAuthStatus: async () => {
         throw new ProviderError(
           ProviderErrorCode.AUTH_SESSION_EXPIRED,
@@ -801,6 +806,7 @@ describe("@orahako/plugin-ui-auth startup observer, login gate & slot contributi
 
     const env = setupAuthRuntime({
       initialHref: "/?route=settings",
+      reloginResult: false,
       checkAuthStatus: async () => {
         throw foreignError
       },
