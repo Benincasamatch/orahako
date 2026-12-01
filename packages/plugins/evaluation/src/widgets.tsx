@@ -138,7 +138,7 @@ export const PendingEvaluationsWidget: SlotComponent<PendingEvaluationsWidgetPro
   const query = props.useTasks()
   const activeTasks = (query.data ?? []).filter((task) => isEvaluationTaskActive(task))
 
-  if (query.data !== undefined && query.error === null && activeTasks.length === 0) {
+  if (activeTasks.length === 0) {
     return null
   }
 

@@ -372,10 +372,7 @@ export const CourseProgressWidget: SlotComponent<CourseProgressWidgetProps> = (p
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-5">
         <CardTitle className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {activeItem?.ongoing ? (
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60 opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-primary" />
-            </span>
+            <span className="inline-flex size-2 rounded-full bg-primary" />
           ) : (
             <Clock className="size-3.5 text-muted-foreground" />
           )}
