@@ -2,10 +2,29 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 import { BackLayer, useBackOpenState } from "./back-layer"
+import { useHaptics } from "./haptics"
 import { cn } from "./utils"
 
-function Drawer(props: React.ComponentProps<typeof DrawerPrimitive.Root>) {
+function useDrawerOpenHaptic(open: boolean, haptics: boolean) {
+  const performHaptic = useHaptics()
+  const prevOpenRef = React.useRef(open)
+
+  React.useEffect(() => {
+    if (haptics && open && !prevOpenRef.current) {
+      performHaptic("tap")
+    }
+    prevOpenRef.current = open
+  }, [haptics, open, performHaptic])
+}
+
+function Drawer({
+  haptics = true,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.Root> & {
+  haptics?: boolean
+}) {
   const { open, onOpenChange } = useBackOpenState(props)
+  useDrawerOpenHaptic(open, haptics)
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
       if (!nextOpen && typeof document !== "undefined") {
@@ -37,8 +56,14 @@ function DrawerTrigger({ ...props }: React.ComponentProps<typeof DrawerPrimitive
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />
 }
 
-function DrawerNested(props: React.ComponentProps<typeof DrawerPrimitive.NestedRoot>) {
+function DrawerNested({
+  haptics = true,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.NestedRoot> & {
+  haptics?: boolean
+}) {
   const { open, onOpenChange } = useBackOpenState(props)
+  useDrawerOpenHaptic(open, haptics)
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
       if (!nextOpen && typeof document !== "undefined") {
