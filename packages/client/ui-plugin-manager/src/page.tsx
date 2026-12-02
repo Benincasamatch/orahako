@@ -1,6 +1,5 @@
-import { Check, Download, Package, Palette, Puzzle, RefreshCw, Store, Trash2 } from "lucide-react"
+import { Check, Download, Package, Palette, Puzzle, RefreshCw, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import semver from "semver"
 import { toast } from "sonner"
 import {
   findAvailableUpdates,
@@ -31,16 +30,17 @@ import {
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Empty,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
   GroupedList,
   SettingsSection,
-  Skeleton,
   Spinner,
   Switch,
   Tabs,
@@ -51,7 +51,9 @@ import {
 } from "@orahako/ui-primitives"
 import { groupByPluginCategory, pluginCategory, type PluginCategory } from "./categories"
 import type { PluginManagerActivitySnapshot, PluginManagerTab } from "./controller"
+import { PluginDetailContent } from "./detail-page"
 import type { PluginsDictionary } from "./dictionary"
+import { MarketSection, PluginIcon } from "./market-section"
 import { InstallConfirmDialog, WithdrawnNotice } from "./shared"
 import type { PluginManagerPreferencesStore } from "./store"
 
@@ -232,6 +234,11 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     release: MarketplaceRelease
     isUpdate: boolean
   } | null>(null)
+  const [detailPluginId, setDetailPluginId] = useState<string | null>(null)
+  const [renderedDetailId, setRenderedDetailId] = useState<string | null>(null)
+  if (detailPluginId !== null && detailPluginId !== renderedDetailId) {
+    setRenderedDetailId(detailPluginId)
+  }
   const checkingRef = useRef(false)
   const initialFetchUrlRef = useRef<string | undefined>(undefined)
 
@@ -483,7 +490,6 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         (Boolean(plugin.withdrawn) ||
           Boolean(selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)))
     ) ?? []
-  const marketGroups = groupByPluginCategory(compatibleMarketPlugins)
 
   const recommendedBundles =
     market?.index.bundles?.filter(
@@ -590,6 +596,14 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     return null
   }
 
+  const handleOpenPluginDetail = (id: string): void => {
+    if (isMobile) {
+      openPluginDetail?.(id)
+    } else {
+      setDetailPluginId(id)
+    }
+  }
+
   const askConfirmUninstall = (name: string): boolean => {
     const promptText = t("uninstallConfirm", { name })
     if (confirmUninstall) return confirmUninstall(promptText)
@@ -602,8 +616,8 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const installedSection = (
     <div className="flex flex-col gap-6">
       {marketUrl && (
-        <Card className="py-0">
-          <CardContent className="flex flex-col gap-3 p-4">
+        <GroupedList inset="edge" data-plugin-update-section="">
+          <div className="flex flex-col gap-3 px-4 py-3.5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-sm font-medium">{t("updateCheck")}</div>
@@ -645,8 +659,47 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                 </Button>
               )}
             </div>
-          </CardContent>
-        </Card>
+          </div>
+          {availableUpdates.map((update) => {
+            const isUpdating = installing.includes(update.plugin.id) || busyId === update.plugin.id
+            return (
+              <div
+                key={update.plugin.id}
+                data-plugin-update-item={update.plugin.id}
+                className="flex items-center gap-3 px-4 py-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleOpenPluginDetail(update.plugin.id)}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left transition-opacity hover:opacity-80"
+                >
+                  <PluginIcon
+                    icon={update.plugin.icon}
+                    category={pluginCategory(update.plugin)}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-medium text-foreground">
+                      {update.plugin.name}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs text-muted-foreground">
+                      v{update.currentVersion} → v{update.release.version}
+                    </div>
+                  </div>
+                </button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => void handleInstallRelease(update.plugin, true)}
+                >
+                  {isUpdating && <Spinner data-icon="inline-start" />}
+                  {t(isUpdating ? "updating" : "update")}
+                </Button>
+              </div>
+            )
+          })}
+        </GroupedList>
       )}
 
       <section className="flex flex-col gap-3">
@@ -709,7 +762,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                         <button
                           type="button"
                           data-plugin-detail={plugin.id}
-                          onClick={() => openPluginDetail?.(plugin.id)}
+                          onClick={() => handleOpenPluginDetail(plugin.id)}
                           className="min-w-0 flex-1 cursor-pointer text-left transition-opacity hover:opacity-80"
                         >
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -778,7 +831,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                             reason: plugin.withdrawn.reason,
                           })}
                           t={t}
-                          onOpenReplacement={openPluginDetail}
+                          onOpenReplacement={handleOpenPluginDetail}
                           dataAttr={{ "data-plugin-withdrawn-notice": plugin.id }}
                         />
                       )}
@@ -818,228 +871,25 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   )
 
   const marketSection = marketUrl ? (
-    <div className="flex flex-col gap-6">
-      {recommendedBundles.length > 0 && (
-        <SettingsSection title={t("recommendedBundles")}>
-          <GroupedList inset="edge">
-            {recommendedBundles.map((bundle) => {
-              const complete = bundle.pluginIds.every((id) => {
-                const row = rows.find((item) => item.id === id)
-                return row?.status === "active" || row?.status === "starting"
-              })
-              const names = bundle.pluginIds
-                .map(
-                  (id) =>
-                    rows.find((row) => row.id === id)?.name ??
-                    market?.index.plugins.find((plugin) => plugin.id === id)?.name ??
-                    id
-                )
-                .join(" · ")
-              return (
-                <div key={bundle.id} className="flex items-center gap-3 px-4 py-3.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[15px] font-medium text-foreground">{bundle.name}</div>
-                    <p className="mt-0.5 text-xs break-words text-muted-foreground">{names}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    disabled={complete || locked}
-                    onClick={() => void handleEnableBundle(bundle)}
-                  >
-                    {busyId === bundle.id && <Spinner data-icon="inline-start" />}
-                    {t(
-                      busyId === bundle.id
-                        ? "bundleWorking"
-                        : complete
-                          ? "bundleComplete"
-                          : "enableBundle"
-                    )}
-                  </Button>
-                </div>
-              )
-            })}
-          </GroupedList>
-        </SettingsSection>
-      )}
-
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <Store className="size-4" />
-            {t("market")}
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => void refreshMarket()}
-            aria-label={t("refresh")}
-          >
-            <RefreshCw className={checking ? "animate-spin" : undefined} />
-          </Button>
-        </div>
-        {marketOffline && (
-          <p className="rounded-xl bg-amber-500/12 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
-            {t("staleMarket")}
-          </p>
-        )}
-        {marketError && <p className="text-sm text-destructive">{marketError}</p>}
-        {!market && !marketError && <Skeleton className="h-28 w-full" />}
-        {market && compatibleMarketPlugins.length === 0 && (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Store />
-              </EmptyMedia>
-              <EmptyTitle>{t("noMarket")}</EmptyTitle>
-              <EmptyDescription>{t("noMarketDesc")}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
-        {marketGroups.map((group) => (
-          <SettingsSection
-            key={group.id}
-            title={t(CATEGORY_LABEL_KEYS[group.id])}
-            data-market-group={group.id}
-          >
-            <GroupedList inset="edge">
-              {group.plugins.map((plugin) => {
-                const release = selectCompatibleRelease(
-                  plugin,
-                  appVersion,
-                  platform,
-                  nativeCapabilities
-                )
-                if (!release && !plugin.withdrawn) return null
-                const installed = rows.find((row) => row.id === plugin.id)
-                const hasUpdate = Boolean(
-                  installed &&
-                  release &&
-                  !plugin.withdrawn &&
-                  semver.gt(release.version, installed.version)
-                )
-                const appearanceAction =
-                  installed && !hasUpdate
-                    ? renderAppearanceAction(
-                        plugin.id,
-                        installed.status,
-                        plugin.name,
-                        release?.formFactors ?? installed.formFactors
-                      )
-                    : null
-                const exclusive = exclusiveFormFactor(release?.formFactors)
-                const isPluginInstalling = installing.includes(plugin.id) || busyId === plugin.id
-                return (
-                  <div key={plugin.id} className="flex flex-col gap-2.5 px-4 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          data-market-detail={plugin.id}
-                          onClick={() => openPluginDetail?.(plugin.id)}
-                          className="block w-full cursor-pointer text-left transition-opacity hover:opacity-80"
-                        >
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[15px] font-medium text-foreground">
-                              {plugin.name}
-                            </span>
-                            {plugin.trust === "unreviewed" && (
-                              <Badge
-                                variant="outline"
-                                data-plugin-trust="unreviewed"
-                                className="h-5 border-amber-500/35 bg-amber-500/12 px-1.5 text-[10px] font-medium text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300"
-                              >
-                                {t("unreviewedBadge")}
-                              </Badge>
-                            )}
-                            {plugin.withdrawn && (
-                              <Badge
-                                variant="outline"
-                                data-plugin-withdrawn={plugin.id}
-                                className="h-5 border-destructive/35 bg-destructive/10 px-1.5 text-[10px] font-medium text-destructive"
-                              >
-                                {t("withdrawnBadge")}
-                              </Badge>
-                            )}
-                            {exclusive && (
-                              <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                                {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                            {plugin.summary}
-                          </p>
-                        </button>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-muted-foreground">
-                          <span>{plugin.author}</span>
-                          {release && (
-                            <>
-                              <span>·</span>
-                              <span>
-                                {hasUpdate && installed
-                                  ? `v${installed.version} → v${release.version}`
-                                  : `v${release.version}`}
-                              </span>
-                            </>
-                          )}
-                          {plugin.homepage && (
-                            <>
-                              <span>·</span>
-                              <a
-                                href={plugin.homepage}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="font-sans text-primary underline-offset-4 hover:underline"
-                              >
-                                {t("sourceLink")}
-                              </a>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      {appearanceAction ?? (
-                        <Button
-                          size="sm"
-                          disabled={
-                            locked ||
-                            Boolean(plugin.withdrawn) ||
-                            (Boolean(installed) && !hasUpdate)
-                          }
-                          onClick={() => void handleInstallRelease(plugin, hasUpdate)}
-                        >
-                          {isPluginInstalling && <Spinner data-icon="inline-start" />}
-                          {t(
-                            isPluginInstalling
-                              ? hasUpdate
-                                ? "updating"
-                                : "installing"
-                              : hasUpdate
-                                ? "update"
-                                : installed
-                                  ? "installedBadge"
-                                  : "install"
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                    {plugin.withdrawn && (
-                      <WithdrawnNotice
-                        withdrawn={plugin.withdrawn}
-                        message={t("withdrawnReasonPrefix", { reason: plugin.withdrawn.reason })}
-                        t={t}
-                        onOpenReplacement={openPluginDetail}
-                        className="py-2"
-                        dataAttr={{ "data-market-withdrawn-notice": plugin.id }}
-                      />
-                    )}
-                  </div>
-                )
-              })}
-            </GroupedList>
-          </SettingsSection>
-        ))}
-      </section>
-    </div>
+    <MarketSection
+      t={t}
+      market={market}
+      marketOffline={marketOffline}
+      marketError={marketError}
+      compatiblePlugins={compatibleMarketPlugins}
+      recommendedBundles={recommendedBundles}
+      installedRows={rows}
+      appVersion={appVersion}
+      platform={platform}
+      nativeCapabilities={nativeCapabilities}
+      busyId={busyId}
+      installing={installing}
+      locked={locked}
+      onInstallRelease={(plugin, isUpdate) => void handleInstallRelease(plugin, isUpdate)}
+      onEnableBundle={(bundle) => void handleEnableBundle(bundle)}
+      onOpenPluginDetail={handleOpenPluginDetail}
+      renderAppearanceAction={renderAppearanceAction}
+    />
   ) : null
 
   return (
@@ -1079,6 +929,51 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       ) : (
         installedSection
       )}
+
+      <Dialog
+        open={detailPluginId !== null}
+        onOpenChange={(open) => {
+          if (!open) setDetailPluginId(null)
+        }}
+      >
+        {(detailPluginId ?? renderedDetailId) && (
+          <DialogContent
+            className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
+            data-plugin-detail-dialog={detailPluginId ?? renderedDetailId}
+          >
+            <DialogHeader className="border-b border-border/60 px-6 py-4">
+              <DialogTitle>{t("detailTitle")}</DialogTitle>
+              <DialogDescription className="sr-only">{t("detailTitle")}</DialogDescription>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              <PluginDetailContent
+                pluginId={(detailPluginId ?? renderedDetailId)!}
+                inDialog
+                market={market}
+                marketUrl={marketUrl}
+                t={t}
+                states={states}
+                packages={packages}
+                installing={installing}
+                busyId={busyId}
+                appVersion={appVersion}
+                platform={platform}
+                nativeCapabilities={nativeCapabilities}
+                loadErrors={loadErrors}
+                enablePlugin={enablePlugin}
+                disablePlugin={disablePlugin}
+                isProtected={isProtected}
+                runAction={runAction}
+                uninstallPlugin={uninstallPlugin}
+                installFromUrl={installFromUrl}
+                confirmUninstall={confirmUninstall}
+                openPluginDetail={(nextId) => setDetailPluginId(nextId)}
+                navigateBack={() => setDetailPluginId(null)}
+              />
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <InstallConfirmDialog
         pending={pendingInstall}

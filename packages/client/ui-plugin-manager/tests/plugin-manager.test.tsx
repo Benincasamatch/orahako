@@ -120,6 +120,9 @@ class MiniDomNode {
     }
     return this.appendChild(element)
   }
+  querySelector(): null {
+    return null
+  }
   querySelectorAll(): MiniDomNode[] {
     return []
   }
@@ -154,7 +157,8 @@ class MiniDomNode {
   }
 }
 
-function mountDom() {
+function mountDom(options?: { readonly mobile?: boolean }) {
+  const isMobileViewport = options?.mobile ?? false
   const globals = globalThis as Record<string, unknown>
   const prevWin = globals.window
   const prevDoc = globals.document
@@ -184,6 +188,11 @@ function mountDom() {
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     addEventListener: () => {},
     removeEventListener: () => {},
+    matchMedia: () => ({
+      matches: isMobileViewport,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
     confirm: vi.fn(() => true),
     location: { reload: vi.fn() },
   }
@@ -641,6 +650,12 @@ describe("@orahako/ui-plugin-manager", () => {
       expect(dom.container.textContent).toContain("Community Toy")
       expect(dom.container.textContent).toContain("卸载")
       expect(dom.container.textContent).toContain("更新全部（1）")
+      const updateItem = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-update-item") === "community.toy"
+      )[0]
+      expect(updateItem?.textContent).toContain("Community Toy")
+      expect(updateItem?.textContent).toContain("v1.0.0 → v1.5.0")
+      expect(updateItem?.textContent).toContain("更新")
       expect(fetchMock).toHaveBeenCalledWith("https://market.example.com/custom.json", {
         cache: "no-store",
       })
@@ -936,12 +951,8 @@ describe("@orahako/ui-plugin-manager", () => {
         })
         onClick?.()
       })
-      const refresh = dom.container.findAll(
-        (node) => node.attributes.get("aria-label") === "刷新市场"
-      )[0]
       await act(async () => {
-        const onClick = findReactProps(refresh!).onClick as (() => void) | undefined
-        onClick?.()
+        await pageEntry!.pullRefresh!.onRefresh()
       })
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 20))
@@ -1450,7 +1461,7 @@ describe("@orahako/ui-plugin-manager", () => {
       })
     }
 
-    const dom = mountDom()
+    const dom = mountDom({ mobile: true })
     try {
       await host.bootstrap()
       host.preferences.setMarketEnabled(true)
@@ -1979,11 +1990,14 @@ describe("@orahako/ui-plugin-manager", () => {
       expect(installedReplacementBtn).toBeDefined()
       expect(findButton(dom.container, "卸载")?.attributes.has("disabled")).toBe(false)
 
-      // Clicking replacement button opens the replacement plugin's detail page.
+      // Clicking replacement button on desktop opens the replacement plugin in a detail dialog.
       const router = host.runtime.context.get("router")!
       await clickNode(installedReplacementBtn)
-      expect(router.current.getSnapshot().route).toBe("plugin-detail")
-      expect(router.current.getSnapshot().params.id).toBe("campus.next")
+      const replacementDialog = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-detail-dialog") === "campus.next"
+      )[0]
+      expect(replacementDialog).toBeDefined()
+      expect(replacementDialog?.textContent).toContain("新版替代插件")
 
       // Switch to market tab and verify uninstalled withdrawn plugin has disabled install button + reason.
       const marketTab = dom.container.findAll(
@@ -2026,6 +2040,308 @@ describe("@orahako/ui-plugin-manager", () => {
         await new Promise((resolve) => setTimeout(resolve, 20))
       })
       expect(dom.container.textContent).toContain("新版替代插件")
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("supports marketplace search, category chips, empty reset, and bundle detail modal", async () => {
+    const marketIndex: MarketplaceIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-03T00:00:00Z",
+      plugins: [
+        {
+          id: "community.mint",
+          name: "Mint Theme",
+          summary: "Soft mint color palette",
+          author: "alice",
+          trust: "verified",
+          categories: ["theme"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v1/mint.zip",
+              sha256: "a".repeat(64),
+              size: 120,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+        {
+          id: "campus.bus",
+          name: "校园班车",
+          summary: "实时查看校车时刻表",
+          author: "bob",
+          trust: "verified",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "2.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v2/bus.zip",
+              sha256: "b".repeat(64),
+              size: 160,
+              publishedAt: "2026-12-02T00:00:00Z",
+            },
+            {
+              version: "1.3.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v1.3/bus.zip",
+              sha256: "c".repeat(64),
+              size: 150,
+              publishedAt: "2026-11-20T00:00:00Z",
+            },
+            {
+              version: "1.2.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v1.2/bus.zip",
+              sha256: "d".repeat(64),
+              size: 140,
+              publishedAt: "2026-11-10T00:00:00Z",
+            },
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v1.0/bus.zip",
+              sha256: "e".repeat(64),
+              size: 130,
+              publishedAt: "2026-11-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
+      bundles: [
+        {
+          id: "starter-pack",
+          name: "新生推荐组合包",
+          schoolId: "*",
+          pluginIds: ["community.mint", "campus.bus"],
+        },
+      ],
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(marketIndex), { status: 200 }))
+    )
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b1",
+        composition: {
+          id: "test.pm.market-filters",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const dom = mountDom()
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      expect(node).toBeDefined()
+      await act(async () => {
+        const props = findReactProps(node!)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        const onFocus = props.onFocus as
+          | ((event: { target: MiniDomNode; currentTarget: MiniDomNode }) => void)
+          | undefined
+        const onKeyDown = props.onKeyDown as
+          | ((event: {
+              key: string
+              target: MiniDomNode
+              currentTarget: MiniDomNode
+              defaultPrevented: boolean
+              preventDefault: () => void
+            }) => void)
+          | undefined
+        const onClick = props.onClick as (() => void) | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        onFocus?.({ target: node!, currentTarget: node! })
+        onKeyDown?.({
+          key: "Enter",
+          target: node!,
+          currentTarget: node!,
+          defaultPrevented: false,
+          preventDefault() {},
+        })
+        onClick?.()
+      })
+    }
+
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      await clickNode(marketTab)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      // Default view shows bundles (full-width when single) and both categories.
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-market-bundles")).length
+      ).toBe(1)
+      const singleBundleCard = dom.container.findAll(
+        (node) => node.attributes.get("data-market-bundle") === "starter-pack"
+      )[0]
+      expect(singleBundleCard?.attributes.get("class")).toContain("w-full")
+      expect(singleBundleCard?.attributes.get("class")).not.toContain("max-w-[300px]")
+      expect(dom.container.findAll((node) => node.attributes.has("data-market-group")).length).toBe(
+        2
+      )
+
+      // Selecting a category chip filters the list and hides recommended bundles.
+      const campusChip = findButton(dom.container, "校园生活 1")
+      await clickNode(campusChip)
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-market-bundles")).length
+      ).toBe(0)
+      expect(
+        dom.container.findAll((node) => node.attributes.get("data-market-group") === "campus")
+          .length
+      ).toBe(1)
+      expect(
+        dom.container.findAll((node) => node.attributes.get("data-market-group") === "appearance")
+          .length
+      ).toBe(0)
+
+      // Switching back to All restores bundles and both categories.
+      await clickNode(findButton(dom.container, "全部 2"))
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-market-bundles")).length
+      ).toBe(1)
+      expect(dom.container.findAll((node) => node.attributes.has("data-market-group")).length).toBe(
+        2
+      )
+
+      // Searching filters plugins and shows empty state with reset when nothing matches.
+      const searchInput = dom.container.findAll((node) =>
+        node.attributes.has("data-market-search")
+      )[0]
+      expect(searchInput).toBeDefined()
+      await act(async () => {
+        const onChange = findReactProps(searchInput!).onChange as
+          | ((event: { target: { value: string } }) => void)
+          | undefined
+        onChange?.({ target: { value: "alice" } })
+      })
+      expect(dom.container.textContent).toContain("Mint Theme")
+      expect(dom.container.textContent).not.toContain("校园班车")
+
+      await act(async () => {
+        const onChange = findReactProps(searchInput!).onChange as
+          | ((event: { target: { value: string } }) => void)
+          | undefined
+        onChange?.({ target: { value: "does-not-exist" } })
+      })
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-market-empty-filter")).length
+      ).toBe(1)
+      await clickNode(findButton(dom.container, "重置筛选"))
+      expect(dom.container.findAll((node) => node.attributes.has("data-market-group")).length).toBe(
+        2
+      )
+
+      // Clicking a bundle opens its detail modal and navigates to included plugin detail on click.
+      const bundleTrigger = dom.container.findAll(
+        (node) => node.attributes.get("data-market-bundle-detail") === "starter-pack"
+      )[0]
+      await clickNode(bundleTrigger)
+      const bundleModal = dom.container.findAll(
+        (node) => node.attributes.get("data-market-bundle-modal") === "starter-pack"
+      )[0]
+      expect(bundleModal).toBeDefined()
+      expect(bundleModal?.textContent).toContain("Mint Theme")
+      expect(bundleModal?.textContent).toContain("校园班车")
+
+      const router = host.runtime.context.get("router")!
+      const busItem = bundleModal!.findAll(
+        (node) => node.attributes.get("data-bundle-plugin-item") === "campus.bus"
+      )[0]
+      await clickNode(busItem)
+      expect(router.current.getSnapshot().route).not.toBe("plugin-detail")
+      const detailDialog = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-detail-dialog") === "campus.bus"
+      )[0]
+      expect(detailDialog).toBeDefined()
+      expect(detailDialog?.textContent).toContain("校园班车")
+      expect(detailDialog?.textContent).toContain("v2.0.0")
+      // Only the latest 3 versions are shown initially; clicking expands all 4.
+      expect(
+        detailDialog!.findAll((node) => node.attributes.has("data-plugin-version")).length
+      ).toBe(3)
+      expect(detailDialog?.textContent).not.toContain("v1.0.0")
+
+      const toggleVersionsBtn = detailDialog!.findAll((node) =>
+        node.attributes.has("data-plugin-versions-toggle")
+      )[0]
+      expect(toggleVersionsBtn?.textContent).toContain("查看全部 4 个版本")
+      await clickNode(toggleVersionsBtn)
+      expect(
+        detailDialog!.findAll((node) => node.attributes.has("data-plugin-version")).length
+      ).toBe(4)
+      expect(detailDialog?.textContent).toContain("v1.0.0")
+
+      await clickNode(toggleVersionsBtn)
+      expect(
+        detailDialog!.findAll((node) => node.attributes.has("data-plugin-version")).length
+      ).toBe(3)
     } finally {
       await dom.unmount()
       host.dispose()
