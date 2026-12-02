@@ -87,40 +87,14 @@ const STATUS_KEYS: Readonly<Record<string, StatusKey>> = {
   failed: "failed",
 }
 
-const CATEGORY_VISUALS: Readonly<
-  Record<
-    PluginCategory,
-    { readonly icon: ComponentType<{ className?: string }>; readonly tone: string }
-  >
-> = {
-  appearance: {
-    icon: Palette,
-    tone: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
-  },
-  campus: {
-    icon: Compass,
-    tone: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
-  },
-  toybox: {
-    icon: Sparkles,
-    tone: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
-  },
-  academic: {
-    icon: GraduationCap,
-    tone: "bg-sky-500/12 text-sky-600 dark:text-sky-400",
-  },
-  general: {
-    icon: Puzzle,
-    tone: "bg-primary/10 text-primary",
-  },
-  provider: {
-    icon: Plug,
-    tone: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400",
-  },
-  system: {
-    icon: Cpu,
-    tone: "bg-muted text-muted-foreground",
-  },
+const CATEGORY_ICONS: Readonly<Record<PluginCategory, ComponentType<{ className?: string }>>> = {
+  appearance: Palette,
+  campus: Compass,
+  toybox: Sparkles,
+  academic: GraduationCap,
+  general: Puzzle,
+  provider: Plug,
+  system: Cpu,
 }
 
 export interface MarketInstalledLookup {
@@ -173,8 +147,9 @@ export function PluginIcon({
   readonly size?: "sm" | "md" | "lg"
 }) {
   const [failedSrc, setFailedSrc] = useState<string | undefined>()
-  const visual = CATEGORY_VISUALS[category]
-  const FallbackIcon = visual.icon
+  const FallbackIcon = CATEGORY_ICONS[category]
+  const tone =
+    category === "system" ? "bg-muted/70 text-muted-foreground" : "bg-muted text-foreground/75"
   const boxSize =
     size === "sm"
       ? "size-8 rounded-lg"
@@ -199,7 +174,7 @@ export function PluginIcon({
   return (
     <span
       aria-hidden="true"
-      className={cn("flex shrink-0 items-center justify-center", boxSize, visual.tone)}
+      className={cn("flex shrink-0 items-center justify-center", boxSize, tone)}
     >
       <FallbackIcon className={iconSize} />
     </span>
