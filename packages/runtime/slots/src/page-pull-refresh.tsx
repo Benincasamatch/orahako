@@ -10,6 +10,7 @@ const MAX_OVERSHOOT_PX = 48
 const OVERSHOOT_RESISTANCE = 0.5
 const BUBBLE_TRANSITION_MS = 250
 const BUBBLE_RETRACT_FALLBACK_MS = BUBBLE_TRANSITION_MS + 50
+const MIN_REFRESH_DURATION_MS = 500
 
 const INDICATOR_ASSET = "pull-refresh.webp"
 
@@ -180,6 +181,29 @@ export function PullRefreshSurface({
     }
 
     let disposed = false
+    let dwellTimer: ReturnType<typeof setTimeout> | null = null
+    let dwellResolve: (() => void) | null = null
+    const cancelDwell = (): void => {
+      if (dwellTimer !== null) {
+        clearTimeout(dwellTimer)
+        dwellTimer = null
+      }
+      if (dwellResolve !== null) {
+        const resolve = dwellResolve
+        dwellResolve = null
+        resolve()
+      }
+    }
+    const waitMinDwell = (ms: number): Promise<void> =>
+      new Promise((resolve) => {
+        dwellResolve = resolve
+        dwellTimer = setTimeout(() => {
+          dwellTimer = null
+          dwellResolve = null
+          resolve()
+        }, ms)
+      })
+
     const runRefresh = async (): Promise<void> => {
       refreshingRef.current = true
       // A triggered refresh ends the armed state with `gestureEnd`; only a
@@ -187,14 +211,24 @@ export function PullRefreshSurface({
       armedRef.current = false
       applyPhase("refreshing")
       setGeometry(1, INDICATOR_SIZE_PX)
+      const startedAt = Date.now()
+      let succeeded = false
       try {
         await onRefreshRef.current()
-        if (!disposed && hapticsEnabledRef.current) performHapticRef.current("gestureEnd")
+        succeeded = true
       } catch {
         // The owning page reports refresh errors.
-      } finally {
-        refreshingRef.current = false
-        if (!disposed) reset()
+      }
+      if (!disposed) {
+        const remaining = MIN_REFRESH_DURATION_MS - (Date.now() - startedAt)
+        if (remaining > 0) {
+          await waitMinDwell(remaining)
+        }
+      }
+      refreshingRef.current = false
+      if (!disposed) {
+        if (succeeded && hapticsEnabledRef.current) performHapticRef.current("gestureEnd")
+        reset()
       }
     }
 
@@ -287,6 +321,7 @@ export function PullRefreshSurface({
     root.addEventListener("touchcancel", handleCancel, { passive: true })
     return () => {
       disposed = true
+      cancelDwell()
       cancelHide()
       observer?.disconnect()
       window.removeEventListener("resize", measureOrigin)

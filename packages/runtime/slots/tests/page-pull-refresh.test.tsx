@@ -260,25 +260,94 @@ const touch =
   }
 
 describe("PullRefreshSurface", () => {
-  it("arms at the threshold, refreshes on release, fires completion haptic, then resets", async () => {
-    const onRefresh = vi.fn(async () => {})
-    const { surface, bubble, performHaptic } = await mount({ onRefresh })
+  it("arms at the threshold, holds refreshing for the minimum dwell, fires completion haptic, then resets", async () => {
+    vi.useFakeTimers()
+    try {
+      const onRefresh = vi.fn(async () => {})
+      const { surface, bubble, performHaptic } = await mount({ onRefresh })
 
-    await touch(surface, "touchstart", 200)()
-    await touch(surface, "touchmove", 230)()
-    expect(surface.dataset.ptrState).toBe("pulling")
-    expect(performHaptic).not.toHaveBeenCalled()
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 230)()
+      expect(surface.dataset.ptrState).toBe("pulling")
+      expect(performHaptic).not.toHaveBeenCalled()
 
-    await touch(surface, "touchmove", 260)()
-    expect(surface.dataset.ptrState).toBe("armed")
-    expect(performHaptic).toHaveBeenNthCalledWith(1, "gestureThresholdActivate")
+      await touch(surface, "touchmove", 260)()
+      expect(surface.dataset.ptrState).toBe("armed")
+      expect(performHaptic).toHaveBeenNthCalledWith(1, "gestureThresholdActivate")
 
-    await touch(surface, "touchend", 260)()
-    // `act` flushes the immediately-resolving refresh, so completion is observed as a reset.
-    await vi.waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
-    expect(performHaptic).toHaveBeenNthCalledWith(2, "gestureEnd")
-    expect(bubble.style.transform).toContain("+ 0px +")
-    expect(surface.dataset.ptrState).toBe("idle")
+      await touch(surface, "touchend", 260)()
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+      // Even though `onRefresh` resolved immediately, the indicator stays visible
+      // for the minimum dwell duration so the user perceives the refresh.
+      expect(surface.dataset.ptrState).toBe("refreshing")
+      expect(performHaptic).toHaveBeenCalledTimes(1)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(499)
+      })
+      expect(surface.dataset.ptrState).toBe("refreshing")
+      expect(performHaptic).toHaveBeenCalledTimes(1)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(performHaptic).toHaveBeenNthCalledWith(2, "gestureEnd")
+      expect(bubble.style.transform).toContain("+ 0px +")
+      expect(surface.dataset.ptrState).toBe("idle")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("does not add extra dwell time when refresh already exceeds the minimum duration", async () => {
+    vi.useFakeTimers()
+    try {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      const onRefresh = vi.fn(() => promise)
+      const { surface, performHaptic } = await mount({ onRefresh })
+
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 260)()
+      await touch(surface, "touchend", 260)()
+      expect(surface.dataset.ptrState).toBe("refreshing")
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600)
+      })
+      expect(surface.dataset.ptrState).toBe("refreshing")
+
+      await act(async () => {
+        resolve()
+        await Promise.resolve()
+      })
+      expect(surface.dataset.ptrState).toBe("idle")
+      expect(performHaptic).toHaveBeenNthCalledWith(2, "gestureEnd")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("cancels the minimum dwell timer on unmount without firing gestureEnd", async () => {
+    vi.useFakeTimers()
+    try {
+      const onRefresh = vi.fn(async () => {})
+      const { surface, performHaptic } = await mount({ onRefresh })
+
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 260)()
+      await touch(surface, "touchend", 260)()
+      expect(surface.dataset.ptrState).toBe("refreshing")
+      performHaptic.mockClear()
+
+      await unmount?.()
+      unmount = undefined
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000)
+      })
+      expect(performHaptic).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("retracts without refreshing when released below the threshold", async () => {
@@ -308,53 +377,78 @@ describe("PullRefreshSurface", () => {
   })
 
   it("skips haptics when disabled and still resets after a rejected refresh", async () => {
-    const onRefresh = vi.fn(async () => {
-      throw new Error("offline")
-    })
-    const { surface, performHaptic } = await mount({ onRefresh, haptics: false })
+    vi.useFakeTimers()
+    try {
+      const onRefresh = vi.fn(async () => {
+        throw new Error("offline")
+      })
+      const { surface, performHaptic } = await mount({ onRefresh, haptics: false })
 
-    await touch(surface, "touchstart", 200)()
-    await touch(surface, "touchmove", 260)()
-    await touch(surface, "touchend", 260)()
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 260)()
+      await touch(surface, "touchend", 260)()
 
-    await vi.waitFor(() => expect(surface.dataset.ptrState).toBe("idle"))
-    expect(onRefresh).toHaveBeenCalledTimes(1)
-    expect(performHaptic).not.toHaveBeenCalled()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500)
+      })
+      expect(surface.dataset.ptrState).toBe("idle")
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+      expect(performHaptic).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("ignores the gesture while a refresh is in flight", async () => {
-    const { promise, resolve } = Promise.withResolvers<void>()
-    const onRefresh = vi.fn(() => promise)
-    const { surface } = await mount({ onRefresh })
+    vi.useFakeTimers()
+    try {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      const onRefresh = vi.fn(() => promise)
+      const { surface } = await mount({ onRefresh })
 
-    await touch(surface, "touchstart", 200)()
-    await touch(surface, "touchmove", 260)()
-    await touch(surface, "touchend", 260)()
-    expect(surface.dataset.ptrState).toBe("refreshing")
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 260)()
+      await touch(surface, "touchend", 260)()
+      expect(surface.dataset.ptrState).toBe("refreshing")
 
-    await touch(surface, "touchstart", 200)()
-    await touch(surface, "touchmove", 260)()
-    await touch(surface, "touchend", 260)()
-    expect(onRefresh).toHaveBeenCalledTimes(1)
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 260)()
+      await touch(surface, "touchend", 260)()
+      expect(onRefresh).toHaveBeenCalledTimes(1)
 
-    await act(async () => resolve())
-    await vi.waitFor(() => expect(surface.dataset.ptrState).toBe("idle"))
+      await act(async () => {
+        resolve()
+        await vi.advanceTimersByTimeAsync(500)
+      })
+      expect(surface.dataset.ptrState).toBe("idle")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("does not start when a scrollable ancestor is scrolled or the page is scrolled", async () => {
-    const onRefresh = vi.fn(async () => {})
-    const { surface } = await mount({ onRefresh })
+    vi.useFakeTimers()
+    try {
+      const onRefresh = vi.fn(async () => {})
+      const { surface } = await mount({ onRefresh })
 
-    await touch(surface, "touchstart", 200)()
-    await touch(surface, "touchmove", 260)()
-    await touch(surface, "touchend", 260)()
-    expect(onRefresh).toHaveBeenCalledTimes(1)
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 260)()
+      await touch(surface, "touchend", 260)()
+      expect(onRefresh).toHaveBeenCalledTimes(1)
 
-    win.scrollY = 40
-    await touch(surface, "touchstart", 200)()
-    await touch(surface, "touchmove", 260)()
-    expect(surface.dataset.ptrState).toBe("idle")
-    expect(onRefresh).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500)
+      })
+
+      win.scrollY = 40
+      await touch(surface, "touchstart", 200)()
+      await touch(surface, "touchmove", 260)()
+      expect(surface.dataset.ptrState).toBe("idle")
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("portals the indicator to document.body so a transformed outlet cannot capture it", async () => {
