@@ -318,7 +318,7 @@ describe("marketplace index validation & v1 release selection", () => {
     expect(canaryMatch?.version).toBe("2.1.0")
   })
 
-  it("uses the official API with Raw fallback while preserving third-party URL behavior", async () => {
+  it("uses the default market API with Raw fallback while preserving third-party URL behavior", async () => {
     const apiUrl = "https://orahako.welain.com/api/plugins"
     const rawUrl =
       "https://raw.githubusercontent.com/orahako-community/plugin-registry/index/plugins.json"

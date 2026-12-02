@@ -414,7 +414,7 @@ describe("defineBundle, composeBundles, composeApplication", () => {
 
   it("stacks pure-data bundles in order and applies optional patch layers", () => {
     const composed = composeBundles(
-      "orahako.official",
+      "orahako.default",
       [bundlePlatform, bundleAcademic, bundleYsu],
       [
         {
@@ -428,7 +428,7 @@ describe("defineBundle, composeBundles, composeApplication", () => {
       ]
     )
 
-    expect(composed.id).toBe("orahako.official")
+    expect(composed.id).toBe("orahako.default")
     expect(composed.defaults).toEqual({
       shell: "orahako.shell:default",
       landing: "schedule",

@@ -7,9 +7,9 @@ import android.util.Log
  * Build-time composition seam.
  *
  * The generic registry, the mounted bridge and the reconciler receiver never
- * name an official capability. The host application installs the factories
- * selected by its build (for the official build:
- * `native-official`'s `OfficialNativeComposition`) during `Application.onCreate`,
+ * name a default capability. The host application installs the factories
+ * selected by its build (for the default build:
+ * `native-composition`'s `BundledNativeComposition`) during `Application.onCreate`,
  * so bridge startup, scheduled work in a fresh process and boot reconciliation
  * all resolve the same capability set.
  */

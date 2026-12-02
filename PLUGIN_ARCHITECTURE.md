@@ -21,7 +21,7 @@ packages/plugins/*                Provider、横切插件和自治业务插件
 packages/bundle/{platform,academic,ysu}
 ```
 
-`@orahako/sdk` 是通用契约；`@orahako/academic-sdk` 定义可选教务契约。`@orahako/kernel` 不导入官方 Shell、学校 Provider、教务服务或业务插件。唯一的 `ui-renderer` 位于 [`packages/runtime/slots/src/renderer.tsx`](packages/runtime/slots/src/renderer.tsx)，负责把 ObservableSource 接入 React。
+`@orahako/sdk` 是通用契约；`@orahako/academic-sdk` 定义可选教务契约。`@orahako/kernel` 不导入默认 Shell、学校 Provider、教务服务或业务插件。唯一的 `ui-renderer` 位于 [`packages/runtime/slots/src/renderer.tsx`](packages/runtime/slots/src/renderer.tsx)，负责把 ObservableSource 接入 React。
 
 ## 三层 Bundle 与可选教务
 
@@ -66,7 +66,7 @@ Activation 只由 `scripts/deploy-website.sh` 的 `APP_DEPLOYMENT=edgeone-pwa` �
 
 `schedule` 服务向外暴露合并调课补丁、课程覆写、自定义日程与外部源后的统一 `allEntries`、`calendar` 与 `refresh()`；其余教务数据统一由 `provider`、`session` 与 `query` 底座按身份共享缓存提供，不额外为每个业务 UI 插件包装重复的数据服务。定制 Shell 或 `root` 界面插件可以按需消费这些服务自绘核心界面，并在冷门或系统页面回退渲染 `props.children`。
 
-教务运行时是可选服务：Provider 通过 `ctx.providers.registerProvider(schoolId, factory)` 注册；外部或私有插件可通过 `extendProvider` 扩展已有 Provider 的能力切片或行为，并通过 `registerReloginHandler` 注册自定义重登处理。`SchoolProvider` 以正交 `AcademicSliceMap` 组合认证和业务切片（含用于向校内第三方系统换取 CAS 票据的 `CasSlice`）；当请求触发 `AUTH_SESSION_EXPIRED` 且具备可复用凭据时，教务运行时会自动尝试一次无感重登。`reset()` / `logout()` 只用于用户显式操作；热替换和宿主退出调用本地 `dispose()`，新实例初始化前等待旧实例释放，旧实例不得再清理共享 Query、凭据或 Native 状态。`SchoolProvider.timeZone` 声明学校时区，`timetable.scheduleRules` 声明作息分界，通用教务算法不固定学校时区。Provider 的能力声明与 `supportedPlugins` 同时决定查询、页面、导航和功能插件是否可用。查询数据 record 可按身份共享，但每个插件的 descriptor、enabled 和订阅生命周期相互隔离；TTL/persist 策略由功能插件通过 `query.registerPolicy` 在自己的作用域注册，不在运行时枚举业务功能。官方组合只内置并默认选择 YSU；初始化向导仅在用户打开“更多学校”时从当前市场的 `provider` 类别发现其他学校，约定插件 ID 为 `<schoolId>.provider`，选择时安装该插件并验证对应 Provider 已注册，不在部署配置中枚举社区学校。学校确认后是固定应用身份，登录、账号和 App 内插件市场不提供切校或 Provider 安装入口；Provider 市场条目只服务于初始化向导。
+教务运行时是可选服务：Provider 通过 `ctx.providers.registerProvider(schoolId, factory)` 注册；外部或私有插件可通过 `extendProvider` 扩展已有 Provider 的能力切片或行为，并通过 `registerReloginHandler` 注册自定义重登处理。`SchoolProvider` 以正交 `AcademicSliceMap` 组合认证和业务切片（含用于向校内第三方系统换取 CAS 票据的 `CasSlice`）；当请求触发 `AUTH_SESSION_EXPIRED` 且具备可复用凭据时，教务运行时会自动尝试一次无感重登。`reset()` / `logout()` 只用于用户显式操作；热替换和宿主退出调用本地 `dispose()`，新实例初始化前等待旧实例释放，旧实例不得再清理共享 Query、凭据或 Native 状态。`SchoolProvider.timeZone` 声明学校时区，`timetable.scheduleRules` 声明作息分界，通用教务算法不固定学校时区。Provider 的能力声明与 `supportedPlugins` 同时决定查询、页面、导航和功能插件是否可用。查询数据 record 可按身份共享，但每个插件的 descriptor、enabled 和订阅生命周期相互隔离；TTL/persist 策略由功能插件通过 `query.registerPolicy` 在自己的作用域注册，不在运行时枚举业务功能。默认组合只内置并默认选择 YSU；初始化向导仅在用户打开“更多学校”时从当前市场的 `provider` 类别发现其他学校，约定插件 ID 为 `<schoolId>.provider`，选择时安装该插件并验证对应 Provider 已注册，不在部署配置中枚举社区学校。学校确认后是固定应用身份，登录、账号和 App 内插件市场不提供切校或 Provider 安装入口；Provider 市场条目只服务于初始化向导。
 
 ## Slot、UI 与四份派生 Props
 

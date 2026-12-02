@@ -8,7 +8,7 @@ import me.uwen.orahako.widget.NativeWidgetDeclaration
 /**
  * Schedule widget composition contribution. Selecting this module enables the
  * `widgets.schedule` capability and declares the schedule/tomorrow widgets; the
- * generic widget host stays independent of the official companions.
+ * generic widget host stays independent of the default companions.
  */
 object ScheduleWidgetComposition : NativeWidgetCompositionModule {
 

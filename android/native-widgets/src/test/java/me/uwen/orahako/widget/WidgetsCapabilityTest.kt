@@ -100,7 +100,7 @@ class WidgetsCapabilityTest {
     }
 
     @Test
-    fun updateDispatchesOpenStringWidgetIdsWithoutAnOfficialSwitch() {
+    fun updateDispatchesOpenStringWidgetIdsWithoutADefaultSwitch() {
         val controller = FakeController()
 
         val invocation = invoke(

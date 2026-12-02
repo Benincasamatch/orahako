@@ -1,4 +1,4 @@
-package me.uwen.orahako.nativebridge.official
+package me.uwen.orahako.nativebridge.composition
 
 import android.app.Activity
 import android.content.Context
@@ -11,7 +11,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-class OfficialNativeCompositionTest {
+class BundledNativeCompositionTest {
 
     private class UnusedHost : NativeCapabilityHost {
         override val context: Context
@@ -59,8 +59,8 @@ class OfficialNativeCompositionTest {
     )
 
     @Test
-    fun theOfficialObjectIsTheBuildSelectedCompositionProvider() {
-        assertSame(OfficialNativeComposition, OfficialNativeComposition.createFactories())
+    fun theBundledObjectIsTheBuildSelectedCompositionProvider() {
+        assertSame(BundledNativeComposition, BundledNativeComposition.createFactories())
     }
 
     @Test
@@ -75,8 +75,8 @@ class OfficialNativeCompositionTest {
     }
 
     @Test
-    fun officialFactoriesProduceTheEnabledCapabilitiesInConfigOrder() {
-        val capabilities = OfficialNativeComposition.create(UnusedHost(), entries)
+    fun bundledFactoriesProduceTheEnabledCapabilitiesInConfigOrder() {
+        val capabilities = BundledNativeComposition.create(UnusedHost(), entries)
         val registry = NativeCapabilityRegistry(capabilities)
 
         assertEquals(
@@ -99,7 +99,7 @@ class OfficialNativeCompositionTest {
     @Test
     fun unknownEnabledCapabilityFailsWithTheAuditableId() {
         val error = assertThrows(NativeCapabilityCompositionException::class.java) {
-            OfficialNativeComposition.create(
+            BundledNativeComposition.create(
                 UnusedHost(),
                 listOf(NativeCompanionConfig.Entry("missing", 1, emptyMap())),
             )
@@ -113,7 +113,7 @@ class OfficialNativeCompositionTest {
     @Test
     fun configVersionMustMatchTheFactoryVersion() {
         val error = assertThrows(NativeCapabilityCompositionException::class.java) {
-            OfficialNativeComposition.create(
+            BundledNativeComposition.create(
                 UnusedHost(),
                 listOf(entries[0].copy(version = 2)),
             )
@@ -137,7 +137,7 @@ class OfficialNativeCompositionTest {
             NativeCompanionConfig.Entry("calendar.sync", 1, emptyMap()),
         )
 
-        val registry = NativeCapabilityRegistry(OfficialNativeComposition.create(UnusedHost(), companionEntries))
+        val registry = NativeCapabilityRegistry(BundledNativeComposition.create(UnusedHost(), companionEntries))
         val byId = registry.describe().associateBy { it.id }
 
         assertEquals(

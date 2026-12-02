@@ -8,7 +8,7 @@ import me.uwen.orahako.widget.NativeWidgetDeclaration
 /**
  * Exam widget composition contribution. Selecting this module enables the
  * `widgets.exam` capability and declares the exam widgets; the generic widget
- * host stays independent of the official companions.
+ * host stays independent of the default companions.
  */
 object ExamWidgetComposition : NativeWidgetCompositionModule {
 

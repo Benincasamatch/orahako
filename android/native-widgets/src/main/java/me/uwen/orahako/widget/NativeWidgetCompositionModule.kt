@@ -19,7 +19,7 @@ interface NativeWidgetCompositionModule : NativeCapabilityCompositionModule {
 /**
  * Widgets declared by the enabled widget companions of the current composition.
  *
- * The official composition activates the declarations of the companions it
+ * The default composition activates the declarations of the companions it
  * selected before creating the generic capability, so the generic host can
  * list and reconcile widgets without importing any concrete companion.
  */

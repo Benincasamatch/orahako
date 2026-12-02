@@ -1,5 +1,5 @@
 // Generic home-screen widget host: declaration contract, declarative store,
-// controller and the `widgets.generic` capability. It never names an official
+// controller and the `widgets.generic` capability. It never names a default
 // schedule/exam widget; companion modules contribute declarations and renderers
 // through `NativeWidgetCompositionModule`.
 

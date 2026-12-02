@@ -15,7 +15,7 @@ import org.json.JSONObject
 /**
  * Data and lifecycle operations shared by the generic widget capability and the
  * schedule/exam companions. Widget dispatch is always by open string id through
- * the catalog; no official widget id appears in this interface.
+ * the catalog; no default widget id appears in this interface.
  */
 interface WidgetsController {
     fun declarations(): List<NativeWidgetDeclaration>

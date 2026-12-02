@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Runtime configuration of the official build.
+ * Runtime configuration of the default build.
  *
  * This test belongs to the app module because the app owns
  * `assets/native-companion.json`: it is the auditable list of enabled

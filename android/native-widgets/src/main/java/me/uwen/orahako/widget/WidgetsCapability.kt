@@ -12,7 +12,7 @@ import org.json.JSONObject
  * updates, settings, clearing and reconciliation.
  *
  * The capability knows widget ids only as open strings supplied by the enabled
- * companion capabilities; it never switches on official schedule/exam ids.
+ * companion capabilities; it never switches on default schedule/exam ids.
  */
 class WidgetsCapability(
     override val config: Map<String, Any?>,

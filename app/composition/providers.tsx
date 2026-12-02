@@ -50,7 +50,7 @@ export function AppComposition() {
         await waitForFirstPaint()
         if (cancelled) return
 
-        const [{ PluginHost }, { officialCompositionSource }, { platformModules }] =
+        const [{ PluginHost }, { defaultCompositionSource }, { platformModules }] =
           await Promise.all([
             import("@orahako/kernel"),
             import("./source"),
@@ -58,7 +58,7 @@ export function AppComposition() {
           ])
         if (cancelled) return
 
-        instance = new PluginHost(officialCompositionSource, { platformModules })
+        instance = new PluginHost(defaultCompositionSource, { platformModules })
         boot = instance.bootstrap()
         await boot
         if (!cancelled) setHost(instance)

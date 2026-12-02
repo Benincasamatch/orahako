@@ -68,7 +68,7 @@ class NativeModuleIdentityTest {
         assertTrue(application.isFile)
 
         val source = application.readText()
-        assertFalse(source.contains("OfficialNativeComposition"))
+        assertFalse(source.contains("BundledNativeComposition"))
         assertFalse(source.contains("me.uwen.orahako.widget"))
         assertTrue(source.contains("NativeComposition.installFromProvider"))
     }

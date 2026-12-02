@@ -3,14 +3,14 @@ import { createMemoryPackageBackend, PluginHost, PluginPackageStore } from "@ora
 import { composeBundles } from "@orahako/sdk"
 import { platformModules } from "../../../../app/composition/platform-modules"
 import { platformPlugins } from "../../../../app/composition/plugins"
-import { createOfficialCompositionSource } from "../../../../app/composition/source"
+import { createDefaultCompositionSource } from "../../../../app/composition/source"
 import { platformBundle } from "../src"
 
-const officialCompositionSource = createOfficialCompositionSource({ deployment: "native" })
-const appVersion = officialCompositionSource.appVersion
-const marketUrl = officialCompositionSource.composition.market?.indexUrl ?? ""
-const officialEntries = new Map(
-  officialCompositionSource.composition.plugins.map(({ id, config }) => [id, config])
+const defaultCompositionSource = createDefaultCompositionSource({ deployment: "native" })
+const appVersion = defaultCompositionSource.appVersion
+const marketUrl = defaultCompositionSource.composition.market?.indexUrl ?? ""
+const defaultEntries = new Map(
+  defaultCompositionSource.composition.plugins.map(({ id, config }) => [id, config])
 )
 const composition = composeBundles(
   "test.nonacademic",
@@ -19,7 +19,7 @@ const composition = composeBundles(
     {
       id: "test.deployment",
       defaults: { landing: "me" },
-      plugins: platformBundle.plugins.map(({ id }) => ({ id, config: officialEntries.get(id) })),
+      plugins: platformBundle.plugins.map(({ id }) => ({ id, config: defaultEntries.get(id) })),
     },
   ]
 )

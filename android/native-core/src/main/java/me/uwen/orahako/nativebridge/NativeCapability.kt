@@ -6,7 +6,7 @@ package me.uwen.orahako.nativebridge
  * The generic registry knows nothing about the app's business logic: it
  * validates the declared dependency graph, builds bindings on demand, and
  * routes method invocations. Concrete capabilities and their factories live in
- * the official composition package.
+ * the default composition package.
  */
 typealias NativeCapabilityFactory = (NativeCapabilityHost, Map<String, Any?>) -> NativeCapability
 
@@ -42,7 +42,7 @@ interface NativeCapabilityInitializer {
  * Re-applies the capability's persisted desired state after a reboot, an app
  * update or a clock change. Implemented by capabilities that own OS-level
  * schedules (alarms, periodic work); the generic reconciler receiver calls it
- * through the official composition.
+ * through the default composition.
  */
 interface NativeCapabilityReconciler {
     fun reconcile()

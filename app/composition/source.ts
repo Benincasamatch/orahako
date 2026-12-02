@@ -3,7 +3,7 @@ import { platformBundle } from "@orahako/bundle-platform"
 import { ysuBundle } from "@orahako/bundle-ysu"
 import { composeBundles, type CompositionLayer, type CompositionSource } from "@orahako/sdk"
 import { appIdentity } from "./identity"
-import { createOfficialPlugins } from "./plugins"
+import { createDefaultPlugins } from "./plugins"
 
 const appVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"
 const appBuild = process.env.NEXT_PUBLIC_APP_BUILD ?? "dev"
@@ -24,12 +24,12 @@ export function resolveDeploymentTarget(
   return configured === EDGEONE_PWA_DEPLOYMENT ? EDGEONE_PWA_DEPLOYMENT : "native"
 }
 
-export interface OfficialCompositionOptions {
+export interface DefaultCompositionOptions {
   readonly deployment?: DeploymentTarget
 }
 
 const deployment: CompositionLayer = {
-  id: "orahako.official.deployment",
+  id: "orahako.default.deployment",
   plugins: [
     { id: "orahako.runtime.installer", config: { marketUrl, appVersion } },
     { id: "orahako.runtime.router", config: { basePath } },
@@ -101,7 +101,7 @@ const deployment: CompositionLayer = {
 }
 
 const edgeonePwaLayer: CompositionLayer = {
-  id: "orahako.official.edgeone-pwa",
+  id: "orahako.default.edgeone-pwa",
   plugins: [
     {
       insert: [{ id: "orahako.activation", config: { required: true } }],
@@ -109,8 +109,8 @@ const edgeonePwaLayer: CompositionLayer = {
   ],
 }
 
-export function createOfficialCompositionSource(
-  options: OfficialCompositionOptions = {}
+export function createDefaultCompositionSource(
+  options: DefaultCompositionOptions = {}
 ): CompositionSource {
   const deploymentTarget = options.deployment ?? resolveDeploymentTarget()
   const pwa = deploymentTarget === EDGEONE_PWA_DEPLOYMENT
@@ -118,12 +118,12 @@ export function createOfficialCompositionSource(
     appVersion,
     appBuild,
     composition: composeBundles(
-      "orahako.official",
+      "orahako.default",
       [platformBundle, academicBundle, ysuBundle],
       pwa ? [deployment, edgeonePwaLayer] : [deployment]
     ),
-    plugins: createOfficialPlugins({ activation: pwa }),
+    plugins: createDefaultPlugins({ activation: pwa }),
   }
 }
 
-export const officialCompositionSource = createOfficialCompositionSource()
+export const defaultCompositionSource = createDefaultCompositionSource()

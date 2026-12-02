@@ -16,7 +16,7 @@ class NativeWidgetDeclarationsTest {
     )
 
     @Test
-    fun genericHostWorksWithoutOfficialWidgetCompanions() {
+    fun genericHostWorksWithoutDefaultWidgetCompanions() {
         NativeWidgetDeclarations.activate(emptyList())
 
         assertTrue(NativeWidgetDeclarations.snapshot().isEmpty())

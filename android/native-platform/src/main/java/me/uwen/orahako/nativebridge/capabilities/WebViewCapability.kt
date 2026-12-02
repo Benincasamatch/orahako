@@ -25,7 +25,7 @@ import me.uwen.orahako.nativebridge.readPackageInfo
 /**
  * WebView version advisory and safe-area inset correction.
  *
- * The advisory link and version thresholds are official composition choices;
+ * The advisory link and version thresholds are default composition choices;
  * only generic WebView mechanics live here.
  */
 class WebViewCapability(

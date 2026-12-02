@@ -1,7 +1,7 @@
-// Auditable native module composition for the official Android build.
+// Auditable native module composition for the default Android build.
 //
 // `:native-core` is the generic bridge and capability registry; it never lists
-// an official capability. `:native-official` is one composition provider that
+// a bundled capability. `:native-composition` is the composition provider that
 // binds the factories of the companion modules selected below and registers the
 // process-wide background adapters.
 //
@@ -16,17 +16,17 @@
 //   :native-widgets-schedule  schedule/tomorrow companions (`widgets.schedule`)
 //   :native-widgets-exam      exam companions (`widgets.exam`)
 //
-// A build can include `:native-widgets` without either official widget
+// A build can include `:native-widgets` without either default widget
 // companion. The optional companions listed in
 // `orahakoNativeWidgetCompositionModules` contribute their factories through the
-// generated composition module list; the generic host is part of the official
+// generated composition module list; the generic host is part of the default
 // provider.
 
-def orahakoNativeCompositionProviderModule = ':native-official'
+def orahakoNativeCompositionProviderModule = ':native-composition'
 def orahakoNativeCompositionProviderClass =
-    'me.uwen.orahako.nativebridge.official.OfficialNativeComposition'
+    'me.uwen.orahako.nativebridge.composition.BundledNativeComposition'
 
-def orahakoOfficialNativeCompanions = [
+def orahakoNativeCompanions = [
     ':native-platform',
     ':native-academic',
     ':native-widgets',
@@ -61,18 +61,18 @@ if (!orahakoNativeCompositionProviderClass?.trim()) {
         'nativeComposition.gradle must name a native composition provider class'
     )
 }
-if (orahakoOfficialNativeCompanions.isEmpty()) {
+if (orahakoNativeCompanions.isEmpty()) {
     throw new GradleException(
-        'nativeComposition.gradle must select at least one official native companion module'
+        'nativeComposition.gradle must select at least one native companion module'
     )
 }
 if (!orahakoDeepLinkScheme?.trim()) {
     throw new GradleException('nativeComposition.gradle must select a deep-link scheme')
 }
 orahakoNativeWidgetCompositionModules.each { modulePath, className ->
-    if (!(modulePath in orahakoOfficialNativeCompanions)) {
+    if (!(modulePath in orahakoNativeCompanions)) {
         throw new GradleException(
-            "Widget composition module $modulePath must be part of orahakoOfficialNativeCompanions"
+            "Widget composition module $modulePath must be part of orahakoNativeCompanions"
         )
     }
     if (!className?.trim()) {
@@ -82,11 +82,11 @@ orahakoNativeWidgetCompositionModules.each { modulePath, className ->
 
 include ':native-core'
 include orahakoNativeCompositionProviderModule
-orahakoOfficialNativeCompanions.each { include it }
+orahakoNativeCompanions.each { include it }
 
 gradle.ext.orahakoNativeCompositionProviderModule = orahakoNativeCompositionProviderModule
 gradle.ext.orahakoNativeCompositionProviderClass = orahakoNativeCompositionProviderClass
-gradle.ext.orahakoOfficialNativeCompanions = orahakoOfficialNativeCompanions
+gradle.ext.orahakoNativeCompanions = orahakoNativeCompanions
 gradle.ext.orahakoNativeWidgetCompositionModules = orahakoNativeWidgetCompositionModules
 gradle.ext.orahakoDeepLinkScheme = orahakoDeepLinkScheme
 gradle.ext.orahakoDeepLinkHosts = orahakoDeepLinkHosts

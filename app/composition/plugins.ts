@@ -71,7 +71,7 @@ export const platformPlugins = [
   networkActivityPlugin,
 ] satisfies readonly AnyDefinedPlugin[]
 
-export const officialPlugins = [
+export const defaultPlugins = [
   ...platformPlugins,
   ...academicRuntimePlugins,
   authUiPlugin,
@@ -95,13 +95,13 @@ export const officialPlugins = [
   ysuProviderPlugin,
 ] satisfies readonly AnyDefinedPlugin[]
 
-export interface OfficialPluginOptions {
+export interface DefaultPluginOptions {
   /** EdgeOne PWA deployments are the only composition that installs activation. */
   readonly activation?: boolean
 }
 
-export function createOfficialPlugins(
-  options: OfficialPluginOptions = {}
+export function createDefaultPlugins(
+  options: DefaultPluginOptions = {}
 ): readonly AnyDefinedPlugin[] {
-  return options.activation ? [...officialPlugins, activationPlugin] : officialPlugins
+  return options.activation ? [...defaultPlugins, activationPlugin] : defaultPlugins
 }

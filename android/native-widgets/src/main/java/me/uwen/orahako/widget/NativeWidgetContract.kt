@@ -34,7 +34,7 @@ fun interface NativeWidgetRenderer {
 
 /**
  * One home-screen widget declared by a companion capability. Widget ids are
- * open strings; the generic host never switches on official ids.
+ * open strings; the generic host never switches on default ids.
  */
 data class NativeWidgetDeclaration(
     val id: String,

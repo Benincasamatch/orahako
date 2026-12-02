@@ -1,4 +1,4 @@
-package me.uwen.orahako.nativebridge.official
+package me.uwen.orahako.nativebridge.composition
 
 import me.uwen.orahako.nativebridge.NativeCapability
 import me.uwen.orahako.nativebridge.NativeCapabilityCompositionException
@@ -25,13 +25,13 @@ import me.uwen.orahako.widget.NativeWidgetDeclarations
 import me.uwen.orahako.widget.WidgetsCapability
 
 /**
- * Build-time native choices of the official application.
+ * Build-time native choices bundled into the Android application.
  *
  * Every capability registered here is a generic OS primitive — no school- or
  * provider-specific Kotlin companion is required. Background tasks run
  * plugin-supplied JavaScript inside QuickJS via `background.tasks@1`.
  */
-object OfficialNativeComposition : NativeCapabilityFactories, NativeCompositionProvider {
+object BundledNativeComposition : NativeCapabilityFactories, NativeCompositionProvider {
 
     private val baseFactories: Map<String, NativeCapabilityFactory> = linkedMapOf(
         FilesCapability.ID to { host, config -> FilesCapability(host, config) },

@@ -9,7 +9,7 @@ import me.uwen.orahako.nativebridge.NativeComposition
  * Installs the build-selected composition before the bridge is created and
  * before WorkManager can run scheduled work in a fresh process. The composition
  * provider class comes from generated build configuration, so the app source
- * never imports an official or school-specific composition; a missing or empty
+ * never imports a default or school-specific composition; a missing or empty
  * provider fails loudly.
  */
 class OrahakoApplication : Application() {

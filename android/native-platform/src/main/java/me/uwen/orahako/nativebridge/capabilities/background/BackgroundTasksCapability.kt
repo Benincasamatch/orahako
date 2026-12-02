@@ -13,7 +13,7 @@ import org.json.JSONObject
 /**
  * Generic QuickJS-backed periodic background task capability (`background.tasks@1`).
  *
- * Any official or community plugin can register a self-contained JS background
+ * Any built-in or external plugin can register a self-contained JS background
  * script and schedule periodic/one-shot WorkManager runs with isolated per-plugin
  * storage, HTTP, and local notifications — without adding Kotlin code.
  */

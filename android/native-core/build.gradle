@@ -1,6 +1,6 @@
 // Generic native bridge: capability contract, registry, host interfaces,
 // companion config parsing, the mounted Capacitor plugin and the reconciler
-// receiver. This module never names an official capability.
+// receiver. This module never names a default capability.
 
 apply plugin: 'com.android.library'
 apply plugin: 'org.jetbrains.kotlin.android'

@@ -14,7 +14,7 @@
 > [!NOTE]
 > 本项目处于 **0.x 开发者预览阶段**。API v1、清单格式、Slot、Provider 与运行时行为可能发生不兼容变更；插件作者应约束 `apiVersion` 与 `minAppVersion`。
 
-内核只负责组合、ZIP / Cordis 生命周期、恢复和通用 Native bridge；通用应用服务、可选教务运行时、燕大 Provider 与官方界面都由可替换插件提供。
+内核只负责组合、ZIP / Cordis 生命周期、恢复和通用 Native bridge；通用应用服务、可选教务运行时、燕大 Provider 与默认界面都由可替换插件提供。
 
 ## 架构速览
 
@@ -24,7 +24,7 @@ API v1 将通用契约与内核、运行时服务、教务能力、客户端 UI�
 
 ## 功能与安装
 
-官方 composition 可提供成绩与 GPA、日程、考试与补考、学生信息、培养方案、评教、校园服务、通知、桌面小组件和扩展 Shell。功能是否出现由当前 Provider 的能力切片与 `supportedPlugins` 决定；教务运行时是可选组合。
+默认 composition 可提供成绩与 GPA、日程、考试与补考、学生信息、培养方案、评教、校园服务、通知、桌面小组件和扩展 Shell。功能是否出现由当前 Provider 的能力切片与 `supportedPlugins` 决定；教务运行时是可选组合。
 
 从 [GitHub Releases](https://github.com/Youwenqwq/orahako/releases) 下载最新 APK。Web 端是同一代码库的静态导出 PWA；原生端通过 Capacitor 打包，支持 OTA 热更新与外壳版本检测。应用内插件管理器可以安装市场包或可信来源的本地 ZIP。插件与应用同权，可访问凭据、会话、网络与 Native 能力，请只安装可信来源。
 
@@ -32,7 +32,7 @@ API v1 将通用契约与内核、运行时服务、教务能力、客户端 UI�
 
 ### 数据与兼容性
 
-原生端直接访问学校系统；Web 端经同源 EdgeOne 边缘函数按域名白名单转发。官方插件不提供集中存储教务数据的业务后端。Android 的教务凭据使用系统安全存储；Web 没有同等安全存储保证。
+原生端直接访问学校系统；Web 端经同源 EdgeOne 边缘函数按域名白名单转发。内置插件不提供集中存储教务数据的业务后端。Android 的教务凭据使用系统安全存储；Web 没有同等安全存储保证。
 
 Android 要求 8.0（API 26）及以上，系统 WebView 至少为 Chromium 111；Web 端要求 Chromium 内核高于 119。
 
@@ -71,7 +71,7 @@ pnpm run release
 
 ## 相关项目与协议
 
-- [orahako-official-plugins](https://github.com/Youwenqwq/orahako-official-plugins) — 官方外部插件源码仓库
+- [orahako-plugins](https://github.com/Youwenqwq/orahako-plugins) — 外部插件源码仓库
 - [orahako-community/plugin-registry](https://github.com/orahako-community/plugin-registry) — 社区插件市场索引与 ZIP 分发仓库
 - [ysu-sdk](https://github.com/Youwenqwq/ysu-sdk) — 教务系统 SDK
 

@@ -8,7 +8,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 
 /**
- * Platform services exposed to official capability factories. The generic
+ * Platform services exposed to default capability factories. The generic
  * registry never sees this interface: only composition-built capabilities do.
  */
 interface NativeCapabilityHost {

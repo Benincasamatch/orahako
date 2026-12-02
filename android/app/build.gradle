@@ -132,7 +132,7 @@ tasks.register('verifyNativeComposition') {
             )
         }
 
-        def companions = gradle.ext.find('orahakoOfficialNativeCompanions')
+        def companions = gradle.ext.find('orahakoNativeCompanions')
         if (companions == null || companions.isEmpty()) {
             throw new GradleException('No native companion modules are selected')
         }

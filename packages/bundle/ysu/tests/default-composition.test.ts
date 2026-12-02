@@ -3,13 +3,13 @@ import { PLUGIN_API_VERSION, PLATFORM_MODULES } from "@orahako/sdk"
 import { describe, expect, it, vi } from "vitest"
 import { appIdentity } from "../../../../app/composition/identity"
 import { platformModules } from "../../../../app/composition/platform-modules"
-import { createOfficialCompositionSource } from "../../../../app/composition/source"
+import { createDefaultCompositionSource } from "../../../../app/composition/source"
 
-const officialCompositionSource = createOfficialCompositionSource({ deployment: "native" })
-const { composition, plugins } = officialCompositionSource
+const defaultCompositionSource = createDefaultCompositionSource({ deployment: "native" })
+const { composition, plugins } = defaultCompositionSource
 
-describe("official composition", () => {
-  it("stacks platform, academic, and school rows with the official deployment config", () => {
+describe("default composition", () => {
+  it("stacks platform, academic, and school rows with the default deployment config", () => {
     const ids = composition.plugins.map(({ id }) => id)
     expect([...ids].sort()).toEqual(plugins.map(({ manifest }) => manifest.id).sort())
     expect(new Set(ids).size).toBe(ids.length)
@@ -47,27 +47,27 @@ describe("official composition", () => {
     expect(configs.get("orahako.runtime.provider")).toEqual({ defaultSchoolId: "ysu" })
     expect(configs.get("orahako.runtime.installer")).toEqual({
       marketUrl: composition.market?.indexUrl,
-      appVersion: officialCompositionSource.appVersion,
+      appVersion: defaultCompositionSource.appVersion,
     })
     const basePath = process.env.NEXT_PUBLIC_APP_BASE_PATH ?? ""
     expect(configs.get("orahako.runtime.router")).toEqual({ basePath })
     expect(configs.get("orahako.updater")).toMatchObject({
       basePath,
-      currentVersion: officialCompositionSource.appVersion,
+      currentVersion: defaultCompositionSource.appVersion,
       manifestUrl: "https://orahako.welain.com/api/version",
     })
     expect(configs.get("orahako.runtime.navigation")).toEqual({ fallbackHref: "/" })
     expect(configs.get("orahako.analytics")).toEqual({
       endpoint: "https://api.welain.com/ciallo/app",
       appId: "orahako",
-      appVersion: officialCompositionSource.appVersion,
+      appVersion: defaultCompositionSource.appVersion,
     })
     expect(configs.get("orahako.announcement")).toEqual({
       endpoint: "https://orahako.welain.com/api/announcement",
     })
     expect(configs.get("orahako.profile")).toMatchObject({
       appName: appIdentity.name,
-      appVersion: officialCompositionSource.appVersion,
+      appVersion: defaultCompositionSource.appVersion,
       repoUrl: "https://github.com/Youwenqwq/orahako",
     })
     expect(configs.get("orahako.auth-ui")).toEqual({ defaultLanding: "overview" })
@@ -83,7 +83,7 @@ describe("official composition", () => {
   })
 
   it("installs activation only for the EdgeOne PWA deployment", () => {
-    const pwaSource = createOfficialCompositionSource({ deployment: "edgeone-pwa" })
+    const pwaSource = createDefaultCompositionSource({ deployment: "edgeone-pwa" })
     const pwaIds = pwaSource.composition.plugins.map(({ id }) => id)
     expect(pwaIds).toContain("orahako.activation")
     expect(pwaSource.composition.plugins.find(({ id }) => id === "orahako.activation")).toEqual({
@@ -102,7 +102,7 @@ describe("official composition", () => {
 
   it("boots and registers the protected YSU provider", async () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }))
-    const host = new PluginHost(officialCompositionSource, {
+    const host = new PluginHost(defaultCompositionSource, {
       platformModules,
       packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
     })

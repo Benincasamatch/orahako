@@ -1,4 +1,4 @@
-// Official composition provider: binds the enabled capability ids from
+// Native composition provider: binds the enabled capability ids from
 // assets/native-companion.json to the factories of the companion modules
 // selected in nativeComposition.gradle and registers the process-wide
 // background adapters.
@@ -11,10 +11,10 @@
 apply plugin: 'com.android.library'
 apply plugin: 'org.jetbrains.kotlin.android'
 
-def officialCompanions = gradle.ext.find('orahakoOfficialNativeCompanions')
-if (officialCompanions == null || officialCompanions.isEmpty()) {
+def nativeCompanions = gradle.ext.find('orahakoNativeCompanions')
+if (nativeCompanions == null || nativeCompanions.isEmpty()) {
     throw new GradleException(
-        'native-official requires nativeComposition.gradle to select at least one companion module'
+        'native-composition requires nativeComposition.gradle to select at least one companion module'
     )
 }
 def compositionProviderModule = gradle.ext.find('orahakoNativeCompositionProviderModule')
@@ -47,9 +47,9 @@ widgetCompositionModules.each { modulePath, className ->
     if (!name) {
         throw new GradleException("Widget composition module $modulePath must name a class")
     }
-    if (!(modulePath in officialCompanions)) {
+    if (!(modulePath in nativeCompanions)) {
         throw new GradleException(
-            "Widget composition module $modulePath must be one of the official companion modules"
+            "Widget composition module $modulePath must be one of the selected companion modules"
         )
     }
     def relative = name.replace('.', '/')
@@ -67,7 +67,7 @@ widgetCompositionModules.each { modulePath, className ->
 }
 
 android {
-    namespace = "me.uwen.orahako.nativebridge.official"
+    namespace = "me.uwen.orahako.nativebridge.composition"
     compileSdk = rootProject.ext.compileSdkVersion
 
     defaultConfig {
@@ -88,7 +88,7 @@ android {
 
 dependencies {
     api project(':native-core')
-    officialCompanions.each { implementation project(it) }
+    nativeCompanions.each { implementation project(it) }
 
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20250517"

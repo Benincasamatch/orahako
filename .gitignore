@@ -49,17 +49,17 @@
 /android/app/src/main/assets/public/
 
 # Native capability modules: the auditable composition list, the generic core,
-# the official composition and the selected companions.
+# the bundled composition provider and the selected companions.
 !/android/nativeComposition.gradle
 !/android/native-core/
-!/android/native-official/
+!/android/native-composition/
 !/android/native-platform/
 !/android/native-academic/
 !/android/native-widgets/
 !/android/native-widgets-schedule/
 !/android/native-widgets-exam/
 /android/native-core/build/
-/android/native-official/build/
+/android/native-composition/build/
 /android/native-platform/build/
 /android/native-academic/build/
 /android/native-widgets/build/

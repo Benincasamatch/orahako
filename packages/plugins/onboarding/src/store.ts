@@ -20,7 +20,7 @@ export const onboardingDictionary = defineDictionary({
       "仅采集应用版本、屏幕分辨率与设备平台信息，不含个人身份或教务数据，可随时在设置中关闭。",
     agreeAndContinue: "同意并继续",
     marketTitle: "插件市场",
-    marketDesc: "按需安装官方与社区提供的主题、界面（Shell）和校园扩展功能",
+    marketDesc: "按需安装社区提供的主题、界面（Shell）和校园扩展功能",
     marketBenefitThemesTitle: "主题与自定义界面",
     marketBenefitThemesDesc: "自由切换配色风格或完整应用壳，打造个性体验。",
     marketBenefitExtensionsTitle: "按需扩展能力",
