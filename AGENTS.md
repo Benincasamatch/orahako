@@ -51,6 +51,10 @@ scripts/deploy-website.sh                    # 构建 APP_BASE_PATH=/app 并部�
 - **UI 与路由**：不新增 Next.js 业务文件路由，统一走 `ctx.router` / `ctx.navigation`。组件不接触 `ctx`、业务 React Context、`useSyncExternalStore` 或 `useSWR`，全部通过 `ui-renderer` 四份 Props 与 `@orahako/ui-primitives` 协作。具体视觉/交互规范见 [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md)。
 - **HTTP 与 Provider**：HTTP 中间件通过 `ctx.on("http/request" | "http/response")` 注册，会话使用 JS CookieJar；查询源由 `ctx.query` 提供，不在组件内独立请求或维护缓存。
 - **外部 ZIP 与 Android**：外部 ZIP 必须声明 `apiVersion: 1`，ESM 仅允许相对路径与 `PLATFORM_MODULES`；不要提交 `dist/`、插件打包中间产物或 `website/public/app/`。新原生能力需同步 Kotlin 工厂、`native-companion.json`、模块 manifest、composition 白名单与插件清单。
+- **改动与性能纪律**：
+  - 新增缓存、in-flight Promise、定时器或模块级单例时，必须同步在 `reset` / `dispose` / 卸载路径成对清理；崩溃恢复与持久化边界不得为省 I/O 改为异步微任务。
+  - 不为基准脚本或测试在生产代码中新增无真实调用方的 API；写依赖兼容前先核对 `node_modules` 锁定版本类型，0.x 重构契约时直接收紧必填项并删旧别名。
+  - 外置/移除模块或改名后全仓库检索清理残留（含源码、测试与文档）；同包重复 UI 区块及时抽取共享组件；清理疑似冗余逻辑前用单测复核时序意图。
 
 ## 交付与提交前必检红线
 
