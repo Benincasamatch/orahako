@@ -104,14 +104,74 @@ describe("EdgeOne /api/plugins Edge Function", () => {
       ).status
     ).toBe(400)
 
+    expect(
+      (
+        await putPlugins({
+          request: putRequest(JSON.stringify({ ...index, plugins: [null] })),
+          env,
+        })
+      ).status
+    ).toBe(400)
+    expect(
+      (
+        await putPlugins({
+          request: putRequest(JSON.stringify({ ...index, plugins: [{ id: "", versions: [] }] })),
+          env,
+        })
+      ).status
+    ).toBe(400)
+    expect(
+      (
+        await putPlugins({
+          request: putRequest(JSON.stringify({ ...index, plugins: [{ id: "example.plugin" }] })),
+          env,
+        })
+      ).status
+    ).toBe(400)
+
     const oversized = {
       ...index,
-      plugins: [{ id: "example.plugin", description: "字".repeat(256 * 1024) }],
+      plugins: [{ id: "example.plugin", versions: [], description: "字".repeat(256 * 1024) }],
     }
     expect((await putPlugins({ request: putRequest(JSON.stringify(oversized)), env })).status).toBe(
       413
     )
     expect(await kv.get(registryKey)).toBeNull()
+  })
+
+  it("preserves existing KV index on rejected PUT and handles non-Error throws safely", async () => {
+    const kv = createMemoryKv()
+    const env = { STATS_KV: kv, REGISTRY_TOKEN: registryToken }
+
+    expect((await putPlugins({ request: putRequest(JSON.stringify(index)), env })).status).toBe(200)
+    expect(
+      (
+        await putPlugins({
+          request: putRequest(JSON.stringify({ ...index, plugins: [{ id: "broken" }] })),
+          env,
+        })
+      ).status
+    ).toBe(400)
+    expect(await kv.get(registryKey)).toBe(JSON.stringify(index))
+
+    const failingKv = {
+      async get() {
+        throw "kv-down"
+      },
+      async put() {
+        throw null
+      },
+    }
+    const getRes = await getPlugins({ env: { STATS_KV: failingKv } })
+    expect(getRes.status).toBe(500)
+    expect(await getRes.json()).toEqual({ error: "Internal server error" })
+
+    const putRes = await putPlugins({
+      request: putRequest(JSON.stringify(index)),
+      env: { STATS_KV: failingKv, REGISTRY_TOKEN: registryToken },
+    })
+    expect(putRes.status).toBe(500)
+    expect(await putRes.json()).toEqual({ error: "Internal server error" })
   })
 
   it("advertises registry methods and headers", async () => {

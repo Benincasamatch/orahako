@@ -42,6 +42,11 @@ function extractBearerToken(request) {
   return match ? match[1].trim() : '';
 }
 
+function internalErrorResponse(err) {
+  console.error('[api/plugins]', err instanceof Error ? err.message : err);
+  return jsonResponse({ error: 'Internal server error' }, 500);
+}
+
 function validateIndex(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return 'Request body must be a JSON object';
@@ -54,6 +59,18 @@ function validateIndex(body) {
   }
   if (!Array.isArray(body.plugins) || body.plugins.length === 0) {
     return 'plugins must be a non-empty array';
+  }
+  for (let i = 0; i < body.plugins.length; i += 1) {
+    const plugin = body.plugins[i];
+    if (!plugin || typeof plugin !== 'object' || Array.isArray(plugin)) {
+      return `plugins[${i}] must be a JSON object`;
+    }
+    if (typeof plugin.id !== 'string' || plugin.id.trim().length === 0) {
+      return `plugins[${i}].id must be a non-empty string`;
+    }
+    if (!Array.isArray(plugin.versions)) {
+      return `plugins[${i}].versions must be an array`;
+    }
   }
   if (body.bundles !== undefined && !Array.isArray(body.bundles)) {
     return 'bundles must be an array';
@@ -75,7 +92,7 @@ export async function onRequestGet({ env }) {
 
     return new Response(index, { headers: jsonHeaders() });
   } catch (err) {
-    return jsonResponse({ error: err.message }, 500);
+    return internalErrorResponse(err);
   }
 }
 
@@ -128,7 +145,7 @@ export async function onRequestPut({ request, env }) {
       bytes,
     });
   } catch (err) {
-    return jsonResponse({ error: err.message }, 500);
+    return internalErrorResponse(err);
   }
 }
 
