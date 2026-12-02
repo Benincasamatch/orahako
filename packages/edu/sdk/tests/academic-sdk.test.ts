@@ -20,8 +20,6 @@ import {
   supportsPlugin,
   wrapError,
   type Course,
-  type EcardBalance,
-  type EpayRecord,
   type EvaluationTask,
   type Exam,
   type GPAStats,
@@ -138,8 +136,8 @@ describe("SchoolProvider & AcademicSliceMap helpers", () => {
     relogin: async () => true,
   })
 
-  it("exposes all 15 built-in orthogonal slices plus module-augmented slices", async () => {
-    expect(BUILT_IN_ACADEMIC_SLICES).toHaveLength(16)
+  it("exposes all 14 built-in orthogonal slices plus module-augmented slices", async () => {
+    expect(BUILT_IN_ACADEMIC_SLICES).toHaveLength(14)
     expect(hasSlice(provider, "timetable")).toBe(true)
     expect(hasSlice(provider, "exams")).toBe(false)
     expect(hasSlice(provider, "customLibrary")).toBe(true)
@@ -180,10 +178,8 @@ describe("SchoolProvider & AcademicSliceMap helpers", () => {
       grade: Grade,
       gpa: GPAStats,
       student: StudentInfo,
-      evalItem: EvaluationTask,
-      ecard: EcardBalance,
-      fee: EpayRecord
-    ) => ({ lab, exam, makeup, grade, gpa, student, evalItem, ecard, fee })
+      evalItem: EvaluationTask
+    ) => ({ lab, exam, makeup, grade, gpa, student, evalItem })
     expect(typeof checkEntities).toBe("function")
   })
 })

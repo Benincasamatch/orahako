@@ -827,42 +827,6 @@ export interface ProviderDiagnostics {
   ensureMobileAuthorized?(): Promise<void>
 }
 
-export interface EcardBalance {
-  balance: number
-  cardNum: string
-  availableDate: string
-  cardStatusName: string
-  months: string[]
-}
-
-export interface EcardSessionStatus {
-  ready: boolean
-  balance: EcardBalance | null
-}
-
-export interface EpayRecord {
-  id: string
-  payName: string
-  chargeYear: string
-  currencyTypeShow: string
-  amountN: number
-  amount: string
-  payAmount: string
-  refundAmount: string
-  status: string
-  expired: string
-  startTime: string
-  overTime: string
-}
-
-export type EpayRecordStatus = "paid" | "unpaid" | "closed" | "expired" | "unknown"
-
-export interface EpaySessionStatus {
-  ready: boolean
-  records: EpayRecord[]
-  unpaid: EpayRecord[]
-}
-
 export type GradeLetter =
   | "A+"
   | "A"

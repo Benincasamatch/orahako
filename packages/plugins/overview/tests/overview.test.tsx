@@ -277,8 +277,8 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
             isInUse: true,
           }),
         },
-        ecard: {
-          fetchBalance: async () => ({ ready: true, balance: null }),
+        grades: {
+          getGrades: async () => [],
         },
       },
       async initialize() {},
@@ -372,7 +372,7 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
             region: "content",
             defaultVisible: true,
             order: 20,
-            slice: "ecard",
+            slice: "grades",
             dictionary: cardDict,
             store: cardStore,
           },
@@ -408,7 +408,7 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
             region: "content",
             defaultVisible: true,
             order: 30,
-            slice: "epay", // missing on fullProvider!
+            slice: "labor", // missing on fullProvider!
           },
           () => <div>ShouldBeFilteredBySlice</div>
         )

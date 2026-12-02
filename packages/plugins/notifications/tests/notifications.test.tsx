@@ -131,12 +131,11 @@ function createHarness(options?: { isNative?: boolean }) {
       timeZone: "Asia/Shanghai",
       ...(supportedPlugins ? { supportedPlugins } : {}),
       slices: {
-        ecard: {
-          fetchBalance: async () => ({ ready: true, balance: null }),
+        grades: {
+          getGrades: async () => [],
         },
-        epay: {
-          fetchPayments: async () => ({ ready: true, records: [], unpaid: [] }),
-          recordStatus: () => "paid",
+        exams: {
+          getExams: async () => [],
         },
         nativePolling: {
           handlerId,
@@ -220,7 +219,7 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
       name: "Campus A",
       timeZone: "Asia/Shanghai",
       slices: {
-        ecard: { fetchBalance: async () => ({ ready: true, balance: null }) },
+        grades: { getGrades: async () => [] },
       },
       async initialize() {},
       async reset() {},
@@ -236,13 +235,13 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
         {
           id: "feed-alpha",
           pluginId: "feature.alpha",
-          slice: "ecard",
+          slice: "grades",
           toPollingFlag: "pollAlpha",
         },
         {
           id: "feed-beta",
           pluginId: "feature.beta",
-          slice: "epay", // missing slice on provider -> inactive!
+          slice: "exams", // missing slice on provider -> inactive!
           toPollingFlag: (enabled) => ({ pollBetaMain: enabled, pollBetaSub: enabled }),
         },
         {
@@ -287,7 +286,7 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
       apply(ctx) {
         ctx.notifications.registerChannel({
           id: "feed-alpha",
-          slice: "ecard",
+          slice: "grades",
           toPollingFlag: "watchAlpha",
           onDisable: onDisableAlpha,
           onEnable: onEnableAlpha,
@@ -314,7 +313,7 @@ describe("@orahako/plugin-notifications declarative channels & serialized contro
       apply(ctx) {
         ctx.notifications.registerChannel({
           id: "feed-beta",
-          slice: "epay",
+          slice: "exams",
           toPollingFlag: (enabled) => ({ watchBeta: enabled }),
           onDisable: onDisableBeta,
           onEnable: onEnableBeta,

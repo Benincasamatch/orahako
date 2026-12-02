@@ -799,24 +799,6 @@ describe("YSU SchoolProvider 15-slice functional integration", () => {
     const warnings = await provider.slices.trainingPlan!.getAcademicWarnings!()
     expect(warnings[0]).toMatchObject({ warningType: "学分预警", warningLevel: "黄色预警" })
 
-    // Epay status helper
-    expect(
-      provider.slices.epay!.recordStatus({
-        id: "EPAY-1",
-        payName: "学费",
-        chargeYear: "2024",
-        currencyTypeShow: "人民币",
-        amountN: 5000,
-        amount: "5000.00",
-        payAmount: "5000.00",
-        refundAmount: "0.00",
-        status: "1",
-        expired: "0",
-        startTime: "2024-08-20 00:00:00",
-        overTime: "2024-08-25 12:00:00",
-      })
-    ).toBe("paid")
-
     // Labor (LDXT)
     const laborRecords = await provider.slices.labor!.getLaborRecords()
     expect(laborRecords[0]).toMatchObject({ name: "校园清扫", hours: 4 })

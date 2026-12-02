@@ -29,11 +29,7 @@ import type {
   CreditSummary,
   CurrentWeek,
   CurrentWeekQueryOptions,
-  EcardSessionStatus,
   EnrollableActivity,
-  EpayRecord,
-  EpayRecordStatus,
-  EpaySessionStatus,
   EvaluationDetail,
   EvaluationDetailQuery,
   EvaluationScoreInput,
@@ -170,15 +166,6 @@ export interface TrainingPlanSlice {
   getAcademicWarnings?(): Promise<AcademicWarning[]>
 }
 
-export interface EcardSlice {
-  fetchBalance(): Promise<EcardSessionStatus>
-}
-
-export interface EpaySlice {
-  fetchPayments(): Promise<EpaySessionStatus>
-  recordStatus(record: EpayRecord): EpayRecordStatus
-}
-
 export interface LaborSlice {
   getLaborRecords(): Promise<LaborRecord[]>
   getLaborSummary(): Promise<LaborSummary>
@@ -245,8 +232,6 @@ export interface AcademicSliceMap {
   evaluation: EvaluationSlice
   studentProfile: StudentProfileSlice
   trainingPlan: TrainingPlanSlice
-  ecard: EcardSlice
-  epay: EpaySlice
   labor: LaborSlice
   credits: CreditsSlice
   comprehensive: ComprehensiveSlice
@@ -266,8 +251,6 @@ export const BUILT_IN_ACADEMIC_SLICES = [
   "evaluation",
   "studentProfile",
   "trainingPlan",
-  "ecard",
-  "epay",
   "labor",
   "credits",
   "comprehensive",

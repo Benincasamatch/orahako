@@ -37,9 +37,7 @@ import {
   type CreditSummary,
   type CurrentWeek,
   type CurrentWeekQueryOptions,
-  type EcardSlice,
   type EnrollableActivity,
-  type EpaySlice,
   type EvaluationAnswer,
   type EvaluationDetail,
   type EvaluationDetailQuery,
@@ -831,15 +829,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
     },
   }
 
-  const ecardSlice: EcardSlice = {
-    fetchBalance: () => runtime.fetchEcardBalance(),
-  }
-
-  const epaySlice: EpaySlice = {
-    fetchPayments: () => runtime.fetchEpayPayments(),
-    recordStatus: (record) => runtime.epay.toRecordStatus(record),
-  }
-
   const laborSlice: LaborSlice = {
     async getLaborRecords(): Promise<LaborRecord[]> {
       const rows = await runtime.ldxtFetcher.queryLaborRecords()
@@ -1144,8 +1133,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
     evaluation: evaluationSlice,
     studentProfile: studentProfileSlice,
     trainingPlan: trainingPlanSlice,
-    ecard: ecardSlice,
-    epay: epaySlice,
     labor: laborSlice,
     credits: creditsSlice,
     comprehensive: comprehensiveSlice,

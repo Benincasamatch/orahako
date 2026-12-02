@@ -8,15 +8,11 @@ import type { ProviderDiagnostics } from "@orahako/academic-sdk"
 import { createCasAuth, type CasAuthApi } from "./cas-auth"
 import { createYSUContext, type YSUContext, type YSUContextSource } from "./context"
 import { createYsuDiagnostics } from "./diagnostics"
-import { createEcardAccess } from "./ecard-access"
 import { createEmapFetcher, type EmapFetcher } from "./emap-fetcher"
-import { createEpayAccess } from "./epay-access"
 import { createLdxtFetcher, type LdxtFetcher } from "./ldxt-fetcher"
 import { YSUMobileAdapter } from "./mobile-adapter"
 import { createYsuNativePolling, type YsuNativePolling } from "./native-polling"
 import { createCAS, type CASProtocol } from "./protocol/cas"
-import { createECARD, type EcardProtocol, type EcardSessionStatus } from "./protocol/ecard"
-import { createEPAY, type EpayProtocol, type EpaySessionStatus } from "./protocol/epay"
 import { createJWMobile, type JWMobileProtocol } from "./protocol/jwmobile"
 import { createJWXT, type JWXTProtocol } from "./protocol/jwxt"
 import { createLDXT, type LdxtProtocol } from "./protocol/ldxt"
@@ -35,8 +31,6 @@ export interface YSUProviderRuntime {
   readonly ldxt: LdxtProtocol
   readonly scxt: ScxtProtocol
   readonly xgxt: XgxtProtocol
-  readonly epay: EpayProtocol
-  readonly ecard: EcardProtocol
   readonly auth: CasAuthApi
   readonly lifecycle: YSUSessionLifecycle
   readonly emap: EmapFetcher
@@ -46,8 +40,6 @@ export interface YSUProviderRuntime {
   readonly diagnostics: ProviderDiagnostics
   readonly nativePolling: YsuNativePolling
   readonly mobileAdapter: YSUMobileAdapter
-  fetchEcardBalance(): Promise<EcardSessionStatus>
-  fetchEpayPayments(): Promise<EpaySessionStatus>
   readonly relogin: ReloginApi
 }
 
@@ -68,8 +60,6 @@ export function createYSUProviderRuntime(
   const ldxt = createLDXT(ctx, cas)
   const scxt = createSCXT(ctx, cas)
   const xgxt = createXGXT(ctx, cas)
-  const epay = createEPAY(ctx, cas)
-  const ecard = createECARD(ctx, cas)
 
   const auth = createCasAuth(ctx, cas)
   const lifecycle = createSessionLifecycle(ctx, {
@@ -79,8 +69,6 @@ export function createYSUProviderRuntime(
     ldxt,
     scxt,
     xgxt,
-    epay,
-    ecard,
   })
 
   const emap = createEmapFetcher(jwxt, lifecycle.persistJWXTSession, auth.mapCASSessionError)
@@ -96,8 +84,6 @@ export function createYSUProviderRuntime(
     ldxt,
     scxt,
     xgxt,
-    epay,
-    ecard,
     auth,
     lifecycle,
     emap,
@@ -107,8 +93,6 @@ export function createYSUProviderRuntime(
     diagnostics: createYsuDiagnostics(cas, jwxt, mobile),
     nativePolling: createYsuNativePolling(ctx),
     mobileAdapter: new YSUMobileAdapter(mobile, auth.mapCASSessionError),
-    fetchEcardBalance: createEcardAccess(ctx, ecard, auth.mapCASSessionError),
-    fetchEpayPayments: createEpayAccess(ctx, epay, auth.mapCASSessionError),
     relogin: createRelogin(ctx, cas, auth, lifecycle, options.lifecycleGeneration),
   }
 }

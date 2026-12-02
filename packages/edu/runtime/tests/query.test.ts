@@ -592,8 +592,14 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
     const { storage } = createTrackedStorage()
     const ysu = makeProvider("ysu", {
       grades: { getGrades: async () => [SAMPLE_GRADE] },
-      ecard: {
-        fetchBalance: async () => ({ ready: true, balance: null }),
+      labor: {
+        getLaborRecords: async () => [],
+        getLaborSummary: async () => ({
+          studentId: "2024001",
+          totalHours: 0,
+          totalCredits: 0,
+        }),
+        getLaborActivities: async () => [],
       },
     })
 
@@ -645,10 +651,10 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
     unsubGrades()
     expect(rig.query.activity.getSnapshot()).toEqual({ refreshingCount: 0, staleCount: 0 })
 
-    // 3. Non-persisted query ("ecard") without fallback transitions to status: "error"
+    // 3. Non-persisted query ("labor") without fallback transitions to status: "error"
     const ecardSource = rig.query.source({
-      feature: "ecard",
-      slice: "ecard",
+      feature: "labor",
+      slice: "labor",
       fetcher: async () => {
         throw new ProviderError(ProviderErrorCode.NETWORK_ERROR, "Gateway timeout", undefined, 504)
       },

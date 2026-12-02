@@ -4,8 +4,6 @@
 import type { CookieJar } from "@orahako/academic-sdk"
 import type { YSUContext } from "./context"
 import { CASCredential, type CASProtocol } from "./protocol/cas"
-import type { EcardProtocol } from "./protocol/ecard"
-import type { EpayProtocol } from "./protocol/epay"
 import { MobileSession, type JWMobileProtocol } from "./protocol/jwmobile"
 import { JWXTSession, type JWXTProtocol } from "./protocol/jwxt"
 import type { LdxtProtocol } from "./protocol/ldxt"
@@ -25,8 +23,6 @@ export interface YSUSessionProtocols {
   readonly ldxt: LdxtProtocol
   readonly scxt: ScxtProtocol
   readonly xgxt: XgxtProtocol
-  readonly epay: EpayProtocol
-  readonly ecard: EcardProtocol
 }
 
 export interface YSUSessionLifecycle {
@@ -59,7 +55,7 @@ export function createSessionLifecycle(
   protocols: YSUSessionProtocols
 ): YSUSessionLifecycle {
   const { withAuthTransition } = ctx.transition
-  const { cas, jwxt, mobile, ldxt, scxt, xgxt, epay, ecard } = protocols
+  const { cas, jwxt, mobile, ldxt, scxt, xgxt } = protocols
 
   async function initializeSession(): Promise<void> {
     resetDerivedSessions()
@@ -137,8 +133,6 @@ export function createSessionLifecycle(
     ldxt.resetLdxt()
     scxt.resetScxt()
     xgxt.resetXgxt()
-    epay.resetEpay()
-    ecard.resetEcard()
     mobile.resetMobileAuth()
   }
 
