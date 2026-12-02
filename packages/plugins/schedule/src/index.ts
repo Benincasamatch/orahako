@@ -718,9 +718,10 @@ export const schedulePlugin = definePlugin({
         if (!mobile) {
           throw new Error("Mobile sign-in service is unavailable")
         }
-        const coords = await resolveGeolocationCoordinates(native, {
-          required: input.requireLocation === true,
-        })
+        const coords =
+          input.requireLocation === true
+            ? await resolveGeolocationCoordinates(native, { required: true })
+            : { latitude: 0, longitude: 0, accuracy: 0 }
         return mobile.doStudentSign({
           activityId: input.activityId,
           accuracy: input.accuracy ?? coords.accuracy,

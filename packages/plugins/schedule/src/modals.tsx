@@ -7,7 +7,6 @@ import {
   Fingerprint,
   Globe,
   Hash,
-  MapPin,
   Pencil,
   QrCode,
   RotateCcw,
@@ -729,7 +728,6 @@ export function CourseSigninModal({
       const signResult = await mobileBridge.signIn({
         activityId,
         ...(codeValue ? { code: codeValue } : {}),
-        requireLocation: effectiveType === 4,
       })
       if (signResult.signOrder > 0 || signResult.signStatus !== 0) {
         setResult({
@@ -835,7 +833,7 @@ export function CourseSigninModal({
                     </div>
                   )}
 
-                  {effectiveType === 1 && (
+                  {effectiveType !== 2 && effectiveType !== 3 && (
                     <Button
                       type="button"
                       size="lg"
@@ -912,29 +910,6 @@ export function CourseSigninModal({
                           <Hash className="size-4" />
                         )}
                         {t("activity.signinButton")}
-                      </Button>
-                    </div>
-                  )}
-
-                  {effectiveType === 4 && (
-                    <div className="flex flex-col items-center gap-3">
-                      <MapPin className="size-12 text-primary" />
-                      <p className="text-center text-sm text-muted-foreground">
-                        {t("activity.locationSigninDesc")}
-                      </p>
-                      <Button
-                        type="button"
-                        size="lg"
-                        className="w-full gap-2"
-                        onClick={() => void handleSign()}
-                        disabled={signing || countdown <= 0}
-                      >
-                        {signing ? (
-                          <Spinner data-icon="inline-start" />
-                        ) : (
-                          <MapPin className="size-4" />
-                        )}
-                        {t("activity.locationSigninButton")}
                       </Button>
                     </div>
                   )}

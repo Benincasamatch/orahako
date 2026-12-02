@@ -1277,6 +1277,24 @@ describe("computeClassAlarms & ClassReminderAndWidgetController", () => {
       endNode: 2,
     })
     expect(lesson.activityList[0]?.activityId).toBe("ACT-1")
+
+    invoke.mockClear()
+    const defaultSignRes = await injectedPage.mobileBridge.signIn({
+      activityId: "ACT-1",
+    })
+    expect(defaultSignRes.signOrder).toBe(5)
+    expect(invoke).not.toHaveBeenCalledWith(
+      NATIVE_GEOLOCATION_CAPABILITY,
+      expect.anything(),
+      expect.anything()
+    )
+    expect(doStudentSign).toHaveBeenCalledWith({
+      activityId: "ACT-1",
+      latitude: 0,
+      longitude: 0,
+      accuracy: 0,
+    })
+
     const signRes = await injectedPage.mobileBridge.signIn({
       activityId: "ACT-1",
       requireLocation: true,
