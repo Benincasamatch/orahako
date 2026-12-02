@@ -43,19 +43,40 @@ interface Token {
   data?: string
 }
 
+const TABLE_OPEN_RE = /<table(?=[\s>/]|$)/gi
+
+function extractClassAttr(attrText: string): Record<string, string> {
+  const attrs: Record<string, string> = {}
+  const match = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrText)
+  if (match) {
+    attrs.class = decodeEntities(match[1] ?? match[2] ?? match[3] ?? "")
+  }
+  return attrs
+}
+
 function tokenize(html: string): Token[] {
   const tokens: Token[] = []
-  let i = 0
   const n = html.length
+  let i = 0
+  let depth = 0
 
   while (i < n) {
+    if (depth === 0) {
+      TABLE_OPEN_RE.lastIndex = i
+      const match = TABLE_OPEN_RE.exec(html)
+      if (!match) break
+      i = match.index
+    }
+
     const lt = html.indexOf("<", i)
     if (lt === -1) {
-      const text = decodeEntities(html.slice(i))
-      if (text) tokens.push({ type: "text", data: text })
+      if (depth > 0) {
+        const text = decodeEntities(html.slice(i))
+        if (text) tokens.push({ type: "text", data: text })
+      }
       break
     }
-    if (lt > i) {
+    if (lt > i && depth > 0) {
       const text = decodeEntities(html.slice(i, lt))
       if (text) tokens.push({ type: "text", data: text })
     }
@@ -91,22 +112,21 @@ function tokenize(html: string): Token[] {
       gt++
     }
 
+    if (!isEnd && (name === "script" || name === "style")) {
+      const closeTag = `</${name}`
+      const closeIdx = html.toLowerCase().indexOf(closeTag, gt + 1)
+      if (closeIdx === -1) break
+      const closeEnd = html.indexOf(">", closeIdx + closeTag.length)
+      i = closeEnd === -1 ? n : closeEnd + 1
+      continue
+    }
+
     if (isEnd) {
+      if (name === "table" && depth > 0) depth -= 1
       tokens.push({ type: "end", name })
     } else {
-      const attrText = html.slice(j, gt)
-      const attrs: Record<string, string> = {}
-      const attrRe = /([\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|[^\s>]+))?/g
-      let m: RegExpExecArray | null
-      while ((m = attrRe.exec(attrText)) !== null) {
-        const key = m[1]!.toLowerCase()
-        if (key === "/") continue
-        let value = m[2] ?? m[3] ?? ""
-        if (!value && m[0].includes("=")) {
-          value = m[0].slice(m[0].indexOf("=") + 1).trim()
-        }
-        attrs[key] = decodeEntities(value)
-      }
+      if (name === "table") depth += 1
+      const attrs = name === "span" ? extractClassAttr(html.slice(j, gt)) : {}
       tokens.push({ type: "start", name, attrs })
     }
     i = gt + 1

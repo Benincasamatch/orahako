@@ -1178,18 +1178,24 @@ export type FreeRoomsHeaderActionsProps = DerivedComponentProps<
 >
 
 export const FreeRoomsHeaderActions: SlotComponent<FreeRoomsHeaderActionsProps> = (props) => {
-  const { t, useStore, pluginId, refreshBuilding } = props
   const location = props.useLocation()
+  if (!isRouteActive(location, "free-rooms", props.pluginId)) {
+    return null
+  }
+  return <FreeRoomsHeaderActionsInner {...props} />
+}
+
+function FreeRoomsHeaderActionsInner(props: FreeRoomsHeaderActionsProps) {
+  const { t, useStore, refreshBuilding } = props
   const prefs = props.usePrefs()
   const scan = props.useScan()
   const roomsQuery = props.useRooms()
   const selectedRoom = useStore((s) => s.selectedRoom)
 
-  const onPage = isRouteActive(location, "free-rooms", pluginId)
   const hasBuilding = prefs.building !== FILTER_ALL
   const roomsCount = roomsQuery.data?.length ?? 0
 
-  if (!onPage || selectedRoom !== null || !hasBuilding || roomsCount === 0) {
+  if (selectedRoom !== null || !hasBuilding || roomsCount === 0) {
     return null
   }
 

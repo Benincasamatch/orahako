@@ -572,15 +572,22 @@ export function createXGXT(ctx: YSUContext, cas: CasAuthorizer): XgxtProtocol {
     }
   }
 
+  let inflightTerms: Promise<EvaluationTerm[]> | null = null
+
   async function queryEvaluationTerms(): Promise<EvaluationTerm[]> {
-    return runWithReauth(async () => {
+    if (inflightTerms) return inflightTerms
+    const request = runWithReauth(async () => {
       const data = await postController(API_PATHS.cpxnxq, {})
       const rows = isPlainRecord(data) ? data["XNXX"] : null
       if (!Array.isArray(rows)) {
         throw new XgxtProtocolError("getCpxnxq 响应缺少 XNXX 列表")
       }
       return rows.filter(isPlainRecord).map(parseTerm)
+    }).finally(() => {
+      if (inflightTerms === request) inflightTerms = null
     })
+    inflightTerms = request
+    return request
   }
 
   async function resolveTerm(

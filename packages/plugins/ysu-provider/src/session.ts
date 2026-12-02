@@ -100,17 +100,26 @@ export function createSessionLifecycle(
     }
   }
 
+  let lastJwxtSessionJson: string | undefined
+  let lastMobileSessionJson: string | undefined
+
   async function persistJWXTSession(): Promise<void> {
     const session = await JWXTSession.fromJar(jwxt.getJar(), ctx.urls.jwxtCookieDomain)
     if (!session.isEmpty()) {
-      ctx.session.setArtifact(YSU_SESSION_ARTIFACT_JWXT, session.toJSON(), ctx.config.id)
+      const serialized = session.toJSON()
+      if (serialized === lastJwxtSessionJson) return
+      lastJwxtSessionJson = serialized
+      ctx.session.setArtifact(YSU_SESSION_ARTIFACT_JWXT, serialized, ctx.config.id)
     }
   }
 
   async function persistMobileSession(): Promise<void> {
     const session = await MobileSession.fromJar(mobile.getJar(), ctx.urls.jwxtCookieDomain)
     if (!session.isEmpty()) {
-      ctx.session.setArtifact(YSU_SESSION_ARTIFACT_MOBILE, session.toJSON(), ctx.config.id)
+      const serialized = session.toJSON()
+      if (serialized === lastMobileSessionJson) return
+      lastMobileSessionJson = serialized
+      ctx.session.setArtifact(YSU_SESSION_ARTIFACT_MOBILE, serialized, ctx.config.id)
     }
   }
 
@@ -121,6 +130,8 @@ export function createSessionLifecycle(
   }
 
   function resetDerivedSessions(): void {
+    lastJwxtSessionJson = undefined
+    lastMobileSessionJson = undefined
     cas.resetCAS()
     jwxt.resetJWXT()
     ldxt.resetLdxt()

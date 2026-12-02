@@ -294,11 +294,11 @@ export function ScheduleTablet({
             </div>
           )}
 
-          {SCHEDULE_DAYS.flatMap((d) =>
-            periods.map((p) => {
+          {SCHEDULE_DAYS.flatMap((d) => {
+            const cellDate = dateForDay(d)
+            return periods.map((p) => {
               const row = sectionToRow.get(p.section)
               if (!row) return null
-              const cellDate = dateForDay(d)
               return (
                 <div
                   key={`cell-${d}-${p.section}`}
@@ -325,7 +325,7 @@ export function ScheduleTablet({
                 />
               )
             })
-          )}
+          })}
 
           {mergedBlocks.map((block, idx) => {
             if (block.courses.length === 1) {

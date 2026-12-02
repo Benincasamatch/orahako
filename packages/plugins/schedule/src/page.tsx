@@ -2490,8 +2490,20 @@ export type ScheduleHeaderActionsProps = DerivedComponentProps<
 >
 
 export const ScheduleHeaderActions: SlotComponent<ScheduleHeaderActionsProps> = (props) => {
-  const { t, useStore, actions } = props
   const location = props.useLocation()
+  const activeProvider = props.useProvider((snapshot) => snapshot.provider)
+  const onSchedulePage = location.route === "schedule" || location.pluginId === props.pluginId
+  if (
+    !onSchedulePage ||
+    (activeProvider && !supportsPlugin(activeProvider.supportedPlugins, props.pluginId))
+  ) {
+    return null
+  }
+  return <ScheduleHeaderActionsInner {...props} />
+}
+
+function ScheduleHeaderActionsInner(props: ScheduleHeaderActionsProps) {
+  const { t, useStore, actions } = props
   const clockTick = props.useClockTick()
   const patchesState = props.usePatches()
   const patchesHydrated = props.usePatchesHydrated()
@@ -2508,15 +2520,7 @@ export const ScheduleHeaderActions: SlotComponent<ScheduleHeaderActionsProps> = 
   const editScope = useStore((s) => s.editScope)
   const showOriginal = useStore((s) => s.showOriginal)
 
-  const onSchedulePage = location.route === "schedule" || location.pluginId === props.pluginId
   const activeProvider = providerSnap.provider
-  if (
-    !onSchedulePage ||
-    (activeProvider && !supportsPlugin(activeProvider.supportedPlugins, props.pluginId))
-  ) {
-    return null
-  }
-
   const hasAcademicTimetable = Boolean(activeProvider && hasSlice(activeProvider, "timetable"))
   const snapshot = currentWeekQuery.data ?? null
   const rawCalendar = termCalendarQuery.data
@@ -2534,18 +2538,33 @@ export const ScheduleHeaderActions: SlotComponent<ScheduleHeaderActionsProps> = 
   )
   const selectedWeek = weekOverride ?? currentWeek?.week ?? 1
 
-  const effective = computeEffectiveScheduleSnapshot({
-    rawCourses: scheduleQuery.data,
-    calendar: termCalendar,
-    currentWeek: snapshot,
-    requestedSemester: queriedTerm || undefined,
-    providerSnapshot: providerSnap,
-    sessionSnapshot: sessionSnap,
-    patchesState,
-    patchesHydrated,
-    customizationsState,
-    customizationsHydrated,
-  })
+  const effective = useMemo(
+    () =>
+      computeEffectiveScheduleSnapshot({
+        rawCourses: scheduleQuery.data,
+        calendar: termCalendar,
+        currentWeek: snapshot,
+        requestedSemester: queriedTerm || undefined,
+        providerSnapshot: providerSnap,
+        sessionSnapshot: sessionSnap,
+        patchesState,
+        patchesHydrated,
+        customizationsState,
+        customizationsHydrated,
+      }),
+    [
+      customizationsHydrated,
+      customizationsState,
+      patchesHydrated,
+      patchesState,
+      providerSnap,
+      queriedTerm,
+      scheduleQuery.data,
+      sessionSnap,
+      snapshot,
+      termCalendar,
+    ]
+  )
 
   const editing =
     effective.ready && editScope !== null && editScope === effective.scope && !showOriginal

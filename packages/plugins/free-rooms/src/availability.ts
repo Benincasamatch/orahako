@@ -320,6 +320,8 @@ export function computeRoomAvailability(
   }
 }
 
+const ROOM_NAME_COLLATOR = new Intl.Collator("zh-Hans-CN", { numeric: true })
+
 export function sortRoomAvailabilities(
   items: readonly RoomAvailability[],
   favoriteCodes: ReadonlySet<string>
@@ -355,6 +357,6 @@ export function sortRoomAvailabilities(
     const floorB = b.room.floor ?? 999
     if (floorA !== floorB) return floorA - floorB
 
-    return a.room.name.localeCompare(b.room.name, "zh-Hans-CN", { numeric: true })
+    return ROOM_NAME_COLLATOR.compare(a.room.name, b.room.name)
   })
 }

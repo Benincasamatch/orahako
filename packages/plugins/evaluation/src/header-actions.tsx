@@ -61,11 +61,14 @@ export const EvaluationHeaderActions: SlotComponent<EvaluationHeaderActionsProps
   return <EvaluationControls {...props} />
 }
 
+const EMPTY_TYPES: readonly never[] = []
+const EMPTY_TASKS: readonly never[] = []
+
 function EvaluationControls(props: EvaluationHeaderActionsProps) {
   const { t, useTypes, useSelectedType, useTasks, selectType, actions } = props
-  const types = useTypes((query) => query.data ?? [])
+  const types = useTypes((query) => query.data ?? EMPTY_TYPES)
   const selectedType = useSelectedType()
-  const tasks = useTasks((query) => query.data ?? [])
+  const tasks = useTasks((query) => query.data ?? EMPTY_TASKS)
   if (types.length === 0) return null
 
   const selectedTypeName = types.find((type) => type.code === selectedType)?.name

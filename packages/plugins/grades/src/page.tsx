@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown, Dices, Search } from "lucide-react"
 import { toast } from "sonner"
 import type {
@@ -49,7 +49,9 @@ import {
 } from "@orahako/ui-primitives"
 import type { GradesDictionary } from "./dictionary"
 import { GpaSummary } from "./gpa-summary"
-import { GradeGachaModal } from "./grade-gacha"
+const LazyGradeGachaModal = lazy(() =>
+  import("./grade-gacha").then((mod) => ({ default: mod.GradeGachaModal }))
+)
 import {
   ALL_TERM,
   gradeKey,
@@ -962,24 +964,32 @@ export const GradesPage: SlotComponent<GradesPageProps> = (props) => {
         </ResponsiveModalContent>
       </ResponsiveModal>
 
-      <GradeGachaModal
-        open={gachaOpen}
-        pending={gachaPending}
-        gradeScale={gradeScale}
-        onCommit={() => props.commitGachaPending(session.username)}
-        onClose={() => setGachaOpen(false)}
-        performHaptic={props.performHaptic}
-        t={t}
-      />
-      <GradeGachaModal
-        open={playItems !== null}
-        pending={playItems ?? []}
-        gradeScale={gradeScale}
-        isPlay
-        onClose={() => setPlayItems(null)}
-        performHaptic={props.performHaptic}
-        t={t}
-      />
+      {(gachaOpen || playItems !== null) && (
+        <Suspense fallback={null}>
+          {gachaOpen && (
+            <LazyGradeGachaModal
+              open={gachaOpen}
+              pending={gachaPending}
+              gradeScale={gradeScale}
+              onCommit={() => props.commitGachaPending(session.username)}
+              onClose={() => setGachaOpen(false)}
+              performHaptic={props.performHaptic}
+              t={t}
+            />
+          )}
+          {playItems !== null && (
+            <LazyGradeGachaModal
+              open
+              pending={playItems}
+              gradeScale={gradeScale}
+              isPlay
+              onClose={() => setPlayItems(null)}
+              performHaptic={props.performHaptic}
+              t={t}
+            />
+          )}
+        </Suspense>
+      )}
     </div>
   )
 }

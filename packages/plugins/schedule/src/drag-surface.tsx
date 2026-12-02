@@ -229,33 +229,47 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
         }
       }
 
-      const cells = Array.from(grid.querySelectorAll<HTMLElement>("[data-schedule-section]"))
-      const column = cells.filter((cell) => {
+      const cells = grid.querySelectorAll<HTMLElement>("[data-schedule-section]")
+      const column: Array<{ cell: HTMLElement; rect: DOMRect }> = []
+      let matchedDate: string | null = null
+      for (let idx = 0; idx < cells.length; idx++) {
+        const cell = cells[idx]!
+        const cellDate = cell.dataset.scheduleDate ?? ""
+        if (matchedDate !== null && cellDate !== matchedDate) continue
         const r = cell.getBoundingClientRect()
-        return g.x >= r.left && g.x < r.right
-      })
+        if (g.x >= r.left && g.x < r.right) {
+          matchedDate = cellDate
+          column.push({ cell, rect: r })
+        }
+      }
       if (column.length && withinY) {
-        const nearest = column.reduce((a, b) => {
-          const ar = a.getBoundingClientRect()
-          const br = b.getBoundingClientRect()
-          const distance = (r: DOMRect) =>
-            g.y < r.top ? r.top - g.y : g.y > r.bottom ? g.y - r.bottom : 0
-          return distance(ar) <= distance(br) ? a : b
-        })
+        const distance = (r: DOMRect) =>
+          g.y < r.top ? r.top - g.y : g.y > r.bottom ? g.y - r.bottom : 0
+        let nearestEntry = column[0]!
+        let nearestDist = distance(nearestEntry.rect)
+        for (let idx = 1; idx < column.length; idx++) {
+          const entry = column[idx]!
+          const dist = distance(entry.rect)
+          if (dist < nearestDist) {
+            nearestDist = dist
+            nearestEntry = entry
+          }
+        }
+        const nearest = nearestEntry.cell
         const date = nearest.dataset.scheduleDate ?? ""
         const start = g.selection.kind === "day" ? 1 : Number(nearest.dataset.scheduleSection)
         const course = g.selection.courses[0]
-        const lastColumnCell = column[column.length - 1]
+        const lastColumnCell = column[column.length - 1]?.cell
         const end =
           g.selection.kind === "day"
             ? Number(lastColumnCell?.dataset.scheduleSection ?? 0)
             : start + (course ? course.endSection - course.startSection : 0)
-        const first = g.selection.kind === "day" ? (column[0] ?? nearest) : nearest
-        const last = column.find((cell) => Number(cell.dataset.scheduleSection) === end)
+        const firstEntry = g.selection.kind === "day" ? (column[0] ?? nearestEntry) : nearestEntry
+        const lastEntry = column.find((entry) => Number(entry.cell.dataset.scheduleSection) === end)
         const sourceNoop =
           date === g.selection.date &&
           (g.selection.kind === "day" || start === course?.startSection)
-        const sections = new Set(column.map((cell) => Number(cell.dataset.scheduleSection)))
+        const sections = new Set(column.map((entry) => Number(entry.cell.dataset.scheduleSection)))
         const spans =
           g.selection.kind === "day"
             ? g.selection.courses.map((item) => [item.startSection, item.endSection] as const)
@@ -266,13 +280,13 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
           }
           return true
         })
-        const valid = Boolean(date) && Boolean(last) && complete && !sourceNoop
+        const valid = Boolean(date) && Boolean(lastEntry) && complete && !sourceNoop
         if (valid) {
           destination = { selection: g.selection, targetDate: date, targetStartSection: start }
         }
         if (preview.current) {
-          const a = first.getBoundingClientRect()
-          const b = (last ?? first).getBoundingClientRect()
+          const a = firstEntry.rect
+          const b = (lastEntry ?? firstEntry).rect
           Object.assign(preview.current.style, {
             display: "block",
             left: `${a.left}px`,

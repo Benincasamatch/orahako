@@ -279,6 +279,33 @@ export class BuildingScheduleScanner {
 
     let cursor = 0
     let firstError: string | null = null
+    let lastProgressPublishAt = Date.now()
+    let progressTimer: ReturnType<typeof setTimeout> | null = null
+
+    const clearProgressTimer = () => {
+      if (progressTimer !== null) {
+        clearTimeout(progressTimer)
+        progressTimer = null
+      }
+    }
+
+    const scheduleScanningPublish = () => {
+      const now = Date.now()
+      const elapsed = now - lastProgressPublishAt
+      if (elapsed >= 120) {
+        clearProgressTimer()
+        lastProgressPublishAt = now
+        publish("scanning", null, null)
+        return
+      }
+      if (progressTimer === null) {
+        progressTimer = setTimeout(() => {
+          progressTimer = null
+          lastProgressPublishAt = Date.now()
+          publish("scanning", null, null)
+        }, 120 - elapsed)
+      }
+    }
 
     const runWorker = async (): Promise<void> => {
       while (!this.disposed && currentGen === this.generation) {
@@ -299,12 +326,13 @@ export class BuildingScheduleScanner {
           }
         }
         loaded += 1
-        publish("scanning", null, null)
+        scheduleScanningPublish()
       }
     }
 
     const workerCount = Math.min(concurrency, toFetch.length)
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
+    clearProgressTimer()
     if (this.disposed || currentGen !== this.generation) return
     if (this.activity === activity) this.activity = null
 

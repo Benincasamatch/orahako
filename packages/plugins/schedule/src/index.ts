@@ -599,17 +599,27 @@ export const schedulePlugin = definePlugin({
       ])
     })
 
+    let basePublishScheduled = false
+    const schedulePublishBaseSchedule = () => {
+      if (basePublishScheduled || disposed) return
+      basePublishScheduled = true
+      queueMicrotask(() => {
+        basePublishScheduled = false
+        if (!disposed) publishBaseSchedule()
+      })
+    }
+
     const baseSubscriptions = [
-      defaultScheduleSource.subscribe(publishBaseSchedule),
-      defaultCurrentWeekSource.subscribe(publishBaseSchedule),
-      defaultTermCalendarSource.subscribe(publishBaseSchedule),
-      periodsSource.subscribe(publishBaseSchedule),
-      patchesStore.source.subscribe(publishBaseSchedule),
-      patchesStore.hydrated.subscribe(publishBaseSchedule),
-      customizationsStore.source.subscribe(publishBaseSchedule),
-      customizationsStore.hydrated.subscribe(publishBaseSchedule),
-      providerStateSource.subscribe(publishBaseSchedule),
-      sessionStateSource.subscribe(publishBaseSchedule),
+      defaultScheduleSource.subscribe(schedulePublishBaseSchedule),
+      defaultCurrentWeekSource.subscribe(schedulePublishBaseSchedule),
+      defaultTermCalendarSource.subscribe(schedulePublishBaseSchedule),
+      periodsSource.subscribe(schedulePublishBaseSchedule),
+      patchesStore.source.subscribe(schedulePublishBaseSchedule),
+      patchesStore.hydrated.subscribe(schedulePublishBaseSchedule),
+      customizationsStore.source.subscribe(schedulePublishBaseSchedule),
+      customizationsStore.hydrated.subscribe(schedulePublishBaseSchedule),
+      providerStateSource.subscribe(schedulePublishBaseSchedule),
+      sessionStateSource.subscribe(schedulePublishBaseSchedule),
     ]
     publishBaseSchedule()
 
