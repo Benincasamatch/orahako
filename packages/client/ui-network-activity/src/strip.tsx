@@ -158,13 +158,14 @@ function monotonicNow(): number {
   return typeof performance === "undefined" ? Date.now() : performance.now()
 }
 
-/** Byte progress for single-request tasks, request count for batches. */
+/** Byte progress for single-request tasks, request count for batches, plain label for indeterminate single tasks. */
 function taskLabel(t: Translator<NetworkActivityDictionary>, task: NetworkTask): string {
   const percent =
     task.byteTotal !== undefined && task.byteTotal > 0 && task.received !== undefined
       ? Math.min(100, Math.round((task.received / task.byteTotal) * 100))
       : undefined
   if (percent !== undefined) return t("taskBytes", { label: task.label, percent })
+  if (task.total <= 1) return task.label
   const done = task.done + task.failed
   return t("taskCount", { label: task.label, done, total: task.total })
 }
@@ -194,12 +195,13 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   const hasActive = snapshot.active.length > 0
   const tasks = snapshot.tasks
   const hasTasks = tasks.length > 0
-  const needsTick = (hasActive || hasTasks) && (density !== "compact" || showTiming)
+  const isBusy = hasActive || hasTasks
+  const needsTick = isBusy && (density !== "compact" || showTiming)
   const [now, setNow] = useState(monotonicNow)
   const [summaryVisible, setSummaryVisible] = useState(false)
   const [compactDoneVisible, setCompactDoneVisible] = useState(false)
   const [compactDoneKey, setCompactDoneKey] = useState(0)
-  const wasActive = useRef(false)
+  const wasBusy = useRef(false)
   const session = snapshot.session
   const lastOutcome = snapshot.history[snapshot.history.length - 1]?.outcome
   const compactCompletedOk = lastOutcome === "ok"
@@ -212,14 +214,14 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   }, [needsTick])
 
   useEffect(() => {
-    if (hasActive) {
-      wasActive.current = true
+    if (isBusy) {
+      wasBusy.current = true
       setSummaryVisible(false)
       setCompactDoneVisible(false)
       return
     }
-    if (!wasActive.current) return
-    wasActive.current = false
+    if (!wasBusy.current) return
+    wasBusy.current = false
     setSummaryVisible(true)
     const summaryTimer = setTimeout(() => setSummaryVisible(false), SUMMARY_VISIBLE_MS)
 
@@ -234,9 +236,9 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
       clearTimeout(summaryTimer)
       if (compactTimer !== undefined) clearTimeout(compactTimer)
     }
-  }, [hasActive, density, showCompletionCheck, compactCompletedOk])
+  }, [isBusy, density, showCompletionCheck, compactCompletedOk])
 
-  const showSummary = !hasActive && summaryVisible && session !== null && session.count > 0
+  const showSummary = !isBusy && summaryVisible && session !== null && session.count > 0
 
   if (density === "compact") {
     if (hasTasks) {

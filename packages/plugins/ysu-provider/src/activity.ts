@@ -24,7 +24,11 @@ function labelJwapp(path: string): string | undefined {
   if (path.includes("/wdkb/modules/xskcb/")) return "networkActivity.ysu.schedule"
   if (path.includes("/syxkjg/")) return "networkActivity.ysu.labSchedule"
   if (path.includes("/xsjbxxgl/")) return "networkActivity.ysu.studentInfo"
-  if (path.includes("/xsfacx/") || path.includes("/jwpubapp/modules/pyfa/")) {
+  if (
+    path.includes("/xsfacx/") ||
+    path.includes("/jwpubapp/modules/pyfa/") ||
+    path.includes("/xywccx/")
+  ) {
     return "networkActivity.ysu.trainingPlan"
   }
   if (path.includes("/xyyj/")) return "networkActivity.ysu.academicWarning"

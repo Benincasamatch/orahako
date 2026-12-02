@@ -7,7 +7,12 @@ import {
   type AcademicWarning,
   type TrainingPlan,
 } from "@orahako/academic-sdk"
-import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
+import {
+  definePlugin,
+  PLUGIN_API_VERSION,
+  type NetworkTaskHandle,
+  type PluginManifest,
+} from "@orahako/sdk"
 import { trainingPlanDictionary, type TrainingPlanDictionary } from "./dictionary"
 import {
   TrainingPlanPage,
@@ -35,16 +40,17 @@ const trainingPlanManifest: PluginManifest = {
   kind: "feature",
   entry: "index.js",
   description: "学业完成情况、重新计算与个人培养方案课程列表",
-  inject: ["ui", "i18n", "provider", "session", "query"],
+  inject: ["ui", "i18n", "provider", "session", "query", "http"],
 }
 
 export const trainingPlanPlugin = definePlugin({
   manifest: trainingPlanManifest,
-  inject: ["ui", "i18n", "provider", "session", "query"] as const,
+  inject: ["ui", "i18n", "provider", "session", "query", "http"] as const,
   apply(ctx) {
-    const { ui, i18n, provider, session, query } = ctx
+    const { ui, i18n, provider, session, query, http } = ctx
     i18n.register(trainingPlanDictionary)
     let disposed = false
+    let activeRecalcTask: NetworkTaskHandle | null = null
 
     query.registerPolicy("training-plan", { ttl: DEFAULT_TTL_MS, persist: true })
     query.registerPolicy("academic-completion", { ttl: DEFAULT_TTL_MS, persist: true })
@@ -98,12 +104,31 @@ export const trainingPlanPlugin = definePlugin({
       if (!slice.recalculateAcademicCompletion) {
         throw new Error("Academic completion recalculation is unavailable")
       }
-      const updated = await slice.recalculateAcademicCompletion()
-      query.invalidate({ feature: "academic-completion" })
-      query.invalidate({ feature: "academic-warnings" })
-      query.invalidate({ feature: "training-plan" })
-      await completionSource.getSnapshot().refresh()
-      return updated
+      // Recalculation polls the backend periodically; tracking it as a single
+      // network activity task keeps the top-bar indicator steady across poll gaps.
+      const task = http.activity.beginTask({
+        label: i18n.translate(
+          TRAINING_PLAN_PLUGIN_ID,
+          "academic.recalculatingTask",
+          i18n.locale.getSnapshot()
+        ),
+        total: 1,
+      })
+      activeRecalcTask = task
+      try {
+        const updated = await slice.recalculateAcademicCompletion()
+        query.invalidate({ feature: "academic-completion" })
+        query.invalidate({ feature: "academic-warnings" })
+        query.invalidate({ feature: "training-plan" })
+        await completionSource.getSnapshot().refresh()
+        task.report("ok")
+        return updated
+      } catch (err) {
+        task.report("error")
+        throw err
+      } finally {
+        if (activeRecalcTask === task) activeRecalcTask = null
+      }
     }
 
     ui.registerPage(
@@ -141,6 +166,8 @@ export const trainingPlanPlugin = definePlugin({
 
     ctx.effect(() => () => {
       disposed = true
+      activeRecalcTask?.cancel()
+      activeRecalcTask = null
     })
   },
 })

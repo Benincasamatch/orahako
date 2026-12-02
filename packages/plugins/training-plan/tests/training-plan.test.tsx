@@ -370,7 +370,14 @@ describe("@orahako/plugin-training-plan", () => {
       lastCalculatedAt: "2026-11-18T08:30:00",
     }
 
+    const http = new StatelessHttpService()
+    let tasksDuringRecalc: readonly { readonly label: string; readonly total: number }[] = []
+
     const recalculateSpy = vi.fn(async (): Promise<AcademicCompletion> => {
+      tasksDuringRecalc = http.activity.getSnapshot().tasks.map(({ label, total }) => ({
+        label,
+        total,
+      }))
       completionState = {
         ...completionState,
         completed: "160",
@@ -453,7 +460,7 @@ describe("@orahako/plugin-training-plan", () => {
         secure: createMemoryStorage(),
       })
     )
-    runtime.context.set("http", new StatelessHttpService())
+    runtime.context.set("http", http)
 
     for (const plugin of [
       slotRegistryPlugin,
@@ -551,6 +558,8 @@ describe("@orahako/plugin-training-plan", () => {
       expect(dom.container.textContent).toContain("100.0")
       expect(dom.container.textContent).toContain("已通过")
     })
+    expect(tasksDuringRecalc).toEqual([{ label: "重新计算培养方案", total: 1 }])
+    expect(http.activity.getSnapshot().tasks).toEqual([])
     expect(invalidatedFeatures).toEqual(
       expect.arrayContaining(["academic-completion", "academic-warnings", "training-plan"])
     )

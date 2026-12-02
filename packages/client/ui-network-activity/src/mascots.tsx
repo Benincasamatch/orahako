@@ -108,7 +108,7 @@ export type ActivityMascotsProps = DerivedComponentProps<
   ActivityMascotsInject
 >
 
-/** Decorative loading companions: count follows the number of active requests. */
+/** Decorative loading companions: count follows active requests and open tasks. */
 export const ActivityMascots: SlotComponent<ActivityMascotsProps> = (props) => {
   const { useStore, useActivity, useLocation } = props
   const location = useLocation()
@@ -116,7 +116,8 @@ export const ActivityMascots: SlotComponent<ActivityMascotsProps> = (props) => {
   const showMascots = useStore((state) => state.showMascots)
   const longMascots = useStore((state) => state.longMascots)
   const maxMascots = longMascots ? LONG_MAX_MASCOTS : DEFAULT_MAX_MASCOTS
-  const { count, exitingFrom } = useMascotCount(snapshot.active.length, maxMascots)
+  const activeLoad = Math.max(snapshot.active.length, snapshot.tasks.length)
+  const { count, exitingFrom } = useMascotCount(activeLoad, maxMascots)
 
   if (!showMascots || isLoginLocation(location) || count === 0) return null
 
