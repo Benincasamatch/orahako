@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { HttpResponse } from "@orahako/sdk"
 import {
   CASProtocolError,
+  CASSessionChangedError,
   createCAS,
   MFAFailedError,
   NotAuthenticatedError,
@@ -81,7 +82,7 @@ describe("CAS service authorization boundaries & isAuthenticated verification", 
       return pending.promise
     })
     const result = cas.authorize(service, target)
-    const rejected = expect(result).rejects.toBeInstanceOf(NotAuthenticatedError)
+    const rejected = expect(result).rejects.toBeInstanceOf(CASSessionChangedError)
     await entered.promise
     cas.resetCAS()
     await target.setCookie(

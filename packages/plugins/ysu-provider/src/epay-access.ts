@@ -8,6 +8,7 @@ import {
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
 import type { YSUContext } from "./context"
+import { CASSessionChangedError } from "./protocol/cas"
 import {
   EpayNotLoggedInError,
   EpayProtocolError,
@@ -58,6 +59,9 @@ export function createEpayAccess(
       }
       return result
     } catch (e) {
+      if (e instanceof CASSessionChangedError) {
+        throw new ProviderError(ProviderErrorCode.AUTH_REQUIRED, e.message, e, 401)
+      }
       const error =
         mapCASSessionError(e) ??
         (e instanceof EpayNotLoggedInError
@@ -65,14 +69,6 @@ export function createEpayAccess(
           : e instanceof EpayProtocolError
             ? new ProviderError(ProviderErrorCode.BACKEND_PROTOCOL_ERROR, e.message, e)
             : wrapError(e))
-      const current = ctx.session.getSnapshot()
-      if (
-        error.code === ProviderErrorCode.AUTH_SESSION_EXPIRED &&
-        current.isAuthenticated &&
-        sameIdentity(identity, identityOf(current))
-      ) {
-        ctx.session.setSessionExpired(true)
-      }
       throw error
     }
   }

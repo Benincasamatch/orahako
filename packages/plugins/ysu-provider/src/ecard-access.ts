@@ -8,6 +8,7 @@ import {
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
 import type { YSUContext } from "./context"
+import { CASSessionChangedError } from "./protocol/cas"
 import {
   EcardNotLoggedInError,
   EcardProtocolError,
@@ -58,6 +59,9 @@ export function createEcardAccess(
       }
       return status
     } catch (e) {
+      if (e instanceof CASSessionChangedError) {
+        throw new ProviderError(ProviderErrorCode.AUTH_REQUIRED, e.message, e, 401)
+      }
       let error = mapCASSessionError(e)
       if (!error) {
         if (e instanceof EcardNotLoggedInError) {
@@ -67,14 +71,6 @@ export function createEcardAccess(
         } else {
           error = wrapError(e)
         }
-      }
-      const current = ctx.session.getSnapshot()
-      if (
-        error.code === ProviderErrorCode.AUTH_SESSION_EXPIRED &&
-        current.isAuthenticated &&
-        sameIdentity(identity, identityOf(current))
-      ) {
-        ctx.session.setSessionExpired(true)
       }
       throw error
     }

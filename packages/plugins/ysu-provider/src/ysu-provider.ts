@@ -96,7 +96,7 @@ import {
 } from "@orahako/academic-sdk"
 import type { YSUContextSource } from "./context"
 import { YSU_GPA_SCALE, YSU_GRADE_SCALE } from "./grade-letters"
-import { CASError, CASProtocolError } from "./protocol/cas"
+import { CASError, CASProtocolError, CASSessionChangedError } from "./protocol/cas"
 import type {
   AcademicCompletion as ProtocolAcademicCompletion,
   Course as JWXTCourse,
@@ -1095,15 +1095,19 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         )
       }
 
+      const capturedGeneration = lifecycleGeneration
       try {
         const result = await runtime.ctx.transition.withAuthTransition(() =>
           runtime.cas.acquireServiceTicket(serviceUrl)
         )
-        if (!isSameIdentity()) {
+        if (!isSameIdentity() || lifecycleGeneration !== capturedGeneration) {
           throw new ProviderError(ProviderErrorCode.AUTH_REQUIRED, "CAS 票据获取期间账户已切换")
         }
         return result
       } catch (e) {
+        if (e instanceof CASSessionChangedError) {
+          throw new ProviderError(ProviderErrorCode.AUTH_REQUIRED, e.message, e, 401)
+        }
         let error = runtime.auth.mapCASSessionError(e)
         if (!error) {
           if (e instanceof CASProtocolError) {
@@ -1116,6 +1120,7 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         }
         const current = runtime.ctx.session.getSnapshot()
         if (
+          lifecycleGeneration === capturedGeneration &&
           error.code === ProviderErrorCode.AUTH_SESSION_EXPIRED &&
           current.isAuthenticated &&
           isSameIdentity()

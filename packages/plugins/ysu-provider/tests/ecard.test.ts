@@ -233,13 +233,13 @@ describe("ecard session and response handling", () => {
     })
   })
 
-  it("maps CAS authentication failures to the access layer authentication error", async () => {
+  it("maps CAS authentication failures to the access layer authentication error without mutating sessionExpired directly", async () => {
     mocks.authorize.mockRejectedValue(new NotAuthenticatedError("expired"))
 
     await expect(fetchEcardBalance()).rejects.toMatchObject({
       code: ProviderErrorCode.AUTH_SESSION_EXPIRED,
     })
-    expect(mocks.authState.sessionExpired).toBe(true)
+    expect(mocks.authState.sessionExpired).toBe(false)
   })
 
   it("does not mark a replacement account expired when an old login fails", async () => {

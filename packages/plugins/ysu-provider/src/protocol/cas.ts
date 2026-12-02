@@ -97,6 +97,13 @@ export class NotAuthenticatedError extends CASError {
   }
 }
 
+export class CASSessionChangedError extends CASError {
+  constructor(message?: string) {
+    super(message)
+    this.name = "CASSessionChangedError"
+  }
+}
+
 export class CASProtocolError extends CASError {
   constructor(message?: string) {
     super(message)
@@ -1284,7 +1291,7 @@ export function createCAS(ctx: YSUContext): CASProtocol {
     }
 
     if (source !== casJar) {
-      throw new NotAuthenticatedError("CAS session changed during authorization")
+      throw new CASSessionChangedError("CAS session changed during authorization")
     }
     if (resp.status >= 400 && resp.status !== 401 && resp.status !== 403) {
       throw new CASProtocolError(`CAS authorization returned HTTP ${resp.status}`)
@@ -1304,11 +1311,11 @@ export function createCAS(ctx: YSUContext): CASProtocol {
 
     const updated = await CASCredential.fromJar(target, casCookieDomain)
     if (source !== casJar) {
-      throw new NotAuthenticatedError("CAS session changed during authorization")
+      throw new CASSessionChangedError("CAS session changed during authorization")
     }
     await updated.apply(source)
     if (source !== casJar) {
-      throw new NotAuthenticatedError("CAS session changed during authorization")
+      throw new CASSessionChangedError("CAS session changed during authorization")
     }
     await saveCASTGC()
 
@@ -1351,7 +1358,7 @@ export function createCAS(ctx: YSUContext): CASProtocol {
       }
 
       if (source !== casJar) {
-        throw new NotAuthenticatedError("CAS session changed during ticket acquisition")
+        throw new CASSessionChangedError("CAS session changed during ticket acquisition")
       }
 
       if (REDIRECT_STATUSES.has(resp.status)) {
@@ -1373,11 +1380,11 @@ export function createCAS(ctx: YSUContext): CASProtocol {
         if (ticket) {
           const updated = await CASCredential.fromJar(ticketJar, casCookieDomain)
           if (source !== casJar) {
-            throw new NotAuthenticatedError("CAS session changed during ticket acquisition")
+            throw new CASSessionChangedError("CAS session changed during ticket acquisition")
           }
           await updated.apply(source)
           if (source !== casJar) {
-            throw new NotAuthenticatedError("CAS session changed during ticket acquisition")
+            throw new CASSessionChangedError("CAS session changed during ticket acquisition")
           }
           await saveCASTGC()
           return { ticket, redirectUrl: resolvedStr }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ProviderError, ProviderErrorCode, type EpaySessionStatus } from "@orahako/academic-sdk"
 import { createEpayAccess } from "../src/epay-access"
+import { CASSessionChangedError } from "../src/protocol/cas"
 import { EpayNotLoggedInError, EpayProtocolError } from "../src/protocol/epay"
 import { createTestContext, type MutableSessionState } from "./test-helper"
 
@@ -29,14 +30,24 @@ beforeEach(() => {
 })
 
 describe("fetchEpayPayments session boundary", () => {
-  it("marks only the current session expired without clearing the logged-in account", async () => {
+  it("surfaces AUTH_SESSION_EXPIRED to QueryRuntime without directly mutating sessionExpired", async () => {
     mocks.getEpayStatus.mockRejectedValue(new EpayNotLoggedInError("expired"))
     await expect(fetchEpayPayments()).rejects.toMatchObject({
       code: ProviderErrorCode.AUTH_SESSION_EXPIRED,
     })
-    expect(mocks.auth.sessionExpired).toBe(true)
+    expect(mocks.auth.sessionExpired).toBe(false)
     expect(mocks.auth.username).toBe("student-a")
     expect(mocks.auth.isAuthenticated).toBe(true)
+  })
+
+  it("maps CASSessionChangedError from a disposed provider instance to AUTH_REQUIRED instead of AUTH_SESSION_EXPIRED", async () => {
+    mocks.getEpayStatus.mockRejectedValue(
+      new CASSessionChangedError("CAS session changed during authorization")
+    )
+    await expect(fetchEpayPayments()).rejects.toMatchObject({
+      code: ProviderErrorCode.AUTH_REQUIRED,
+    })
+    expect(mocks.auth.sessionExpired).toBe(false)
   })
 
   it("does not expire a newly logged-in account when an older query fails", async () => {

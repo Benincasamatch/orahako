@@ -13,6 +13,7 @@ import {
   CASCredential,
   CASError,
   CASProtocolError,
+  CASSessionChangedError,
   IPBlockedError,
   LoginFailedError,
   MFAFailedError,
@@ -67,6 +68,10 @@ export function createCasAuth(ctx: YSUContext, cas: CASProtocol): CasAuthApi {
   function mapCASError(e: unknown): ProviderError {
     const sessionError = mapCASSessionError(e)
     if (sessionError) return sessionError
+
+    if (e instanceof CASSessionChangedError) {
+      return new ProviderError(ProviderErrorCode.AUTH_REQUIRED, e.message, e, 401)
+    }
 
     if (e instanceof NeedCaptchaError) {
       return new ProviderError(ProviderErrorCode.AUTH_CAPTCHA_REQUIRED, e.message, e, 403)
