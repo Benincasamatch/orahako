@@ -3,11 +3,11 @@ import {
   hasSlice,
   isProviderError,
   ProviderErrorCode,
-  type EcardSessionStatus,
   type ProviderRuntimeSnapshot,
   type QuerySnapshot,
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
+import type { EcardSessionStatus } from "./types"
 import {
   isRouteActive,
   type DerivedComponentProps,
@@ -63,7 +63,8 @@ type EcardHeaderActionsProps = DerivedComponentProps<
 
 function canQueryEcard(provider: ProviderRuntimeSnapshot, session: SessionSnapshot): boolean {
   return (
-    hasSlice(provider.provider, "ecard") &&
+    provider.provider?.id === "ysu" &&
+    hasSlice(provider.provider, "cas") &&
     provider.status === "ready" &&
     session.hasHydrated &&
     Boolean(session.username) &&
@@ -121,7 +122,7 @@ export const EcardPage: SlotComponent<EcardPageProps> = (props) => {
   const providerSnap = props.useProvider()
   const ecardQuery = props.useEcard()
 
-  const available = hasSlice(providerSnap.provider, "ecard")
+  const available = providerSnap.provider?.id === "ysu" && hasSlice(providerSnap.provider, "cas")
   const initializing =
     !session.hasHydrated ||
     (Boolean(session.username) &&

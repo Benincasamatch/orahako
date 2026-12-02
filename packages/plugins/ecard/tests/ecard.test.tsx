@@ -13,9 +13,9 @@ import {
   defineSchoolProvider,
   ProviderError,
   ProviderErrorCode,
-  type EcardSessionStatus,
   type SchoolProvider,
 } from "@orahako/academic-sdk"
+import type { EcardSessionStatus } from "../src/types"
 import { PluginRuntime } from "@orahako/kernel"
 import { overviewPlugin } from "@orahako/plugin-overview"
 import { StatelessHttpService } from "@orahako/runtime-http"
@@ -266,14 +266,18 @@ describe("@orahako/plugin-ecard", () => {
       },
     }
     const fetchBalance = vi.fn<() => Promise<EcardSessionStatus>>().mockResolvedValue(cardBalance)
+    const acquireServiceTicket = vi.fn(async (serviceUrl: string) => ({
+      ticket: "ST-ECARD-1",
+      redirectUrl: `${serviceUrl}?ticket=ST-ECARD-1`,
+    }))
 
     const cardSchool: SchoolProvider = defineSchoolProvider({
-      id: "card-school",
+      id: "ysu",
       name: "校园卡大学",
       timeZone: "Asia/Shanghai",
       slices: {
-        ecard: {
-          fetchBalance,
+        cas: {
+          acquireServiceTicket,
         },
       },
       async initialize() {},
@@ -311,10 +315,42 @@ describe("@orahako/plugin-ecard", () => {
       },
       inject: ["providers"] as const,
       apply(ctx) {
-        ctx.providers.registerProvider("card-school", () => cardSchool)
+        ctx.providers.registerProvider("ysu", () => cardSchool)
         ctx.providers.registerProvider("no-card-school", () => noCardSchool)
       },
     })
+
+    const baseHttp = new StatelessHttpService()
+    const http = {
+      activity: baseHttp.activity,
+      send: vi.fn(async (req: { url: string }) => {
+        if (req.url.includes("loadSmartCardBillMain.do")) {
+          const status = await fetchBalance()
+          const payload = JSON.stringify({
+            code: "200",
+            remining: status.balance?.balance ?? null,
+            cardnum: status.balance?.cardNum ?? "",
+            availdate: status.balance?.availableDate ?? "",
+            cardstatusname: status.balance?.cardStatusName ?? "",
+            yearMonths: status.balance?.months ?? [],
+          })
+          return {
+            status: 200,
+            url: req.url,
+            headers: { "content-type": "application/json; charset=utf-8" },
+            text: async () => payload,
+            arrayBuffer: async () => new TextEncoder().encode(payload).buffer,
+          }
+        }
+        return {
+          status: 200,
+          url: req.url.split("?")[0]!,
+          headers: { "content-type": "text/html; charset=utf-8" },
+          text: async () => "<html><body>ok</body></html>",
+          arrayBuffer: async () => new TextEncoder().encode("<html><body>ok</body></html>").buffer,
+        }
+      }),
+    }
 
     const runtime = new PluginRuntime()
     runtime.context.set(
@@ -324,7 +360,7 @@ describe("@orahako/plugin-ecard", () => {
         secure: createMemoryStorage(),
       })
     )
-    runtime.context.set("http", new StatelessHttpService())
+    runtime.context.set("http", http)
 
     for (const plugin of [
       slotRegistryPlugin,
@@ -347,7 +383,7 @@ describe("@orahako/plugin-ecard", () => {
         plugin.manifest.id === sessionRuntimePlugin.manifest.id ||
         plugin.manifest.id === providerRuntimePlugin.manifest.id
       ) {
-        runtime.register(plugin, "builtin", { defaultSchoolId: "card-school" })
+        runtime.register(plugin, "builtin", { defaultSchoolId: "ysu" })
       } else {
         runtime.register(plugin, "builtin")
       }
@@ -373,7 +409,7 @@ describe("@orahako/plugin-ecard", () => {
       .pages.find((p) => p.pluginId === ECARD_PLUGIN_ID && p.id === "index")!
     expect(ecardPage).toBeDefined()
     expect(ecardPage.route).toBe("ecard")
-    expect(ecardPage.capability).toBe("ecard")
+    expect(ecardPage.capability).toBe("cas")
 
     const ecardNav = ui
       .getSnapshot()
@@ -382,7 +418,7 @@ describe("@orahako/plugin-ecard", () => {
       id: "ecard",
       page: "index",
       group: "fees",
-      capability: "ecard",
+      capability: "cas",
     })
 
     const widgetContribution = overview
@@ -391,7 +427,7 @@ describe("@orahako/plugin-ecard", () => {
     expect(widgetContribution).toMatchObject({
       id: "ecard-balance",
       region: "summary",
-      slice: "ecard",
+      slice: "cas",
       defaultVisible: false,
     })
 
@@ -404,7 +440,7 @@ describe("@orahako/plugin-ecard", () => {
     // Authenticate and initialize provider
     await act(async () => {
       session.setCredential({
-        schoolId: "card-school",
+        schoolId: "ysu",
         credential: "ticket-ecard",
         username: "20250001",
       })
@@ -530,17 +566,17 @@ describe("@orahako/plugin-ecard", () => {
       expect(dom.container.textContent).toContain("当前学校暂不支持一卡通查询")
     })
 
-    // Switch back to card-school with AUTH_SESSION_EXPIRED error
-    fetchBalance.mockRejectedValue(
+    // Switch back to ysu with AUTH_SESSION_EXPIRED error
+    acquireServiceTicket.mockRejectedValue(
       new ProviderError(ProviderErrorCode.AUTH_SESSION_EXPIRED, "expired")
     )
     await act(async () => {
       session.setCredential({
-        schoolId: "card-school",
+        schoolId: "ysu",
         credential: "ticket-expired",
         username: "20250003",
       })
-      providerRuntime.selectSchool("card-school")
+      providerRuntime.selectSchool("ysu")
       await providerRuntime.initialize()
     })
     await vi.waitFor(() => {

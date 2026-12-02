@@ -4,13 +4,11 @@ import {
   hasSlice,
   isProviderError,
   ProviderErrorCode,
-  type EpayRecord,
-  type EpayRecordStatus,
-  type EpaySessionStatus,
   type ProviderRuntimeSnapshot,
   type QuerySnapshot,
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
+import type { EpayRecord, EpayRecordStatus, EpaySessionStatus } from "./types"
 import {
   isRouteActive,
   type DerivedComponentProps,
@@ -69,7 +67,8 @@ type EpayHeaderActionsProps = DerivedComponentProps<
 function canQueryEpay(provider: ProviderRuntimeSnapshot, session: SessionSnapshot): boolean {
   return (
     provider.status === "ready" &&
-    hasSlice(provider.provider, "epay") &&
+    provider.provider?.id === "ysu" &&
+    hasSlice(provider.provider, "cas") &&
     session.hasHydrated &&
     Boolean(session.username) &&
     Boolean(session.credential) &&

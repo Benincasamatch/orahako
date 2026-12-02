@@ -1,7 +1,8 @@
 import { CreditCard } from "lucide-react"
 import { refreshActiveQueries } from "@orahako/academic-kit"
-import { hasSlice, requireSlice, type EcardSessionStatus } from "@orahako/academic-sdk"
+import { hasSlice, requireSlice } from "@orahako/academic-sdk"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
+import { createEcardClient } from "./client"
 import { ecardDictionary, type EcardDictionary } from "./dictionary"
 import {
   EcardHeaderActions,
@@ -11,6 +12,7 @@ import {
   type EcardPageProps,
 } from "./page"
 import "./slots"
+import type { EcardBalance, EcardSessionStatus } from "./types"
 import {
   ECARD_BALANCE_WIDGET_ID,
   EcardSummaryWidget,
@@ -23,10 +25,12 @@ export const ECARD_PLUGIN_ID = "orahako.ecard"
 const ONE_HOUR_TTL_MS = 1000 * 60 * 60
 
 export type {
+  EcardBalance,
   EcardDictionary,
   EcardHeaderActionsInject,
   EcardPageInject,
   EcardPageProps,
+  EcardSessionStatus,
   EcardSummaryWidgetInject,
   EcardSummaryWidgetProps,
 }
@@ -39,6 +43,7 @@ const ecardManifest: PluginManifest = {
   kind: "feature",
   entry: "index.js",
   description: "校园一卡通余额、卡片状态查询与总览摘要卡片",
+  hosts: ["ehall.ysu.edu.cn"],
   inject: ["ui", "slots", "router", "i18n", "provider", "session", "query"],
 }
 
@@ -52,17 +57,23 @@ export const ecardPlugin = definePlugin({
     let disposed = false
 
     query.registerPolicy("ecard", { ttl: ONE_HOUR_TTL_MS, persist: false })
+    const ecardClient = createEcardClient(session)
 
-    const ecardSource = query.source<EcardSessionStatus, "ecard">({
+    const ecardSource = query.source<EcardSessionStatus, "cas">({
       feature: "ecard",
-      slice: "ecard",
-      enabled: () =>
-        !disposed &&
-        session.getSnapshot().isAuthenticated &&
-        Boolean(session.getSnapshot().username) &&
-        Boolean(session.getSnapshot().credential) &&
-        hasSlice(provider.getSnapshot().provider, "ecard"),
-      fetcher: (activeProvider) => requireSlice(activeProvider, "ecard").fetchBalance(),
+      slice: "cas",
+      enabled: () => {
+        const activeProvider = provider.getSnapshot().provider
+        return (
+          !disposed &&
+          session.getSnapshot().isAuthenticated &&
+          Boolean(session.getSnapshot().username) &&
+          Boolean(session.getSnapshot().credential) &&
+          activeProvider?.id === "ysu" &&
+          hasSlice(activeProvider, "cas")
+        )
+      },
+      fetcher: (activeProvider) => ecardClient.fetchBalance(requireSlice(activeProvider, "cas")),
     })
 
     ui.registerPage(
@@ -71,7 +82,7 @@ export const ecardPlugin = definePlugin({
         route: "ecard",
         title: "一卡通余额",
         titleKey: "ecard.title",
-        capability: "ecard",
+        capability: "cas",
         dictionary: ecardDictionary,
         pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): EcardPageInject => ({
@@ -112,7 +123,7 @@ export const ecardPlugin = definePlugin({
       page: "index",
       icon: CreditCard,
       group: "fees",
-      capability: "ecard",
+      capability: "cas",
       order: 10,
     })
 
@@ -127,7 +138,7 @@ export const ecardPlugin = definePlugin({
         region: "summary",
         defaultVisible: false,
         order: 10,
-        slice: "ecard",
+        slice: "cas",
         dictionary: ecardDictionary,
         inject: (): EcardSummaryWidgetInject => ({
           hooks: {
@@ -146,6 +157,7 @@ export const ecardPlugin = definePlugin({
 
     ctx.effect(() => () => {
       disposed = true
+      ecardClient.reset()
     })
   },
 })

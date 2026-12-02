@@ -1,14 +1,7 @@
 import { Wallet } from "lucide-react"
 import { toast } from "sonner"
 import { refreshActiveQueries } from "@orahako/academic-kit"
-import {
-  getSlice,
-  hasSlice,
-  requireSlice,
-  type EpayRecord,
-  type EpayRecordStatus,
-  type EpaySessionStatus,
-} from "@orahako/academic-sdk"
+import { hasSlice, requireSlice } from "@orahako/academic-sdk"
 import { definePlugin, PLUGIN_API_VERSION, type PluginManifest } from "@orahako/sdk"
 import {
   runEpayAutoCheck,
@@ -17,6 +10,7 @@ import {
   type EpayCheckResult,
   type EpaySessionTriggerState,
 } from "./auto-check"
+import { createEpayClient, toRecordStatus } from "./client"
 import { epayDictionary, type EpayDictionary } from "./dictionary"
 import {
   EpayHeaderActions,
@@ -37,6 +31,7 @@ import {
   type EpaySettingsState,
   type EpaySettingsStoreInstance,
 } from "./store"
+import type { EpayRecord, EpayRecordStatus, EpaySessionStatus } from "./types"
 
 export const EPAY_PLUGIN_ID = "orahako.epay"
 
@@ -50,6 +45,9 @@ export type {
   EpayNotificationSettingsProps,
   EpayPageInject,
   EpayPageProps,
+  EpayRecord,
+  EpayRecordStatus,
+  EpaySessionStatus,
   EpaySettingsState,
   EpaySettingsStoreInstance,
 }
@@ -62,6 +60,7 @@ const epayManifest: PluginManifest = {
   kind: "feature",
   entry: "index.js",
   description: "学费与校园缴费状态查询及未缴费用自动提醒",
+  hosts: ["epay.ysu.edu.cn"],
   inject: ["ui", "slots", "router", "i18n", "storage", "provider", "session", "query"],
 }
 
@@ -76,24 +75,27 @@ export const epayPlugin = definePlugin({
     let disposed = false
     query.registerPolicy("epay", { ttl: 60 * 60 * 1000, persist: false })
     const settingsStore = epaySettingsStore.create(storage)
+    const epayClient = createEpayClient(session)
     const inFlight = new Map<string, string | null>()
 
-    const epaySource = query.source<EpaySessionStatus, "epay">({
+    const epaySource = query.source<EpaySessionStatus, "cas">({
       feature: "epay",
-      slice: "epay",
-      enabled: () =>
-        !disposed &&
-        session.getSnapshot().isAuthenticated &&
-        Boolean(session.getSnapshot().username) &&
-        Boolean(session.getSnapshot().credential) &&
-        hasSlice(provider.getSnapshot().provider, "epay"),
-      fetcher: (activeProvider) => requireSlice(activeProvider, "epay").fetchPayments(),
+      slice: "cas",
+      enabled: () => {
+        const activeProvider = provider.getSnapshot().provider
+        return (
+          !disposed &&
+          session.getSnapshot().isAuthenticated &&
+          Boolean(session.getSnapshot().username) &&
+          Boolean(session.getSnapshot().credential) &&
+          activeProvider?.id === "ysu" &&
+          hasSlice(activeProvider, "cas")
+        )
+      },
+      fetcher: (activeProvider) => epayClient.fetchPayments(requireSlice(activeProvider, "cas")),
     })
 
-    const getRecordStatus = (record: EpayRecord): EpayRecordStatus => {
-      const epaySlice = getSlice(provider.getSnapshot().provider, "epay")
-      return epaySlice ? epaySlice.recordStatus(record) : "unknown"
-    }
+    const getRecordStatus = (record: EpayRecord): EpayRecordStatus => toRecordStatus(record)
 
     ui.registerPage(
       {
@@ -101,7 +103,7 @@ export const epayPlugin = definePlugin({
         route: "epay",
         title: "缴费查询",
         titleKey: "epay.title",
-        capability: "epay",
+        capability: "cas",
         dictionary: epayDictionary,
         pullRefresh: { onRefresh: () => refreshActiveQueries(query) },
         inject: (): EpayPageInject => ({
@@ -123,7 +125,7 @@ export const epayPlugin = definePlugin({
       page: "index",
       icon: Wallet,
       group: "fees",
-      capability: "epay",
+      capability: "cas",
       order: 20,
     })
 
@@ -216,6 +218,7 @@ export const epayPlugin = definePlugin({
       disposed = true
       unsubSession()
       inFlight.clear()
+      epayClient.reset()
       settingsStore.dispose()
     })
   },

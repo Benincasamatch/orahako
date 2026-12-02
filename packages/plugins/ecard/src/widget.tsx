@@ -2,11 +2,11 @@ import type { MouseEvent } from "react"
 import { CreditCard, RefreshCw } from "lucide-react"
 import {
   hasSlice,
-  type EcardSessionStatus,
   type ProviderRuntimeSnapshot,
   type QuerySnapshot,
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
+import type { EcardSessionStatus } from "./types"
 import type { DerivedComponentProps, ObservableSource, SlotComponent } from "@orahako/sdk"
 import {
   Button,
@@ -66,7 +66,7 @@ export const EcardSummaryWidget: SlotComponent<EcardSummaryWidgetProps> = (props
   const ecardQuery = props.useEcard()
   const compact = useIsMobile()
 
-  const available = hasSlice(providerSnap.provider, "ecard")
+  const available = providerSnap.provider?.id === "ysu" && hasSlice(providerSnap.provider, "cas")
   const initializing =
     !session.hasHydrated ||
     (Boolean(session.username) &&

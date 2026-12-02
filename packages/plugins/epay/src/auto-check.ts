@@ -1,12 +1,12 @@
 import {
-  getSlice,
-  type EpaySessionStatus,
+  hasSlice,
   type QuerySnapshot,
   type SchoolProvider,
   type SessionSnapshot,
 } from "@orahako/academic-sdk"
 import type { ObservableSource } from "@orahako/sdk"
 import type { EpaySettingsStoreInstance } from "./store"
+import type { EpaySessionStatus } from "./types"
 
 /** Minimum interval between automatic unpaid-fee checks per account: 3 hours. */
 export const MIN_EPAY_CHECK_INTERVAL_MS = 3 * 3600 * 1000
@@ -57,6 +57,7 @@ export interface EpayAutoCheckOptions {
   readonly provider: EpayProviderLookup
   readonly store: EpaySettingsStoreInstance
   readonly epaySource?: ObservableSource<QuerySnapshot<EpaySessionStatus>>
+  readonly fetchPayments?: () => Promise<EpaySessionStatus>
   readonly inFlight: Map<string, string | null>
   readonly minIntervalMs?: number
   readonly now?: () => number
@@ -105,6 +106,7 @@ export async function runEpayAutoCheck(
     provider,
     store,
     epaySource,
+    fetchPayments,
     inFlight: checkingAccounts,
     minIntervalMs = MIN_EPAY_CHECK_INTERVAL_MS,
     now = Date.now,
@@ -132,15 +134,13 @@ export async function runEpayAutoCheck(
   if (now() - lastCheckedAt < minIntervalMs) return null
 
   const activeProvider = provider.getSnapshot().provider
-  const epaySlice = getSlice(activeProvider, "epay")
-  if (!epaySlice) return null
+  if (activeProvider?.id !== "ysu" || !hasSlice(activeProvider, "cas")) return null
+  if (!epaySource && !fetchPayments) return null
 
   checkingAccounts.set(username, credential)
 
   try {
-    const status = epaySource
-      ? await epaySource.getSnapshot().refresh()
-      : await epaySlice.fetchPayments()
+    const status = epaySource ? await epaySource.getSnapshot().refresh() : await fetchPayments!()
     if (isDisposed?.() || !status) return null
 
     const currentAuth = session.getSnapshot()

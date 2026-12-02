@@ -18,12 +18,8 @@ import {
   queryRuntimePlugin,
   sessionRuntimePlugin,
 } from "@orahako/academic-runtime"
-import {
-  defineSchoolProvider,
-  type EpayRecord,
-  type EpaySessionStatus,
-  type SchoolProvider,
-} from "@orahako/academic-sdk"
+import { defineSchoolProvider, type SchoolProvider } from "@orahako/academic-sdk"
+import type { EpayRecord } from "../src/types"
 import { PluginRuntime } from "@orahako/kernel"
 import { StatelessHttpService } from "@orahako/runtime-http"
 import { i18nRegistryPlugin } from "@orahako/runtime-i18n"
@@ -308,20 +304,37 @@ describe("@orahako/plugin-epay", () => {
       overTime: "2025-09-02",
     }
 
-    const fetchPayments = vi.fn<() => Promise<EpaySessionStatus>>().mockResolvedValue({
-      ready: true,
-      records: [unpaidRecord, paidRecord],
-      unpaid: [unpaidRecord],
-    })
+    const buildEpayHtml = (rows: EpayRecord[]) => {
+      const serializedRows = rows.map((r) => [
+        r.id,
+        r.payName,
+        r.chargeYear,
+        r.currencyTypeShow,
+        r.amountN,
+        r.amount,
+        r.payAmount,
+        r.refundAmount,
+        r.status,
+        r.expired,
+        r.startTime,
+        r.overTime,
+      ])
+      return `<html><body><script>var cfg = { D: { queryResult: { names: { id: 1, payName: 2, chargeYear: 3, currencyTypeShow: 4, amountN: 5, amount: 6, payAmount: 7, refundAmount: 8, status: 9, expired: 10, startTime: 11, overTime: 12 }, rows: ${JSON.stringify(serializedRows)} } } };</script></body></html>`
+    }
+
+    const fetchPayments = vi.fn<() => Promise<string>>()
+    const acquireServiceTicket = vi.fn(async (serviceUrl: string) => ({
+      ticket: "ST-EPAY-1",
+      redirectUrl: `${serviceUrl}?ticket=ST-EPAY-1`,
+    }))
 
     const epaySchool: SchoolProvider = defineSchoolProvider({
-      id: "epay-school",
+      id: "ysu",
       name: "缴费大学",
       timeZone: "Asia/Shanghai",
       slices: {
-        epay: {
-          fetchPayments,
-          recordStatus: (record) => (record.status === "2" ? "paid" : "unpaid"),
+        cas: {
+          acquireServiceTicket,
         },
       },
       async initialize() {},
@@ -359,10 +372,30 @@ describe("@orahako/plugin-epay", () => {
       },
       inject: ["providers"] as const,
       apply(ctx) {
-        ctx.providers.registerProvider("epay-school", () => epaySchool)
+        ctx.providers.registerProvider("ysu", () => epaySchool)
         ctx.providers.registerProvider("plain-school", () => plainSchool)
       },
     })
+
+    const baseHttp = new StatelessHttpService()
+    const http = {
+      activity: baseHttp.activity,
+      send: vi.fn(async (req: { url: string }) => {
+        const html = req.url.includes("/pay/index.html")
+          ? buildEpayHtml([unpaidRecord])
+          : buildEpayHtml([unpaidRecord, paidRecord])
+        if (req.url.includes("/pay/index.html")) {
+          await fetchPayments()
+        }
+        return {
+          status: 200,
+          url: req.url.split("?")[0]!,
+          headers: { "content-type": "text/html; charset=utf-8" },
+          text: async () => html,
+          arrayBuffer: async () => new TextEncoder().encode(html).buffer,
+        }
+      }),
+    }
 
     const runtime = new PluginRuntime()
     runtime.context.set(
@@ -372,7 +405,7 @@ describe("@orahako/plugin-epay", () => {
         secure: createMemoryStorage(),
       })
     )
-    runtime.context.set("http", new StatelessHttpService())
+    runtime.context.set("http", http)
 
     for (const plugin of [
       slotRegistryPlugin,
@@ -390,7 +423,7 @@ describe("@orahako/plugin-epay", () => {
         plugin.manifest.id === sessionRuntimePlugin.manifest.id ||
         plugin.manifest.id === providerRuntimePlugin.manifest.id
       ) {
-        runtime.register(plugin, "builtin", { defaultSchoolId: "epay-school" })
+        runtime.register(plugin, "builtin", { defaultSchoolId: "ysu" })
       } else {
         runtime.register(plugin, "builtin")
       }
@@ -418,7 +451,7 @@ describe("@orahako/plugin-epay", () => {
       .getSnapshot()
       .pages.find((p) => p.pluginId === EPAY_PLUGIN_ID && p.id === "index")!
     expect(epayPage.route).toBe("epay")
-    expect(epayPage.capability).toBe("epay")
+    expect(epayPage.capability).toBe("cas")
 
     const epayNav = ui
       .getSnapshot()
@@ -427,14 +460,14 @@ describe("@orahako/plugin-epay", () => {
       id: "epay",
       page: "index",
       group: "fees",
-      capability: "epay",
+      capability: "cas",
     })
 
     await vi.waitFor(() => expect(session.getSnapshot().hasHydrated).toBe(true))
 
     await act(async () => {
       session.setCredential({
-        schoolId: "epay-school",
+        schoolId: "ysu",
         credential: "ticket-epay",
         username: "20260101",
       })
@@ -504,7 +537,7 @@ describe("@orahako/plugin-epay", () => {
     // The provider is already ready, so a later sign-in must trigger the auto-check by itself.
     await act(async () => {
       session.setCredential({
-        schoolId: "epay-school",
+        schoolId: "ysu",
         credential: "ticket-epay-b",
         username: "20260202",
       })
@@ -516,7 +549,7 @@ describe("@orahako/plugin-epay", () => {
     // Re-notifying the same account (fresh credential) must stay inside the 3-hour cooldown.
     await act(async () => {
       session.setCredential({
-        schoolId: "epay-school",
+        schoolId: "ysu",
         credential: "ticket-epay-b-relogin",
         username: "20260202",
       })

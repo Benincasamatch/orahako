@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import {
-  defineSchoolProvider,
-  type EpayRecord,
-  type EpaySessionStatus,
-  type SchoolProvider,
-} from "@orahako/academic-sdk"
+import { defineSchoolProvider, type SchoolProvider } from "@orahako/academic-sdk"
 import type { PluginKeyValueStorage, PluginStorageService } from "@orahako/sdk"
 import {
   MIN_EPAY_CHECK_INTERVAL_MS,
@@ -13,6 +8,7 @@ import {
   type EpaySessionTriggerState,
 } from "../src/auto-check"
 import { epaySettingsStore, type EpaySettingsStoreInstance } from "../src/store"
+import type { EpayRecord, EpaySessionStatus } from "../src/types"
 
 function makeRecord(amountN: number, id = "1"): EpayRecord {
   return {
@@ -78,9 +74,11 @@ describe("runEpayAutoCheck (scoped epaySettingsStore)", () => {
       name: "燕山大学",
       timeZone: "Asia/Shanghai",
       slices: {
-        epay: {
-          fetchPayments,
-          recordStatus: () => "unpaid",
+        cas: {
+          acquireServiceTicket: async (url) => ({
+            ticket: "ST-TEST",
+            redirectUrl: `${url}?ticket=ST-TEST`,
+          }),
         },
       },
       async initialize() {},
@@ -98,6 +96,7 @@ describe("runEpayAutoCheck (scoped epaySettingsStore)", () => {
       session: { getSnapshot: getAuth },
       provider: { getSnapshot: () => ({ provider: testProvider }) },
       store,
+      fetchPayments,
       inFlight,
       now: () => currentNow,
     })

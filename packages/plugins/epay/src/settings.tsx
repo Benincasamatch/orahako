@@ -24,7 +24,7 @@ export const EpayNotificationSettings: SlotComponent<EpayNotificationSettingsPro
   const providerSnap = props.useProvider()
   const notifyEnabled = useStore((s) => s.notifyEnabled)
 
-  if (!hasSlice(providerSnap.provider, "epay")) {
+  if (providerSnap.provider?.id !== "ysu" || !hasSlice(providerSnap.provider, "cas")) {
     return null
   }
 
