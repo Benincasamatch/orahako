@@ -118,13 +118,26 @@ the corresponding slice. Pages without a `capability` do not undergo this Provid
 the school's `supportedPlugins` allowlist still applies. `providerIndependent` keeps the plugin
 running even when that allowlist omits it.
 
-Pages opt into touch pull-to-refresh declaratively with `pullRefresh`. The host owns the
-gesture, indicator and threshold haptics, so the page component supplies only the refresh work:
+Pages opt into host-managed page-level refresh declaratively with `pullRefresh`. The host owns the
+presentation across form factors — touch pull-to-refresh gesture with indicator and threshold
+haptics on mobile, and a unified header refresh button on desktop — so the page component supplies
+only the refresh work:
 
 ```ts
 ctx.ui.registerPage(
   { id: "index", route: "example", pullRefresh: { onRefresh: () => refetch() } },
   ExamplePage
+)
+```
+
+For pages with conflicting touch gestures (such as draggable maps or canvases), set
+`gesture: false` to disable the touch pull-to-refresh wrapper and show the unified header refresh
+button on both mobile and desktop:
+
+```ts
+ctx.ui.registerPage(
+  { id: "map", route: "map", pullRefresh: { onRefresh: () => refetch(), gesture: false } },
+  MapPage
 )
 ```
 

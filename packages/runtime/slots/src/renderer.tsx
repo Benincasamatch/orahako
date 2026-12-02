@@ -514,7 +514,7 @@ function ContributionBody<Owner extends object>({
   const TargetComponent = entry.component as (props: Record<string, unknown>) => ReactNode
   const content = <TargetComponent {...synthesizedProps} />
   const pullRefresh = entry.pullRefresh
-  if (!pullRefresh) return content
+  if (!pullRefresh || pullRefresh.gesture === false) return content
   return (
     <PullRefreshSurface
       refresh={pullRefresh}

@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type Ref,
 } from "react"
-import { ArrowLeft, GraduationCap, Moon, Settings, Sun } from "lucide-react"
+import { ArrowLeft, GraduationCap, Moon, RefreshCw, Settings, Sun } from "lucide-react"
 import {
   BackLayerProvider,
   Button,
@@ -615,6 +615,43 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     isGlassCards: cardStyle === "glass",
   })
   const showMobileThemeToggle = chrome.showMobileThemeToggle
+  const pagePullRefresh = chrome.activePage?.pullRefresh
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshingRef = useRef(false)
+  const refreshTokenRef = useRef(0)
+
+  useEffect(() => {
+    refreshTokenRef.current += 1
+    refreshingRef.current = false
+    setRefreshing(false)
+  }, [chrome.routeKey])
+
+  useEffect(() => {
+    return () => {
+      refreshTokenRef.current += 1
+      refreshingRef.current = false
+    }
+  }, [])
+
+  const handlePageRefresh = useCallback(() => {
+    if (!pagePullRefresh || refreshingRef.current) return
+    refreshingRef.current = true
+    setRefreshing(true)
+    const token = ++refreshTokenRef.current
+    void (async () => {
+      try {
+        await pagePullRefresh.onRefresh()
+      } catch {
+        // The owning page reports refresh errors.
+      } finally {
+        if (refreshTokenRef.current === token) {
+          refreshingRef.current = false
+          setRefreshing(false)
+        }
+      }
+    })()
+  }, [pagePullRefresh])
+
   const appName = props.getAppName(locale)
   const bannerNode = renderSlot("shell.banner")
   const activityNode = renderSlot("shell.activity")
@@ -829,6 +866,30 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
             </div>
             <div className="relative z-10 flex shrink-0 items-center gap-1 md:gap-2">
               {headerActionsNode}
+              {pagePullRefresh && (
+                <div
+                  data-shell-refresh-slot={pagePullRefresh.gesture === false ? "all" : "desktop"}
+                  className={
+                    pagePullRefresh.gesture === false
+                      ? "flex items-center"
+                      : "hidden items-center md:flex"
+                  }
+                >
+                  <Button
+                    type="button"
+                    data-shell-refresh=""
+                    data-shell-refreshing={refreshing ? "" : undefined}
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={refreshing}
+                    onClick={handlePageRefresh}
+                    aria-label={t("shell.refresh")}
+                    title={t("shell.refresh")}
+                  >
+                    <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+                  </Button>
+                </div>
+              )}
               <div
                 className={cn("flex items-center", showMobileThemeToggle ? "" : "hidden md:flex")}
               >

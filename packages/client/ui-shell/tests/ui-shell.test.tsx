@@ -290,6 +290,8 @@ function mountShellDom() {
     },
   })
 
+  docElement.ownerDocument = docObj
+  body.ownerDocument = docObj
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
   ;(globalThis as Record<string, unknown>).HTMLFormElement = FakeHTMLFormElement
   ;(globalThis as Record<string, unknown>).HTMLInputElement = FakeHTMLInputElement
@@ -996,6 +998,207 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     expect(
       dom.container.findByAttr("data-shell-page-outlet")?.getAttribute("data-shell-transition")
     ).toBeNull()
+
+    activeUnmount = undefined
+    await dom.unmount()
+    await host.dispose()
+  })
+
+  it("renders unified header refresh button for pages declaring pullRefresh and manages refreshing state", async () => {
+    const dom = mountShellDom()
+    activeUnmount = dom.unmount
+
+    let resolveFeedRefresh: (() => void) | undefined
+    const feedRefresh = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveFeedRefresh = resolve
+        })
+    )
+    const canvasRefresh = vi.fn(() => Promise.reject(new Error("network failed")))
+
+    const pagesPlugin = definePlugin({
+      manifest: {
+        id: "demo.refresh",
+        name: "Refresh Demo",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["ui"],
+      },
+      inject: ["ui"] as const,
+      apply(ctx) {
+        ctx.ui.registerPage(
+          {
+            id: "static",
+            route: "static",
+            title: "Static",
+            root: true,
+            requiresProvider: false,
+          },
+          () => <div>PAGE_STATIC</div>
+        )
+        ctx.ui.registerPage(
+          {
+            id: "feed",
+            route: "feed",
+            title: "Feed",
+            requiresProvider: false,
+            pullRefresh: { onRefresh: feedRefresh },
+          },
+          () => <div>PAGE_FEED</div>
+        )
+        ctx.ui.registerPage(
+          {
+            id: "canvas",
+            route: "canvas",
+            title: "Canvas",
+            requiresProvider: false,
+            pullRefresh: { onRefresh: canvasRefresh, gesture: false },
+          },
+          () => <div>PAGE_CANVAS</div>
+        )
+      },
+    })
+
+    const triggerReactClick = (node: MiniNode | undefined): void => {
+      if (!node) throw new Error("Expected node to click")
+      const record = node as unknown as Record<string, unknown>
+      for (const [key, val] of Object.entries(record)) {
+        if (key.startsWith("__reactProps$") && typeof val === "object" && val !== null) {
+          const onClick = (val as { onClick?: (event: unknown) => void }).onClick
+          onClick?.({ preventDefault() {}, stopPropagation() {} })
+          return
+        }
+      }
+      throw new Error("No React onClick handler found on node")
+    }
+
+    const host = new PluginHost(
+      {
+        appVersion: "1.0.0",
+        appBuild: "test-shell-refresh",
+        composition: {
+          version: 1,
+          id: "test.shell.refresh",
+          defaults: {
+            shell: `${SHELL_PLUGIN_ID}:default`,
+            landing: "static",
+          },
+          plugins: [
+            { id: "orahako.runtime.storage", protected: true },
+            { id: "orahako.runtime.appearance", protected: true },
+            { id: "orahako.runtime.slots", protected: true },
+            { id: "orahako.runtime.ui", protected: true },
+            { id: "orahako.runtime.i18n", protected: true },
+            { id: "orahako.runtime.router", protected: true },
+            { id: "orahako.runtime.navigation", protected: true },
+            { id: "orahako.runtime.native", protected: true },
+            { id: SHELL_PLUGIN_ID, protected: true },
+            { id: "orahako.theme.default", protected: true },
+            { id: "demo.refresh" },
+          ],
+        },
+        plugins: [
+          storageRuntimePlugin,
+          appearanceRuntimePlugin,
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          i18nRegistryPlugin,
+          routerRuntimePlugin,
+          navigationRuntimePlugin,
+          nativeRuntimePlugin,
+          uiShellPlugin,
+          themeDefaultPlugin,
+          pagesPlugin,
+        ],
+      },
+      { platformModules: {} }
+    )
+    await host.bootstrap()
+    const router = host.runtime.context.get("router") as PluginRouter
+
+    // 1. Page without pullRefresh: no header refresh button.
+    await dom.render(<OrahakoApp host={host} />)
+    expect(dom.container.textContent).toContain("PAGE_STATIC")
+    expect(dom.container.findByAttr("data-shell-refresh")).toBeUndefined()
+
+    // 2. Page with default pullRefresh (gesture !== false): desktop-only header button + touch gesture wrapper.
+    await act(async () => {
+      router.push({ pluginId: "demo.refresh", pageId: "feed" })
+    })
+    expect(dom.container.textContent).toContain("PAGE_FEED")
+    expect(dom.container.findByAttr("data-ptr-root")).toBeDefined()
+    const feedSlot = dom.container.findByAttr("data-shell-refresh-slot")
+    expect(feedSlot?.getAttribute("data-shell-refresh-slot")).toBe("desktop")
+    expect(feedSlot?.getAttribute("class")).toContain("hidden")
+    expect(feedSlot?.getAttribute("class")).toContain("md:flex")
+
+    const feedBtn = dom.container.findByAttr("data-shell-refresh")
+    expect(feedBtn).toBeDefined()
+    expect(feedBtn?.hasAttribute("data-shell-refreshing")).toBe(false)
+
+    // Clicking starts refresh, sets loading state, and blocks re-entry.
+    await act(async () => {
+      triggerReactClick(feedBtn)
+      triggerReactClick(feedBtn)
+    })
+    expect(feedRefresh).toHaveBeenCalledTimes(1)
+    expect(
+      dom.container.findByAttr("data-shell-refresh")?.hasAttribute("data-shell-refreshing")
+    ).toBe(true)
+
+    // Resolving clears loading state.
+    await act(async () => {
+      resolveFeedRefresh?.()
+      await Promise.resolve()
+    })
+    expect(
+      dom.container.findByAttr("data-shell-refresh")?.hasAttribute("data-shell-refreshing")
+    ).toBe(false)
+
+    // Start another refresh and navigate away before it finishes: state resets cleanly.
+    await act(async () => {
+      triggerReactClick(dom.container.findByAttr("data-shell-refresh"))
+    })
+    expect(
+      dom.container.findByAttr("data-shell-refresh")?.hasAttribute("data-shell-refreshing")
+    ).toBe(true)
+    const staleResolve = resolveFeedRefresh
+
+    // 3. Page with pullRefresh.gesture === false: no touch gesture wrapper, header button shown on both mobile and desktop.
+    await act(async () => {
+      router.push({ pluginId: "demo.refresh", pageId: "canvas" })
+    })
+    expect(dom.container.textContent).toContain("PAGE_CANVAS")
+    expect(dom.container.findByAttr("data-ptr-root")).toBeUndefined()
+    const canvasSlot = dom.container.findByAttr("data-shell-refresh-slot")
+    expect(canvasSlot?.getAttribute("data-shell-refresh-slot")).toBe("all")
+    expect(canvasSlot?.getAttribute("class")).toContain("flex")
+    expect(canvasSlot?.getAttribute("class")).not.toContain("hidden")
+    expect(
+      dom.container.findByAttr("data-shell-refresh")?.hasAttribute("data-shell-refreshing")
+    ).toBe(false)
+
+    // Settling the stale promise from the previous route does not affect the new page.
+    await act(async () => {
+      staleResolve?.()
+      await Promise.resolve()
+    })
+    expect(
+      dom.container.findByAttr("data-shell-refresh")?.hasAttribute("data-shell-refreshing")
+    ).toBe(false)
+
+    // Rejected onRefresh is swallowed and loading state resets cleanly.
+    await act(async () => {
+      triggerReactClick(dom.container.findByAttr("data-shell-refresh"))
+      await Promise.resolve()
+    })
+    expect(canvasRefresh).toHaveBeenCalledTimes(1)
+    expect(
+      dom.container.findByAttr("data-shell-refresh")?.hasAttribute("data-shell-refreshing")
+    ).toBe(false)
 
     activeUnmount = undefined
     await dom.unmount()

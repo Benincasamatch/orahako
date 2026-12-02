@@ -1454,6 +1454,15 @@ describe("OrahakoApp root component (root slot, shell selection/fallback, Kernel
           },
           () => <p>FEED</p>
         )
+        ctx.ui.registerPage(
+          {
+            id: "canvas",
+            route: "canvas",
+            requiresProvider: false,
+            pullRefresh: { onRefresh: () => {}, gesture: false },
+          },
+          () => <p>CANVAS</p>
+        )
         ctx.ui.registerPage({ id: "static", route: "static", requiresProvider: false }, () => (
           <p>STATIC</p>
         ))
@@ -1498,6 +1507,13 @@ describe("OrahakoApp root component (root slot, shell selection/fallback, Kernel
     expect(html()).toContain('data-ptr-state="idle"')
 
     const router = host.runtime.context.get("router") as PluginRouter
+    await act(async () => {
+      router.push("/?route=canvas")
+    })
+    expect(html()).toContain("CANVAS")
+    expect(html()).not.toContain("data-ptr-root")
+    expect(host.ui?.findPage("example.ptr-pages", "canvas")?.pullRefresh?.gesture).toBe(false)
+
     await act(async () => {
       router.push("/?route=static")
     })

@@ -38,16 +38,25 @@ export interface PageSpec<
    */
   readonly inject?: () => ValidInject<I>
   /**
-   * Declarative pull-to-refresh for touch layouts. The host owns the gesture,
-   * indicator and threshold haptics; the page only supplies the refresh work.
+   * Declarative page-level refresh. The host owns the presentation across form
+   * factors (touch pull-to-refresh gesture on mobile, header button on desktop,
+   * or header button on both when `gesture: false`), indicator, and threshold
+   * haptics; the page only supplies the refresh work.
    * Rejected refreshes are swallowed here, so the page must report its own errors.
    */
   readonly pullRefresh?: PagePullRefresh
 }
 
-/** Refresh work bound to a page's declared pull-to-refresh gesture. */
+/** Refresh work bound to a page's declarative page-level refresh. */
 export interface PagePullRefresh {
   readonly onRefresh: () => Promise<void> | void
+  /**
+   * Whether the touch pull-to-refresh gesture is enabled on mobile. Defaults to true.
+   * Set to false on pages with conflicting gestures (e.g. draggable canvases/maps)
+   * to disable the touch gesture and show the unified header refresh button on both
+   * mobile and desktop.
+   */
+  readonly gesture?: boolean
   /** Whether the gesture fires threshold and completion haptics. Defaults to true. */
   readonly haptics?: boolean
 }
