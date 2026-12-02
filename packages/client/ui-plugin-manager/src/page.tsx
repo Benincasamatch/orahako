@@ -1,14 +1,4 @@
-import {
-  Check,
-  Download,
-  Package,
-  Palette,
-  Puzzle,
-  RefreshCw,
-  ShieldCheck,
-  Store,
-  Trash2,
-} from "lucide-react"
+import { Check, Download, Package, Palette, Puzzle, RefreshCw, Store, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import semver from "semver"
 import { toast } from "sonner"
@@ -981,19 +971,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                           </p>
                         </button>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1">
-                            {plugin.trust === "verified" && (
-                              <span
-                                title={t("verifiedTooltip")}
-                                aria-label={t("verifiedTooltip")}
-                                data-plugin-trust="verified"
-                                className="inline-flex items-center text-emerald-600 dark:text-emerald-400"
-                              >
-                                <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                              </span>
-                            )}
-                            <span>{plugin.author}</span>
-                          </span>
+                          <span>{plugin.author}</span>
                           {release && (
                             <>
                               <span>·</span>

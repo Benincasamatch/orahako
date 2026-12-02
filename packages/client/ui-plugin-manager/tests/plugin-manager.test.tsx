@@ -3,6 +3,22 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
+
+vi.hoisted(() => {
+  const g = globalThis as Record<string, unknown>
+  if (!g.window) {
+    g.window = {}
+  }
+  if (!g.document) {
+    const stubHead = { appendChild() {} }
+    g.document = {
+      head: stubHead,
+      getElementsByTagName: () => [stubHead],
+      createElement: () => ({ appendChild() {}, setAttribute() {}, style: {} }),
+      createTextNode: () => ({}),
+    }
+  }
+})
 import * as SdkNamespace from "@orahako/sdk"
 import { definePlugin, PLUGIN_API_VERSION, type MarketplaceIndex } from "@orahako/sdk"
 import { createMemoryPackageBackend, PluginHost, PluginPackageStore } from "@orahako/kernel"
@@ -1706,11 +1722,11 @@ describe("@orahako/ui-plugin-manager", () => {
       expect(marketSection.length).toBe(2)
       expect(dom.container.textContent).not.toContain("社区")
 
-      // Verified plugin renders restrained shield icon with tooltip near author.
-      const verifiedBadge = dom.container.findAll(
+      // Verified plugin stays quiet in the list (trust status is shown on the detail page).
+      const verifiedBadges = dom.container.findAll(
         (node) => node.attributes.get("data-plugin-trust") === "verified"
-      )[0]
-      expect(verifiedBadge?.attributes.get("title")).toBe("已由插件仓库收录验证")
+      )
+      expect(verifiedBadges).toHaveLength(0)
 
       // Unreviewed plugin renders warning badge.
       const unreviewedBadge = dom.container.findAll(
