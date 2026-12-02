@@ -141,7 +141,7 @@ export const evaluationPlugin = definePlugin({
         icon: ListChecks,
         region: "content",
         defaultVisible: true,
-        order: 75,
+        order: 35,
         slice: "evaluation",
         dictionary: evaluationDictionary,
         inject: (): PendingEvaluationsWidgetInject => ({
