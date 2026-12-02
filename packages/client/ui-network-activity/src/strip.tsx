@@ -285,6 +285,7 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
     const current = snapshot.active[0]!
     return (
       <span className="pointer-events-none inline-flex min-w-0 items-center gap-1 text-[11px] leading-none text-muted-foreground tabular-nums">
+        <Loader2 className="size-3 shrink-0 animate-spin" />
         <span className="max-w-[7rem] truncate">
           {resolveActivityLabel(t, translateExternal, locale, current.label, current.category)}
         </span>

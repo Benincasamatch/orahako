@@ -20,7 +20,6 @@ export const authUiDictionary = defineDictionary({
       reloginRateLimitWindow: "15分钟内登录次数已达上限，请 {minutes}:{seconds} 后再试",
     },
     activity: {
-      refreshing: "正在刷新数据",
       staleTooltip: "当前显示缓存数据，刷新失败",
     },
     profile: {
@@ -47,7 +46,6 @@ export const authUiDictionary = defineDictionary({
         "Login limit reached (3 per 15 min). Please try again in {minutes}:{seconds}",
     },
     activity: {
-      refreshing: "Refreshing",
       staleTooltip: "Showing cached data, refresh failed",
     },
     profile: {

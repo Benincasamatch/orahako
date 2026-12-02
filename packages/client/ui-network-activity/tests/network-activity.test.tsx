@@ -411,6 +411,7 @@ describe("@orahako/ui-network-activity", () => {
         finishCompact = http.activity.beginRequest("https://jwxt.ysu.edu.cn/grades", "GET")
       })
       expect(dom.container.textContent).toContain("拉取成绩单")
+      expect(dom.container.toHtml()).toContain("animate-spin")
       await act(async () => {
         finishCompact("ok")
       })

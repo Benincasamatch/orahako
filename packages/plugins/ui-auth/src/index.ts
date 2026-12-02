@@ -21,7 +21,6 @@ import {
 import {
   AccountActions,
   QueryActivityIndicators,
-  RefreshIndicator,
   SessionExpiredBanner,
   StaleIndicator,
   StudentProfileHeader,
@@ -74,7 +73,6 @@ export {
   RATE_LIMIT_INTERVAL_MS,
   RATE_LIMIT_MAX_ATTEMPTS,
   RATE_LIMIT_WINDOW_MS,
-  RefreshIndicator,
   rememberedCredentialsStore,
   REMEMBERED_PASSWORD_ARTIFACT,
   REMEMBERED_USERNAME_ARTIFACT,

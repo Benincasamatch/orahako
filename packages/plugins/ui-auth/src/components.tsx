@@ -25,25 +25,11 @@ import {
   DialogTitle,
   GroupedListIcon,
   Skeleton,
-  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@orahako/ui-primitives"
 import type { AuthUiDictionary } from "./dictionary"
-
-export function RefreshIndicator({
-  count,
-  label,
-  className,
-}: {
-  readonly count: number
-  readonly label: string
-  readonly className?: string
-}) {
-  if (count <= 0) return null
-  return <Spinner className={cn("size-4 text-muted-foreground", className)} aria-label={label} />
-}
 
 export function StaleIndicator({
   count,
@@ -91,11 +77,10 @@ export type QueryActivityIndicatorsProps = DerivedComponentProps<
 
 export const QueryActivityIndicators: SlotComponent<QueryActivityIndicatorsProps> = (props) => {
   const activity = props.useActivity()
-  if (activity.refreshingCount <= 0 && activity.staleCount <= 0) return null
+  if (activity.staleCount <= 0) return null
 
   return (
     <span data-query-activity="" className="inline-flex items-center gap-1.5">
-      <RefreshIndicator count={activity.refreshingCount} label={props.t("activity.refreshing")} />
       <StaleIndicator count={activity.staleCount} tooltip={props.t("activity.staleTooltip")} />
     </span>
   )
