@@ -1,7 +1,8 @@
 import { RefreshCw } from "lucide-react"
-import { useCallback, useState } from "react"
-import Markdown from "react-markdown"
+import { lazy, Suspense, useCallback, useState } from "react"
 import type { DerivedComponentProps, SlotComponent } from "@orahako/sdk"
+
+const LazyMarkdown = lazy(() => import("react-markdown"))
 import type { PluginUpdateService } from "./contract"
 import {
   Button,
@@ -173,7 +174,9 @@ export const UpdaterOverlay: SlotComponent<UpdaterOverlayProps> = (props) => {
             ) : (
               <div className="max-w-full min-w-0 space-y-2 text-sm wrap-break-word">
                 {updateInfo?.body ? (
-                  <Markdown components={markdownComponents}>{updateInfo.body}</Markdown>
+                  <Suspense fallback={<p className="whitespace-pre-wrap">{updateInfo.body}</p>}>
+                    <LazyMarkdown components={markdownComponents}>{updateInfo.body}</LazyMarkdown>
+                  </Suspense>
                 ) : (
                   <p className="text-sm text-muted-foreground">{t("noReleaseNotes")}</p>
                 )}

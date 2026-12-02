@@ -41,13 +41,11 @@ interface GestureState {
 function hasScrolledAncestor(target: EventTarget | null): boolean {
   let node = target instanceof HTMLElement ? target : null
   while (node && node !== document.body) {
-    const style = window.getComputedStyle(node)
-    if (
-      /(auto|scroll)/.test(style.overflowY) &&
-      node.scrollHeight > node.clientHeight &&
-      node.scrollTop > 0
-    ) {
-      return true
+    if (node.scrollTop > 0 && node.scrollHeight > node.clientHeight) {
+      const style = window.getComputedStyle(node)
+      if (/(auto|scroll)/.test(style.overflowY)) {
+        return true
+      }
     }
     node = node.parentElement
   }
@@ -204,6 +202,7 @@ export function PullRefreshSurface({
         }
         if (deltaY <= START_THRESHOLD_PX || Math.abs(deltaX) > Math.abs(deltaY)) return
         gesture.pulling = true
+        measureOrigin()
       }
 
       event.preventDefault()
@@ -212,9 +211,6 @@ export function PullRefreshSurface({
         MAX_OVERSHOOT_PX,
         Math.max(0, deltaY - ARM_THRESHOLD_PX) * OVERSHOOT_RESISTANCE
       )
-      // The enter transition may still be animating under the finger; track the
-      // root every frame so the bubble follows it back to its resting position.
-      measureOrigin()
       const nextArmed = deltaY >= ARM_THRESHOLD_PX
       applyPhase(nextArmed ? "armed" : "pulling")
       setGeometry(progress, progress * INDICATOR_SIZE_PX + overshoot)
@@ -268,6 +264,7 @@ export function PullRefreshSurface({
   }, [mounted])
 
   const refreshing = phase === "refreshing"
+  const active = phase !== "idle"
   const indicatorNode = (
     <div
       ref={anchorRef}
@@ -280,8 +277,8 @@ export function PullRefreshSurface({
         data-ptr-bubble=""
         className={
           indicatorSrc
-            ? "flex size-16 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg will-change-transform"
-            : "flex size-11 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg will-change-transform"
+            ? `flex size-16 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg${active ? "will-change-transform" : ""}`
+            : `flex size-11 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg${active ? "will-change-transform" : ""}`
         }
         style={{
           opacity: 0,
@@ -289,13 +286,15 @@ export function PullRefreshSurface({
         }}
       >
         {indicatorSrc ? (
-          // eslint-disable-next-line @next/next/no-img-element -- animated WebP must not be optimized away
-          <img
-            src={indicatorSrc}
-            alt=""
-            draggable={false}
-            className="size-[88%] rounded-full object-contain"
-          />
+          active ? (
+            // eslint-disable-next-line @next/next/no-img-element -- animated WebP must not be optimized away
+            <img
+              src={indicatorSrc}
+              alt=""
+              draggable={false}
+              className="size-[88%] rounded-full object-contain"
+            />
+          ) : null
         ) : (
           <span
             className={

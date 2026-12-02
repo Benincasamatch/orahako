@@ -32,6 +32,7 @@ export const SLOTS_RUNTIME_PLUGIN_ID = "orahako.runtime.slots"
 const DEFAULT_PRIORITY = 100
 const DEFAULT_ORDER = 100
 const VALID_SLOT_KINDS = new Set<SlotKind>(["single", "list", "keyed", "chain"])
+const EMPTY_CONTRIBUTIONS: readonly SlotContribution[] = []
 
 interface InternalDeclaration {
   readonly name: SlotName
@@ -64,6 +65,8 @@ export class PluginSlotRegistry
   private readonly contributions = new Map<string, InternalContribution>()
   private readonly injectWatchers = new Set<InjectWatcher>()
   private readonly activeManualCollectors: Array<Array<() => void>> = []
+  private slotIndex = new Map<SlotName, readonly SlotContribution[]>()
+  private keyedSlotIndex = new Map<SlotName, Map<string, readonly SlotContribution[]>>()
   private generation = 0
   private autoIdCounter = 0
   private batchDepth = 0
@@ -186,22 +189,12 @@ export class PluginSlotRegistry
 
   select = (name: SlotName, itemKey?: string): readonly SlotContribution[] => {
     const declaration = this.declarations.get(name)
-    if (!declaration) return []
-    const snapshot = this.stateSource.getSnapshot()
-    const matching = snapshot.contributions.filter((contribution) => {
-      if (contribution.slot !== name) return false
-      return declaration.kind !== "keyed" || contribution.key === itemKey
-    })
-    if (declaration.kind === "list" || declaration.kind === "chain") {
-      return matching
+    if (!declaration) return EMPTY_CONTRIBUTIONS
+    if (declaration.kind === "keyed") {
+      if (itemKey === undefined) return EMPTY_CONTRIBUTIONS
+      return this.keyedSlotIndex.get(name)?.get(itemKey) ?? EMPTY_CONTRIBUTIONS
     }
-    return [...matching]
-      .sort(
-        (a, b) =>
-          (a.priority ?? DEFAULT_PRIORITY) - (b.priority ?? DEFAULT_PRIORITY) ||
-          a.id.localeCompare(b.id)
-      )
-      .slice(0, 1)
+    return this.slotIndex.get(name) ?? EMPTY_CONTRIBUTIONS
   }
 
   register<
@@ -592,7 +585,59 @@ export class PluginSlotRegistry
   }
 
   private publish(): void {
-    this.stateSource.set(this.buildSnapshot())
+    const snapshot = this.buildSnapshot()
+    const nextSlotIndex = new Map<SlotName, SlotContribution[]>()
+    const nextKeyedIndex = new Map<SlotName, Map<string, SlotContribution[]>>()
+
+    for (const contribution of snapshot.contributions) {
+      const declaration = this.declarations.get(contribution.slot)
+      if (!declaration) continue
+      if (declaration.kind === "keyed") {
+        if (contribution.key === undefined) continue
+        let keyMap = nextKeyedIndex.get(contribution.slot)
+        if (!keyMap) {
+          keyMap = new Map()
+          nextKeyedIndex.set(contribution.slot, keyMap)
+        }
+        const existing = keyMap.get(contribution.key)
+        if (existing) {
+          existing.push(contribution)
+        } else {
+          keyMap.set(contribution.key, [contribution])
+        }
+      } else {
+        const list = nextSlotIndex.get(contribution.slot)
+        if (list) {
+          list.push(contribution)
+        } else {
+          nextSlotIndex.set(contribution.slot, [contribution])
+        }
+      }
+    }
+
+    const compareByPriority = (a: SlotContribution, b: SlotContribution) =>
+      (a.priority ?? DEFAULT_PRIORITY) - (b.priority ?? DEFAULT_PRIORITY) ||
+      a.id.localeCompare(b.id)
+
+    for (const [slotName, list] of nextSlotIndex) {
+      const declaration = this.declarations.get(slotName)
+      if (declaration?.kind === "single" && list.length > 1) {
+        list.sort(compareByPriority)
+        nextSlotIndex.set(slotName, [list[0]!])
+      }
+    }
+    for (const keyMap of nextKeyedIndex.values()) {
+      for (const [itemKey, list] of keyMap) {
+        if (list.length > 1) {
+          list.sort(compareByPriority)
+          keyMap.set(itemKey, [list[0]!])
+        }
+      }
+    }
+
+    this.slotIndex = nextSlotIndex
+    this.keyedSlotIndex = nextKeyedIndex
+    this.stateSource.set(snapshot)
   }
 }
 

@@ -482,12 +482,13 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
+  const resolveChrome = props.resolveChrome
   const chrome = useMemo(() => {
     // Navigation filters and the startup preference live outside uiSnapshot.
     void navRevision
     void startupPage
-    return props.resolveChrome(location, uiSnapshot, locale)
-  }, [locale, location, navRevision, props, startupPage, uiSnapshot])
+    return resolveChrome(location, uiSnapshot, locale)
+  }, [locale, location, navRevision, resolveChrome, startupPage, uiSnapshot])
 
   const mainRef = useRef<HTMLElement>(null)
   const headerScrimRef = useRef<HTMLDivElement>(null)
@@ -558,9 +559,23 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     let lastEdge: ScrollEdge = "top"
     let lastEdgeHapticAt = 0
 
+    const docEl = typeof document !== "undefined" ? document.documentElement : null
+    let cachedMaxScroll = docEl ? docEl.scrollHeight - window.innerHeight : 0
+    const refreshMaxScroll = () => {
+      cachedMaxScroll = docEl ? docEl.scrollHeight - window.innerHeight : 0
+    }
+    const resizeObserver =
+      typeof ResizeObserver === "function" && docEl ? new ResizeObserver(refreshMaxScroll) : null
+    if (resizeObserver && docEl) {
+      resizeObserver.observe(docEl)
+    }
+
     const syncScroll = () => {
       const y = window.scrollY
-      setMobileScrolled(y > 24)
+      setMobileScrolled((prev) => {
+        const next = y > 24
+        return prev === next ? prev : next
+      })
       if (headerScrimRef.current) {
         headerScrimRef.current.style.setProperty(
           "--scrim-opacity",
@@ -568,8 +583,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
         )
       }
 
-      const docEl = typeof document !== "undefined" ? document.documentElement : null
-      const maxScroll = docEl ? docEl.scrollHeight - window.innerHeight : 0
+      const maxScroll = cachedMaxScroll
       if (maxScroll <= 24) {
         lastEdge = "top"
         return
@@ -586,7 +600,12 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     }
     syncScroll()
     window.addEventListener("scroll", syncScroll, { passive: true })
-    return () => window.removeEventListener("scroll", syncScroll)
+    window.addEventListener("resize", refreshMaxScroll, { passive: true })
+    return () => {
+      resizeObserver?.disconnect()
+      window.removeEventListener("scroll", syncScroll)
+      window.removeEventListener("resize", refreshMaxScroll)
+    }
   }, [chrome.routeKey, useLargeMobileTitle])
 
   const hasBackground = Boolean(backgroundImage || backgroundUrl)

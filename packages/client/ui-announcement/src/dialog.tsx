@@ -1,6 +1,7 @@
-import { useCallback, type ReactNode } from "react"
-import Markdown from "react-markdown"
+import { lazy, Suspense, useCallback, type ReactNode } from "react"
 import type { DerivedComponentProps, SlotComponentOwner, TranslationKeyOf } from "@orahako/sdk"
+
+const LazyMarkdown = lazy(() => import("react-markdown"))
 import type { AnnouncementLevel } from "./contract"
 import {
   Badge,
@@ -87,7 +88,13 @@ export function AnnouncementDialog(props: AnnouncementDialogProps): ReactNode {
         <div className="my-4 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           {announcementInfo.content ? (
             <div className="max-w-full min-w-0 space-y-2 text-sm wrap-break-word">
-              <Markdown components={markdownComponents}>{announcementInfo.content}</Markdown>
+              <Suspense
+                fallback={<p className="whitespace-pre-wrap">{announcementInfo.content}</p>}
+              >
+                <LazyMarkdown components={markdownComponents}>
+                  {announcementInfo.content}
+                </LazyMarkdown>
+              </Suspense>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{t("announcement.noContent")}</p>

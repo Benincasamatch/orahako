@@ -1,4 +1,12 @@
-import { Component, useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react"
+import {
+  Component,
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react"
 import {
   resolveDictionaryMessage,
   type ChildrenSpec,
@@ -66,26 +74,42 @@ export function useObservable<T, R = T>(
   source: ObservableSource<T>,
   selector?: (value: T) => R
 ): T | R {
-  const getSelectedSnapshot = useMemo<() => T | R>(() => {
-    if (!selector) return source.getSnapshot
-    let initialized = false
-    let prevRaw!: T
-    let prevSelected!: R
-    return (): R => {
-      const raw = source.getSnapshot()
-      if (initialized && Object.is(raw, prevRaw)) {
-        return prevSelected
+  const cacheRef = useRef<{
+    source: ObservableSource<T>
+    initialized: boolean
+    prevRaw: T
+    prevSelected: R
+    prevSelector: ((value: T) => R) | undefined
+  } | null>(null)
+
+  const getSelectedSnapshot = useCallback((): T | R => {
+    const raw = source.getSnapshot()
+    if (!selector) return raw
+    let cache = cacheRef.current
+    if (!cache || cache.source !== source) {
+      cache = {
+        source,
+        initialized: false,
+        prevRaw: raw,
+        prevSelected: undefined as R,
+        prevSelector: undefined,
       }
-      const selected = selector(raw)
-      if (initialized && Object.is(selected, prevSelected)) {
-        prevRaw = raw
-        return prevSelected
-      }
-      initialized = true
-      prevRaw = raw
-      prevSelected = selected
-      return selected
+      cacheRef.current = cache
     }
+    if (cache.initialized && Object.is(raw, cache.prevRaw) && cache.prevSelector === selector) {
+      return cache.prevSelected
+    }
+    const selected = selector(raw)
+    if (cache.initialized && Object.is(selected, cache.prevSelected)) {
+      cache.prevRaw = raw
+      cache.prevSelector = selector
+      return cache.prevSelected
+    }
+    cache.initialized = true
+    cache.prevRaw = raw
+    cache.prevSelected = selected
+    cache.prevSelector = selector
+    return selected
   }, [source, selector])
 
   return useSyncExternalStore(source.subscribe, getSelectedSnapshot, getSelectedSnapshot)
@@ -276,9 +300,30 @@ function ContributionBody<Owner extends object>({
   readonly performHaptic?: (effect: HapticEffect) => void
   readonly pullRefreshIndicator?: PullRefreshIndicatorConfig
 }): ReactNode {
-  const hasChildrenSpec = Boolean(entry.children && Object.keys(entry.children).length > 0)
+  const childSlotSet = useMemo<ReadonlySet<string> | null>(() => {
+    const names = entry.children ? Object.keys(entry.children) : []
+    return names.length > 0 ? new Set(names) : null
+  }, [entry.children])
   const slotsSnapshot = useObservable(
-    hasChildrenSpec && slots ? slots.state : STATIC_EMPTY_SLOTS_SOURCE
+    childSlotSet && slots ? slots.state : STATIC_EMPTY_SLOTS_SOURCE,
+    useCallback(
+      (snapshot: PluginSlotRegistrySnapshot): string => {
+        if (!childSlotSet) return ""
+        let sig = ""
+        for (const decl of snapshot.declarations) {
+          if (childSlotSet.has(decl.name)) {
+            sig += `d:${decl.name}:${decl.kind};`
+          }
+        }
+        for (const c of snapshot.contributions) {
+          if (childSlotSet.has(c.slot)) {
+            sig += `c:${c.slot}:${c.pluginId}:${c.id}:${c.generation}:${c.key ?? ""}:${c.order ?? ""}:${c.priority ?? ""};`
+          }
+        }
+        return sig
+      },
+      [childSlotSet]
+    )
   )
   const locale = useObservable(i18n ? i18n.locale : STATIC_LOCALE_SOURCE)
 
@@ -481,7 +526,7 @@ function ContributionBody<Owner extends object>({
   )
 }
 
-export function ContributionOutlet<Owner extends object = Record<string, never>>({
+function ContributionOutletImpl<Owner extends object = Record<string, never>>({
   entry,
   owner,
   slots,
@@ -506,6 +551,8 @@ export function ContributionOutlet<Owner extends object = Record<string, never>>
     </ContributionErrorBoundary>
   )
 }
+
+export const ContributionOutlet = memo(ContributionOutletImpl) as typeof ContributionOutletImpl
 
 function shellQualifiedKey(shell: PluginShellContribution): string {
   return `${shell.pluginId}:${shell.id}`

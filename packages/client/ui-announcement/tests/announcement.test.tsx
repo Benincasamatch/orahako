@@ -562,6 +562,10 @@ describe("@orahako/ui-announcement", () => {
           }}
         />
       )
+      await act(async () => {
+        await import("react-markdown")
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
 
       expect(dom.bodyEl.textContent).toContain("紧急")
       expect(dom.bodyEl.textContent).toContain("系统维护公告")

@@ -31,6 +31,7 @@ function Tabs({
   const rootRef = React.useRef<HTMLDivElement>(null)
   const activePanelRef = React.useRef<HTMLElement | null>(null)
   const gestureRef = React.useRef<SwipeGestureState | null>(null)
+  const gestureTabsRef = React.useRef<{ values: string[]; activeIndex: number } | null>(null)
   const lastDragEndRef = React.useRef(0)
   const pendingSlideDirRef = React.useRef<-1 | 0 | 1>(0)
 
@@ -119,6 +120,10 @@ function Tabs({
     const touch = event.touches[0]
     if (!touch) return
     activePanelRef.current = getActivePanel()
+    gestureTabsRef.current = {
+      values,
+      activeIndex: values.indexOf(currentValue),
+    }
     gestureRef.current = {
       startX: touch.clientX,
       startY: touch.clientY,
@@ -142,14 +147,16 @@ function Tabs({
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
       if (Math.abs(dy) >= Math.abs(dx)) {
         gestureRef.current = null
+        gestureTabsRef.current = null
         return
       }
       g.dragging = true
       el.style.transition = "none"
     }
 
-    const values = getTabValues()
-    const activeIndex = values.indexOf(currentValue)
+    const cached = gestureTabsRef.current
+    const values = cached ? cached.values : getTabValues()
+    const activeIndex = cached ? cached.activeIndex : values.indexOf(currentValue)
     const atStart = activeIndex <= 0 && dx > 0
     const atEnd = activeIndex >= values.length - 1 && dx < 0
     const offset = atStart || atEnd ? dx * 0.25 : dx * 0.85
@@ -161,13 +168,15 @@ function Tabs({
     onTouchEnd?.(event)
     const g = gestureRef.current
     const el = activePanelRef.current
+    const cached = gestureTabsRef.current
     gestureRef.current = null
     activePanelRef.current = null
+    gestureTabsRef.current = null
     if (!g || !g.dragging) return
     lastDragEndRef.current = Date.now()
 
-    const values = getTabValues()
-    const activeIndex = values.indexOf(currentValue)
+    const values = cached ? cached.values : getTabValues()
+    const activeIndex = cached ? cached.activeIndex : values.indexOf(currentValue)
     const width = rootRef.current?.clientWidth ?? 360
     const dt = Math.max(Date.now() - g.startTime, 1)
     const velocity = g.dx / dt

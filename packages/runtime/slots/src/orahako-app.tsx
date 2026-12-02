@@ -88,6 +88,8 @@ const STATIC_ROOT_LOCATION_SOURCE: ObservableSource<RouteLocation> = {
   subscribe: NOOP_SUBSCRIBE,
 }
 
+const EMPTY_OWNER: Record<string, never> = {}
+
 function isObservableSource<T = unknown>(value: unknown): value is ObservableSource<T> {
   return (
     typeof value === "object" &&
@@ -224,10 +226,23 @@ export function OrahakoApp({
     isPluginAppearanceService(appearanceCandidate)
       ? appearanceCandidate.state
       : STATIC_NULL_APPEARANCE_SOURCE
-  const appearanceSnapshot = useObservable(appearanceStateSource)
-  const pullRefreshIndicator = appearanceSnapshot?.pullRefreshIndicator
+  const pullRefreshIndicator = useObservable(
+    appearanceStateSource,
+    (snapshot) => snapshot?.pullRefreshIndicator
+  )
 
-  const slotsSnapshot = useObservable(slots ? slots.state : STATIC_EMPTY_SLOTS_SOURCE)
+  const rootSlotSignature = useObservable(
+    slots ? slots.state : STATIC_EMPTY_SLOTS_SOURCE,
+    (snapshot) => {
+      let sig = ""
+      for (const c of snapshot.contributions) {
+        if (c.slot === "root") {
+          sig += `${c.pluginId}:${c.id}:${c.generation}:${c.priority ?? ""};`
+        }
+      }
+      return sig
+    }
+  )
   const uiSnapshot = useObservable(ui ? ui.state : STATIC_EMPTY_UI_SOURCE)
   const routeLocation = useObservable(router ? router.current : STATIC_ROOT_LOCATION_SOURCE)
   const navRevision = useObservable(navigation ? navigation.state : STATIC_ZERO_SOURCE)
@@ -243,13 +258,32 @@ export function OrahakoApp({
     [i18n]
   )
   const i18nRevision = useObservable(i18nRevisionSource)
-  void slotsSnapshot
+  void rootSlotSignature
   void navRevision
   void i18nRevision
 
   const preferences = host.preferences
   const preferenceState = preferences?.state
-  const preferenceSnapshot = useObservable(preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE)
+  const activeShellPref = useObservable(
+    preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE,
+    (s) => s.activeShell
+  )
+  const activeThemePref = useObservable(
+    preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE,
+    (s) => s.activeTheme
+  )
+  const startupPagePref = useObservable(
+    preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE,
+    (s) => s.startupPage
+  )
+  const preferenceSnapshot = useMemo(
+    () => ({
+      activeShell: activeShellPref,
+      activeTheme: activeThemePref,
+      startupPage: startupPagePref,
+    }),
+    [activeShellPref, activeThemePref, startupPagePref]
+  )
 
   const [memoryShell, setMemoryShell] = useState<string | undefined>(() =>
     preferences?.getActiveShell()
@@ -395,7 +429,7 @@ export function OrahakoApp({
         <ContributionOutlet
           key={`${page.pluginId}:${page.id}:${page.generation}`}
           entry={page}
-          owner={{}}
+          owner={EMPTY_OWNER}
           slots={slots}
           i18n={i18n}
           performHaptic={performHaptic}
@@ -429,7 +463,7 @@ export function OrahakoApp({
         <ContributionOutlet
           key={`${rootEntry.pluginId}:${rootEntry.id}:${rootEntry.generation}`}
           entry={rootEntry}
-          owner={{}}
+          owner={EMPTY_OWNER}
           slots={slots}
           i18n={i18n}
           errorFallback={<KernelRecovery message={host.bootstrapError} />}

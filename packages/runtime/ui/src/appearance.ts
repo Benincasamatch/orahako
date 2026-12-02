@@ -145,6 +145,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
       if (this.disposed) return
       if (this.systemDark === event.matches) return
       this.systemDark = event.matches
+      if (this.colorMode !== "system") return
       this.publish()
     }
     if (typeof mql.addEventListener === "function") {
