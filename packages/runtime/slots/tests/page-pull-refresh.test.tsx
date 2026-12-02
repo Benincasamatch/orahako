@@ -1,6 +1,7 @@
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { PullRefreshIndicatorConfig } from "@orahako/sdk"
 import { PullRefreshSurface } from "../src/page-pull-refresh"
 
 interface TouchLike {
@@ -220,16 +221,19 @@ afterEach(async () => {
   restoreGlobals()
 })
 
-async function mount(refresh: {
-  onRefresh: () => Promise<void>
-  haptics?: boolean
-}): Promise<Mounted> {
+async function mount(
+  refresh: {
+    onRefresh: () => Promise<void>
+    haptics?: boolean
+  },
+  indicator?: PullRefreshIndicatorConfig
+): Promise<Mounted> {
   const performHaptic = vi.fn()
   const container = document.createElement("div") as unknown as NodeStub
   const reactRoot = createRoot(container as never)
   await act(async () => {
     reactRoot.render(
-      <PullRefreshSurface refresh={refresh} performHaptic={performHaptic}>
+      <PullRefreshSurface refresh={refresh} performHaptic={performHaptic} indicator={indicator}>
         <div>CONTENT</div>
       </PullRefreshSurface>
     )
@@ -414,5 +418,34 @@ describe("PullRefreshSurface", () => {
     unmount = undefined
     await act(async () => finish())
     expect(performHaptic).not.toHaveBeenCalled()
+  })
+
+  it("keeps the custom image indicator mounted during the retract transition and unmounts it on transitionend", async () => {
+    const { surface, bubble } = await mount(
+      { onRefresh: async () => {} },
+      { mode: "custom", customSrc: "https://example.test/pull.webp" }
+    )
+
+    expect(bubble.find((node) => node.tagName === "IMG")).toHaveLength(0)
+    expect(bubble.hasAttribute("data-ptr-active")).toBe(false)
+
+    await touch(surface, "touchstart", 200)()
+    await touch(surface, "touchmove", 230)()
+    expect(bubble.find((node) => node.tagName === "IMG")).toHaveLength(1)
+    expect(bubble.hasAttribute("data-ptr-active")).toBe(true)
+
+    // Releasing below threshold starts the retract transition: image must stay
+    // mounted while retracting instead of disappearing immediately.
+    await touch(surface, "touchend", 230)()
+    expect(surface.dataset.ptrState).toBe("idle")
+    expect(bubble.find((node) => node.tagName === "IMG")).toHaveLength(1)
+    expect(bubble.hasAttribute("data-ptr-active")).toBe(true)
+
+    // Once the retract transition finishes, the animated image is unmounted.
+    await act(async () => {
+      bubble.dispatch("transitionend", 0, 0)
+    })
+    expect(bubble.find((node) => node.tagName === "IMG")).toHaveLength(0)
+    expect(bubble.hasAttribute("data-ptr-active")).toBe(false)
   })
 })

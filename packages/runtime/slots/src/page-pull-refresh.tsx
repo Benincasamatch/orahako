@@ -8,6 +8,8 @@ const INDICATOR_SIZE_PX = 64
 const INDICATOR_GAP_PX = 8
 const MAX_OVERSHOOT_PX = 48
 const OVERSHOOT_RESISTANCE = 0.5
+const BUBBLE_TRANSITION_MS = 250
+const BUBBLE_RETRACT_FALLBACK_MS = BUBBLE_TRANSITION_MS + 50
 
 const INDICATOR_ASSET = "pull-refresh.webp"
 
@@ -82,6 +84,7 @@ export function PullRefreshSurface({
     setMounted(true)
   }, [])
   const [phase, setPhase] = useState<Phase>("idle")
+  const [indicatorActive, setIndicatorActive] = useState(false)
   const onRefreshRef = useRef(refresh.onRefresh)
   const hapticsEnabledRef = useRef(refresh.haptics !== false)
   const performHapticRef = useRef(performHaptic)
@@ -125,6 +128,23 @@ export function PullRefreshSurface({
     observer?.observe(root)
     observer?.observe(document.documentElement)
 
+    let hideTimer: ReturnType<typeof setTimeout> | null = null
+    const cancelHide = (): void => {
+      if (hideTimer !== null) {
+        clearTimeout(hideTimer)
+        hideTimer = null
+      }
+    }
+    const scheduleHide = (): void => {
+      cancelHide()
+      hideTimer = setTimeout(() => {
+        hideTimer = null
+        if (!disposed && phaseRef.current === "idle") {
+          setIndicatorActive(false)
+        }
+      }, BUBBLE_RETRACT_FALLBACK_MS)
+    }
+
     const applyPhase = (next: Phase): void => {
       if (phaseRef.current === next) return
       phaseRef.current = next
@@ -133,6 +153,12 @@ export function PullRefreshSurface({
       // the settle phases animate back. Toggled synchronously here so it lands
       // in the same style recalc as the geometry written right after it.
       bubble.style.transition = next === "pulling" || next === "armed" ? "none" : BUBBLE_TRANSITION
+      if (next !== "idle") {
+        cancelHide()
+        setIndicatorActive(true)
+      } else {
+        scheduleHide()
+      }
       setPhase(next)
     }
     // Geometry is written straight to the portalled bubble so touchmove never
@@ -248,14 +274,23 @@ export function PullRefreshSurface({
       reset()
     }
 
+    const handleTransitionEnd = (event: TransitionEvent): void => {
+      if (event.target !== bubble || phaseRef.current !== "idle") return
+      cancelHide()
+      setIndicatorActive(false)
+    }
+
+    bubble.addEventListener("transitionend", handleTransitionEnd)
     root.addEventListener("touchstart", handleStart, { passive: true })
     root.addEventListener("touchmove", handleMove, { passive: false })
     root.addEventListener("touchend", handleEnd, { passive: true })
     root.addEventListener("touchcancel", handleCancel, { passive: true })
     return () => {
       disposed = true
+      cancelHide()
       observer?.disconnect()
       window.removeEventListener("resize", measureOrigin)
+      bubble.removeEventListener("transitionend", handleTransitionEnd)
       root.removeEventListener("touchstart", handleStart)
       root.removeEventListener("touchmove", handleMove)
       root.removeEventListener("touchend", handleEnd)
@@ -264,7 +299,6 @@ export function PullRefreshSurface({
   }, [mounted])
 
   const refreshing = phase === "refreshing"
-  const active = phase !== "idle"
   const indicatorNode = (
     <div
       ref={anchorRef}
@@ -275,10 +309,11 @@ export function PullRefreshSurface({
       <div
         ref={bubbleRef}
         data-ptr-bubble=""
+        data-ptr-active={indicatorActive ? "" : undefined}
         className={
           indicatorSrc
-            ? `flex size-16 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg${active ? "will-change-transform" : ""}`
-            : `flex size-11 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg${active ? "will-change-transform" : ""}`
+            ? "flex size-16 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg data-[ptr-active]:will-change-transform"
+            : "flex size-11 items-center justify-center overflow-hidden rounded-full border bg-background shadow-lg data-[ptr-active]:will-change-transform"
         }
         style={{
           opacity: 0,
@@ -286,7 +321,7 @@ export function PullRefreshSurface({
         }}
       >
         {indicatorSrc ? (
-          active ? (
+          indicatorActive ? (
             // eslint-disable-next-line @next/next/no-img-element -- animated WebP must not be optimized away
             <img
               src={indicatorSrc}
@@ -323,5 +358,4 @@ export function PullRefreshSurface({
   )
 }
 
-const BUBBLE_TRANSITION =
-  "transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 250ms cubic-bezier(0.34, 1.56, 0.64, 1)"
+const BUBBLE_TRANSITION = `transform ${BUBBLE_TRANSITION_MS}ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity ${BUBBLE_TRANSITION_MS}ms cubic-bezier(0.34, 1.56, 0.64, 1)`
