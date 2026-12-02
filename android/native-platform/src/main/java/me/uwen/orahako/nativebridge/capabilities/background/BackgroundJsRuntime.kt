@@ -344,6 +344,15 @@ class AndroidBackgroundHostBridge(
     companion object {
         private const val TAG = "OrahakoBgJs"
         private val nextNotificationId = AtomicInteger(60_000)
+        private val sharedBaseClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+        }
 
         fun storagePrefsName(pluginId: String): String {
             val safe = pluginId.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -370,15 +379,8 @@ class AndroidBackgroundHostBridge(
         else "okhttp/${OkHttp.VERSION} orahako/$version"
     }
 
-    private val baseClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .build()
-    }
+    private val baseClient: OkHttpClient
+        get() = sharedBaseClient
 
     override suspend fun httpSend(requestJson: String): String = withContext(Dispatchers.IO) {
         val reqObj = JSONObject(requestJson)

@@ -74,22 +74,36 @@ export async function onRequestGet({ request, env }) {
     }
 
     const isAdmin = isAdminAuthorized(request, env);
-    if (!isAdmin && !(await isSiteActive(env))) {
+    const url = new URL(request.url);
+    const wantHistory = url.searchParams.get('history') === 'true';
+
+    if (wantHistory) {
+      const [active, history] = await Promise.all([
+        isAdmin ? Promise.resolve(true) : isSiteActive(env),
+        kv.get(HISTORY_KEY, 'json'),
+      ]);
+      if (!active) {
+        return new Response(
+          JSON.stringify({ message: 'Announcement system disabled' }),
+          { status: 404, headers: corsHeaders() }
+        );
+      }
+      return new Response(JSON.stringify(history || { entries: [] }), {
+        headers: corsHeaders(),
+      });
+    }
+
+    const [active, data] = await Promise.all([
+      isAdmin ? Promise.resolve(true) : isSiteActive(env),
+      kv.get(KV_KEY, 'json'),
+    ]);
+    if (!active) {
       return new Response(
         JSON.stringify({ message: 'Announcement system disabled' }),
         { status: 404, headers: corsHeaders() }
       );
     }
 
-    const url = new URL(request.url);
-    if (url.searchParams.get('history') === 'true') {
-      const history = (await kv.get(HISTORY_KEY, 'json')) || { entries: [] };
-      return new Response(JSON.stringify(history), {
-        headers: corsHeaders(),
-      });
-    }
-
-    const data = await kv.get(KV_KEY, 'json');
     if (!data) {
       return new Response(
         JSON.stringify({ message: 'No active announcement' }),

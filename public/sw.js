@@ -45,7 +45,7 @@ async function installShell(cache) {
       if (file.o + file.l > payload.byteLength - bodyStart) {
         throw new Error("Shell pack entry out of bounds");
       }
-      const body = payload.slice(bodyStart + file.o, bodyStart + file.o + file.l);
+      const body = new Uint8Array(payload, bodyStart + file.o, file.l);
       return cache.put(
         new URL(file.p, scopeUrl).href,
         new Response(body, { headers: { "content-type": file.t } }),

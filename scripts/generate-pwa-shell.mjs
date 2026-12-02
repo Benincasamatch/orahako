@@ -62,9 +62,7 @@ for (const fixed of [
   "manifest.webmanifest",
   "icon.svg",
   "icons/icon-192.png",
-  "icons/icon-512.png",
   "icons/icon-maskable-192.png",
-  "icons/icon-maskable-512.png",
 ]) {
   const file = join(distDir, fixed);
   if (existsSync(file)) {
