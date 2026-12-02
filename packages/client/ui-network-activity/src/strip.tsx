@@ -187,6 +187,7 @@ export type NetworkActivityStripProps = DerivedComponentProps<
 export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (props) => {
   const { t, locale, translateExternal, useStore, useActivity } = props
   const density = useStore((state) => state.density)
+  const showRequestLabel = useStore((state) => state.showRequestLabel)
   const showTiming = useStore((state) => state.showTiming)
   const showCompletionCheck = useStore((state) => state.showCompletionCheck)
   const snapshot = useActivity()
@@ -286,15 +287,17 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
     return (
       <span className="pointer-events-none inline-flex min-w-0 items-center gap-1 text-[11px] leading-none text-muted-foreground tabular-nums">
         <Loader2 className="size-3 shrink-0 animate-spin" />
-        <span className="max-w-[7rem] truncate">
-          {resolveActivityLabel(t, translateExternal, locale, current.label, current.category)}
-        </span>
+        {showRequestLabel && (
+          <span className="max-w-[7rem] truncate">
+            {resolveActivityLabel(t, translateExternal, locale, current.label, current.category)}
+          </span>
+        )}
         {showTiming && (
           <span className="shrink-0 text-foreground/60">
             {formatDuration(now - current.startedAt)}
           </span>
         )}
-        {snapshot.active.length > 1 && (
+        {showRequestLabel && snapshot.active.length > 1 && (
           <span className="shrink-0">+{snapshot.active.length - 1}</span>
         )}
       </span>

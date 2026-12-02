@@ -23,6 +23,9 @@ export const networkActivityDictionary = defineDictionary({
       description: "控制顶栏网络加载提示的详细程度",
       density: "显示模式",
       densityDescription: "选择顶栏中网络活动信息的密度。",
+      showRequestLabel: "简洁模式显示请求名称",
+      showRequestLabelDescription:
+        "关闭后仅保留加载转圈，不再显示当前请求名称与并发数（任务进度仍会显示）。",
       showTiming: "简洁模式显示计时",
       showTimingDescription: "在简洁模式下显示当前加载条目的实时耗时；详细和调试模式始终显示计时。",
       showCompletionCheck: "简洁模式显示完成对勾",
@@ -73,6 +76,9 @@ export const networkActivityDictionary = defineDictionary({
       description: "Control how much network activity detail appears in the top bar",
       density: "Display mode",
       densityDescription: "Choose the density of network activity information in the top bar.",
+      showRequestLabel: "Show request name in compact mode",
+      showRequestLabelDescription:
+        "When off, keep only the spinner and hide the active request name and count (task progress still appears).",
       showTiming: "Show timing in compact mode",
       showTimingDescription:
         "Show the live duration of the current item in compact mode. Detailed and debug modes always show timing.",

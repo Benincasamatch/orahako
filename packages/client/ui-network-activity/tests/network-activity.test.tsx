@@ -212,6 +212,7 @@ describe("@orahako/ui-network-activity", () => {
 
     const first = activitySettingsStore.create(storage)
     first.actions.setDensity("debug")
+    first.actions.setShowRequestLabel(false)
     first.actions.setShowTiming(true)
     first.actions.setShowCompletionCheck(false)
     first.actions.setShowMascots(true)
@@ -223,6 +224,7 @@ describe("@orahako/ui-network-activity", () => {
     await vi.waitFor(() => expect(second.hydrated.getSnapshot()).toBe(true))
     expect(second.source.getSnapshot()).toEqual({
       density: "debug",
+      showRequestLabel: false,
       showTiming: true,
       showCompletionCheck: false,
       showMascots: true,
@@ -311,6 +313,7 @@ describe("@orahako/ui-network-activity", () => {
         <ContributionOutlet entry={categoryEntry!} slots={slots} i18n={i18n} />
       )
       expect(settingsHtmlZh).toContain("显示模式")
+      expect(settingsHtmlZh).toContain("简洁模式显示请求名称")
       expect(settingsHtmlZh).toContain("显示嘿咻")
 
       i18n.setLocale("en")
@@ -318,6 +321,7 @@ describe("@orahako/ui-network-activity", () => {
         <ContributionOutlet entry={categoryEntry!} slots={slots} i18n={i18n} />
       )
       expect(settingsHtmlEn).toContain("Display mode")
+      expect(settingsHtmlEn).toContain("Show request name in compact mode")
       expect(settingsHtmlEn).toContain("Show Heixiu")
       i18n.setLocale("zh")
 
@@ -420,6 +424,33 @@ describe("@orahako/ui-network-activity", () => {
         vi.advanceTimersByTime(1_000)
       })
       expect(dom.container.toHtml()).not.toContain("data-network-compact-done")
+
+      // Disabling showRequestLabel keeps only the spinner for requests while preserving task progress
+      let finishSpinnerOnly1!: (outcome?: "ok" | "error" | "aborted") => void
+      let finishSpinnerOnly2!: (outcome?: "ok" | "error" | "aborted") => void
+      await act(async () => {
+        sharedStore.actions.setShowRequestLabel(false)
+        finishSpinnerOnly1 = http.activity.beginRequest("https://jwxt.ysu.edu.cn/grades", "GET")
+        finishSpinnerOnly2 = http.activity.beginRequest("https://cer.ysu.edu.cn/login", "POST")
+      })
+      const spinnerOnlyHtml = renderStrip()
+      expect(spinnerOnlyHtml).toContain("animate-spin")
+      expect(spinnerOnlyHtml).not.toContain("拉取成绩单")
+      expect(spinnerOnlyHtml).not.toContain("+1")
+
+      let explicitTask!: ReturnType<typeof http.activity.beginTask>
+      await act(async () => {
+        explicitTask = http.activity.beginTask({ label: "导出课表", total: 2 })
+        explicitTask.report()
+      })
+      const taskWhileHiddenHtml = renderStrip()
+      expect(taskWhileHiddenHtml).toContain("导出课表 1/2")
+      await act(async () => {
+        explicitTask.report("ok")
+        finishSpinnerOnly1("ok")
+        finishSpinnerOnly2("ok")
+        sharedStore.actions.setShowRequestLabel(true)
+      })
 
       // Disabling showCompletionCheck suppresses the compact checkmark animation
       await act(async () => {

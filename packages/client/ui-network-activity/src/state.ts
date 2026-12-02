@@ -4,6 +4,7 @@ export type ActivityDensity = "compact" | "detailed" | "debug"
 
 export interface ActivitySettingsState {
   readonly density: ActivityDensity
+  readonly showRequestLabel: boolean
   readonly showTiming: boolean
   readonly showCompletionCheck: boolean
   readonly showMascots: boolean
@@ -16,6 +17,7 @@ export function isActivityDensity(value: unknown): value is ActivityDensity {
 
 export const DEFAULT_ACTIVITY_SETTINGS: ActivitySettingsState = {
   density: "compact",
+  showRequestLabel: true,
   showTiming: false,
   showCompletionCheck: true,
   showMascots: true,
@@ -33,6 +35,11 @@ export const activitySettingsStore = defineStore({
     setDensity(ctx, density: ActivityDensity) {
       if (!isActivityDensity(density)) return
       ctx.set((prev) => (prev.density === density ? prev : { ...prev, density }))
+    },
+    setShowRequestLabel(ctx, showRequestLabel: boolean) {
+      ctx.set((prev) =>
+        prev.showRequestLabel === showRequestLabel ? prev : { ...prev, showRequestLabel }
+      )
     },
     setShowTiming(ctx, showTiming: boolean) {
       ctx.set((prev) => (prev.showTiming === showTiming ? prev : { ...prev, showTiming }))

@@ -47,6 +47,7 @@ export type NetworkActivitySettingsProps = DerivedComponentProps<
 export const NetworkActivitySettings: SlotComponent<NetworkActivitySettingsProps> = (props) => {
   const { t, useStore, actions } = props
   const density = useStore((state) => state.density)
+  const showRequestLabel = useStore((state) => state.showRequestLabel)
   const showTiming = useStore((state) => state.showTiming)
   const showCompletionCheck = useStore((state) => state.showCompletionCheck)
   const showMascots = useStore((state) => state.showMascots)
@@ -81,6 +82,12 @@ export const NetworkActivitySettings: SlotComponent<NetworkActivitySettingsProps
         </ToggleGroup>
         <p className="text-xs text-muted-foreground">{t(DENSITY_DESCRIPTION_KEY[density])}</p>
       </div>
+      <SettingSwitch
+        label={t("settings.showRequestLabel")}
+        description={t("settings.showRequestLabelDescription")}
+        checked={showRequestLabel}
+        onCheckedChange={actions.setShowRequestLabel}
+      />
       <SettingSwitch
         label={t("settings.showTiming")}
         description={t("settings.showTimingDescription")}
