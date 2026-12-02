@@ -177,7 +177,11 @@ function createTestRuntimeEnvironment(options?: {
     },
   }
 
-  const queryActivity = createObservableSource({ refreshingCount: 0, staleCount: 0 })
+  const queryActivity = createObservableSource({
+    loadingCount: 0,
+    refreshingCount: 0,
+    staleCount: 0,
+  })
   const query: QueryService = {
     source<T>(): ObservableSource<QuerySnapshot<T>> {
       return createObservableSource<QuerySnapshot<T>>({

@@ -152,6 +152,7 @@ export interface QueryDescriptor<T, K extends AcademicSliceKey = AcademicSliceKe
 }
 
 export interface QueryActivitySnapshot {
+  readonly loadingCount: number
   readonly refreshingCount: number
   readonly staleCount: number
 }

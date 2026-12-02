@@ -11,6 +11,7 @@ function createQueryService(
   refresh: (activity: TestActivity) => void
 ): RefreshableQueryService & { readonly invalidate: ReturnType<typeof vi.fn> } {
   const activity = createObservableSource<QueryActivitySnapshot>({
+    loadingCount: 0,
     refreshingCount: 0,
     staleCount: 0,
   })
@@ -23,8 +24,8 @@ describe("refreshActiveQueries", () => {
     vi.useFakeTimers()
     try {
       const query = createQueryService((activity) => {
-        activity.set({ refreshingCount: 1, staleCount: 1 })
-        setTimeout(() => activity.set({ refreshingCount: 0, staleCount: 0 }), 5)
+        activity.set({ loadingCount: 0, refreshingCount: 1, staleCount: 1 })
+        setTimeout(() => activity.set({ loadingCount: 0, refreshingCount: 0, staleCount: 0 }), 5)
       })
 
       const pending = refreshActiveQueries(query)
@@ -32,7 +33,37 @@ describe("refreshActiveQueries", () => {
       await pending
 
       expect(query.invalidate).toHaveBeenCalledOnce()
-      expect(query.activity.getSnapshot()).toEqual({ refreshingCount: 0, staleCount: 0 })
+      expect(query.activity.getSnapshot()).toEqual({
+        loadingCount: 0,
+        refreshingCount: 0,
+        staleCount: 0,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("waits for initial loading queries (loadingCount > 0) before resolving", async () => {
+    vi.useFakeTimers()
+    try {
+      let settled = false
+      const query = createQueryService((activity) => {
+        activity.set({ loadingCount: 1, refreshingCount: 1, staleCount: 0 })
+        // Cached queries finish refreshing first while an uncached query is still loading.
+        setTimeout(() => activity.set({ loadingCount: 1, refreshingCount: 0, staleCount: 0 }), 5)
+        setTimeout(() => activity.set({ loadingCount: 0, refreshingCount: 0, staleCount: 0 }), 20)
+      })
+
+      const pending = refreshActiveQueries(query).then(() => {
+        settled = true
+      })
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(settled).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(15)
+      await pending
+      expect(settled).toBe(true)
     } finally {
       vi.useRealTimers()
     }
@@ -42,7 +73,7 @@ describe("refreshActiveQueries", () => {
     vi.useFakeTimers()
     try {
       const query = createQueryService((activity) => {
-        activity.set({ refreshingCount: 1, staleCount: 1 })
+        activity.set({ loadingCount: 0, refreshingCount: 1, staleCount: 1 })
       })
 
       const pending = refreshActiveQueries(query, 10)
@@ -50,7 +81,11 @@ describe("refreshActiveQueries", () => {
       await pending
 
       expect(query.invalidate).toHaveBeenCalledOnce()
-      expect(query.activity.getSnapshot()).toEqual({ refreshingCount: 1, staleCount: 1 })
+      expect(query.activity.getSnapshot()).toEqual({
+        loadingCount: 0,
+        refreshingCount: 1,
+        staleCount: 1,
+      })
     } finally {
       vi.useRealTimers()
     }

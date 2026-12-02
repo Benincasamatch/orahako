@@ -533,7 +533,11 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
     })
     const unsub2 = src2.subscribe(() => {})
     expect(coldFetcher).not.toHaveBeenCalled()
-    expect(rig2.query.activity.getSnapshot()).toEqual({ refreshingCount: 0, staleCount: 0 })
+    expect(rig2.query.activity.getSnapshot()).toEqual({
+      loadingCount: 0,
+      refreshingCount: 0,
+      staleCount: 0,
+    })
     unsub2()
     rig2.query.dispose()
 
@@ -567,7 +571,11 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
       isRefreshing: true,
       isLoading: false,
     })
-    expect(rig3.query.activity.getSnapshot()).toEqual({ refreshingCount: 1, staleCount: 1 })
+    expect(rig3.query.activity.getSnapshot()).toEqual({
+      loadingCount: 0,
+      refreshingCount: 1,
+      staleCount: 1,
+    })
 
     const freshGrades: Grade[] = [{ ...SAMPLE_GRADE, score: "98" }]
     revalidateGate.resolve(freshGrades)
@@ -582,7 +590,11 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
       isRefreshing: false,
       error: null,
     })
-    expect(rig3.query.activity.getSnapshot()).toEqual({ refreshingCount: 0, staleCount: 0 })
+    expect(rig3.query.activity.getSnapshot()).toEqual({
+      loadingCount: 0,
+      refreshingCount: 0,
+      staleCount: 0,
+    })
 
     unsub3()
     rig3.query.dispose()
@@ -645,25 +657,44 @@ describe("QueryRuntimeService & queryRuntimePlugin", () => {
       isStale: true,
       isRefreshing: false,
     })
-    expect(rig.query.activity.getSnapshot()).toEqual({ refreshingCount: 0, staleCount: 1 })
+    expect(rig.query.activity.getSnapshot()).toEqual({
+      loadingCount: 0,
+      refreshingCount: 0,
+      staleCount: 1,
+    })
 
     // Unsubscribing clears staleCount from activity!
     unsubGrades()
-    expect(rig.query.activity.getSnapshot()).toEqual({ refreshingCount: 0, staleCount: 0 })
+    expect(rig.query.activity.getSnapshot()).toEqual({
+      loadingCount: 0,
+      refreshingCount: 0,
+      staleCount: 0,
+    })
 
     // 3. Non-persisted query ("labor") without fallback transitions to status: "error"
+    const laborGate = Promise.withResolvers<never>()
     const ecardSource = rig.query.source({
       feature: "labor",
       slice: "labor",
-      fetcher: async () => {
-        throw new ProviderError(ProviderErrorCode.NETWORK_ERROR, "Gateway timeout", undefined, 504)
-      },
+      fetcher: () => laborGate.promise,
     })
     const unsubEcard = ecardSource.subscribe(() => {})
+    expect(rig.query.activity.getSnapshot()).toEqual({
+      loadingCount: 1,
+      refreshingCount: 0,
+      staleCount: 0,
+    })
+    laborGate.reject(
+      new ProviderError(ProviderErrorCode.NETWORK_ERROR, "Gateway timeout", undefined, 504)
+    )
     await vi.waitFor(() => expect(ecardSource.getSnapshot().status).toBe("error"))
     expect(ecardSource.getSnapshot().data).toBeUndefined()
     expect(ecardSource.getSnapshot().error?.message).toBe("Gateway timeout")
-    expect(rig.query.activity.getSnapshot()).toEqual({ refreshingCount: 0, staleCount: 0 })
+    expect(rig.query.activity.getSnapshot()).toEqual({
+      loadingCount: 0,
+      refreshingCount: 0,
+      staleCount: 0,
+    })
 
     unsubEcard()
     rig.query.dispose()

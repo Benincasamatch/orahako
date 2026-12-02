@@ -449,7 +449,11 @@ class QuerySourceHandle {
 }
 
 function sameActivity(left: QueryActivitySnapshot, right: QueryActivitySnapshot): boolean {
-  return left.refreshingCount === right.refreshingCount && left.staleCount === right.staleCount
+  return (
+    left.loadingCount === right.loadingCount &&
+    left.refreshingCount === right.refreshingCount &&
+    left.staleCount === right.staleCount
+  )
 }
 
 export class QueryRuntimeService implements QueryService, ScopedPluginService<QueryService> {
@@ -483,7 +487,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
   private lastSessionSnapshot: SessionSnapshot | null = null
 
   private readonly activitySource = createObservableSource<QueryActivitySnapshot>(
-    { refreshingCount: 0, staleCount: 0 },
+    { loadingCount: 0, refreshingCount: 0, staleCount: 0 },
     sameActivity
   )
 
@@ -510,7 +514,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     this.handles.clear()
     this.latestHandleKeys.clear()
     this.records.clear()
-    this.activitySource.set({ refreshingCount: 0, staleCount: 0 })
+    this.activitySource.set({ loadingCount: 0, refreshingCount: 0, staleCount: 0 })
   }
 
   key = (identity: ProviderQueryIdentity): readonly unknown[] => {
@@ -1402,6 +1406,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
 
   private recomputeActivity(): void {
     if (this.disposed) return
+    let loadingCount = 0
     let refreshingCount = 0
     let staleCount = 0
 
@@ -1411,8 +1416,11 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     for (const record of observedRecords) {
       if (!this.isRecordMatchingCurrentEnv(record)) continue
       const isObserved = this.hasEnabledActiveHandle(record)
-      const isActivelyRefreshing = isObserved || record.manualRefreshCount > 0
-      if (isActivelyRefreshing && record.fields.isRefreshing) {
+      const isActivelyFetching = isObserved || record.manualRefreshCount > 0
+      if (isActivelyFetching && record.fields.isLoading) {
+        loadingCount += 1
+      }
+      if (isActivelyFetching && record.fields.isRefreshing) {
         refreshingCount += 1
       }
       if (isObserved && record.fields.isStale) {
@@ -1420,7 +1428,7 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
       }
     }
 
-    this.activitySource.set({ refreshingCount, staleCount })
+    this.activitySource.set({ loadingCount, refreshingCount, staleCount })
   }
 
   private isRecordMatchingCurrentEnv(record: QueryIdentityRecord): boolean {

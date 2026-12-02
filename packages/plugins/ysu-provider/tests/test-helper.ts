@@ -215,7 +215,11 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
   }
   const activitySource = createObservableSource<NetworkActivitySnapshot>(activitySnapshot)
   const localeSource = createObservableSource<PluginLocale>("zh")
-  const queryActivity = createObservableSource({ refreshingCount: 0, staleCount: 0 })
+  const queryActivity = createObservableSource({
+    loadingCount: 0,
+    refreshingCount: 0,
+    staleCount: 0,
+  })
 
   const ctx = createYSUContext({
     config,

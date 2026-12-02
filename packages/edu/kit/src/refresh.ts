@@ -32,7 +32,13 @@ export async function refreshActiveQueries(
   }
   const check = (): void => {
     const activity = query.activity.getSnapshot()
-    if (activity.refreshingCount === 0 && activity.staleCount === 0) finish()
+    if (
+      activity.loadingCount === 0 &&
+      activity.refreshingCount === 0 &&
+      activity.staleCount === 0
+    ) {
+      finish()
+    }
   }
   unsubscribe = query.activity.subscribe(check)
   setTimeout(check, 0)
