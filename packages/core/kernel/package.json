@@ -10,7 +10,7 @@
   "dependencies": {
     "@orahako/sdk": "workspace:*",
     "ajv": "^8.20.0",
-    "es-module-lexer": "^3.0.4",
+    "es-module-lexer": "^3.0.5",
     "fflate": "^0.8.3",
     "semver": "^7.8.2"
   },

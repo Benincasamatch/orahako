@@ -137,6 +137,7 @@ describe("PluginHost Cordis-native boot, bundles, and recovery", () => {
         name: id,
         summary: id,
         author: "Test",
+        trust: "verified",
         categories: ["feature"],
         versions: [
           {

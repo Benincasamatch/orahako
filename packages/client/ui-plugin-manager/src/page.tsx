@@ -1,14 +1,10 @@
 import {
-  AlertTriangle,
-  ArrowRight,
   Check,
   Download,
-  Globe,
   Package,
   Palette,
   Puzzle,
   RefreshCw,
-  ShieldAlert,
   ShieldCheck,
   Store,
   Trash2,
@@ -47,12 +43,6 @@ import {
   Button,
   Card,
   CardContent,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -72,6 +62,7 @@ import {
 import { groupByPluginCategory, pluginCategory, type PluginCategory } from "./categories"
 import type { PluginManagerActivitySnapshot, PluginManagerTab } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
+import { InstallConfirmDialog, WithdrawnNotice } from "./shared"
 import type { PluginManagerPreferencesStore } from "./store"
 
 const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -791,31 +782,15 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                         )}
                       </div>
                       {plugin.withdrawn && (
-                        <div
-                          data-plugin-withdrawn-notice={plugin.id}
-                          className="flex flex-col gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200"
-                        >
-                          <div className="flex items-start gap-2 leading-relaxed">
-                            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                            <span>
-                              {t("withdrawnInstalledNotice", { reason: plugin.withdrawn.reason })}
-                            </span>
-                          </div>
-                          {plugin.withdrawn.replacedBy && (
-                            <div className="flex justify-end">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 rounded-lg px-2.5 text-xs"
-                                data-plugin-replacement={plugin.withdrawn.replacedBy}
-                                onClick={() => openPluginDetail?.(plugin.withdrawn!.replacedBy!)}
-                              >
-                                {t("viewReplacement")}
-                                <ArrowRight data-icon="inline-end" className="size-3.5" />
-                              </Button>
-                            </div>
-                          )}
-                        </div>
+                        <WithdrawnNotice
+                          withdrawn={plugin.withdrawn}
+                          message={t("withdrawnInstalledNotice", {
+                            reason: plugin.withdrawn.reason,
+                          })}
+                          t={t}
+                          onOpenReplacement={openPluginDetail}
+                          dataAttr={{ "data-plugin-withdrawn-notice": plugin.id }}
+                        />
                       )}
                       {plugin.error && (
                         <p className="text-xs break-words text-destructive">{plugin.error}</p>
@@ -1070,31 +1045,14 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                       )}
                     </div>
                     {plugin.withdrawn && (
-                      <div
-                        data-market-withdrawn-notice={plugin.id}
-                        className="flex flex-col gap-2 rounded-xl bg-amber-500/12 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
-                      >
-                        <div className="flex items-start gap-2 leading-relaxed">
-                          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                          <span>
-                            {t("withdrawnReasonPrefix", { reason: plugin.withdrawn.reason })}
-                          </span>
-                        </div>
-                        {plugin.withdrawn.replacedBy && (
-                          <div className="flex justify-end">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 rounded-lg px-2.5 text-xs"
-                              data-plugin-replacement={plugin.withdrawn.replacedBy}
-                              onClick={() => openPluginDetail?.(plugin.withdrawn!.replacedBy!)}
-                            >
-                              {t("viewReplacement")}
-                              <ArrowRight data-icon="inline-end" className="size-3.5" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
+                      <WithdrawnNotice
+                        withdrawn={plugin.withdrawn}
+                        message={t("withdrawnReasonPrefix", { reason: plugin.withdrawn.reason })}
+                        t={t}
+                        onOpenReplacement={openPluginDetail}
+                        className="py-2"
+                        dataAttr={{ "data-market-withdrawn-notice": plugin.id }}
+                      />
                     )}
                   </div>
                 )
@@ -1144,75 +1102,13 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         installedSection
       )}
 
-      <Dialog
-        open={pendingInstall !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingInstall(null)
-        }}
-      >
-        {pendingInstall && (
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex flex-wrap items-center gap-2">
-                <span>
-                  {t(pendingInstall.isUpdate ? "updateDialogTitle" : "installDialogTitle", {
-                    name: pendingInstall.plugin.name,
-                  })}
-                </span>
-                <span className="font-mono text-xs font-normal text-muted-foreground">
-                  v{pendingInstall.release.version}
-                </span>
-              </DialogTitle>
-              <DialogDescription>
-                {t(
-                  (pendingInstall.release.hosts ?? []).length > 0
-                    ? "installDialogHostsDesc"
-                    : "installDialogUnreviewedDesc"
-                )}
-              </DialogDescription>
-            </DialogHeader>
-            {pendingInstall.plugin.trust === "unreviewed" && (
-              <div
-                data-install-unreviewed-warning
-                className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
-              >
-                <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-                <span>{t("unreviewedWarning")}</span>
-              </div>
-            )}
-            {(pendingInstall.release.hosts ?? []).length > 0 && (
-              <>
-                <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
-                  {(pendingInstall.release.hosts ?? []).map((host) => (
-                    <li
-                      key={host}
-                      className="flex items-center gap-2 font-mono text-xs text-foreground"
-                    >
-                      <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{host}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {t("installDialogHostsNote")}
-                </p>
-              </>
-            )}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setPendingInstall(null)}>
-                {t("installDialogCancel")}
-              </Button>
-              <Button disabled={locked} onClick={() => void confirmPendingInstall()}>
-                {t(
-                  pendingInstall.isUpdate
-                    ? "installDialogConfirmUpdate"
-                    : "installDialogConfirmInstall"
-                )}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </Dialog>
+      <InstallConfirmDialog
+        pending={pendingInstall}
+        locked={locked}
+        t={t}
+        onCancel={() => setPendingInstall(null)}
+        onConfirm={() => void confirmPendingInstall()}
+      />
     </div>
   )
 }

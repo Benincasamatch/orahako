@@ -99,6 +99,7 @@ describe("marketplace index validation & v1 release selection", () => {
     name: "ZMU Provider",
     summary: "ZMU",
     author: "Orahako",
+    trust: "verified",
     categories: ["provider"],
     versions: [
       {
@@ -202,7 +203,7 @@ describe("marketplace index validation & v1 release selection", () => {
     })
     expect(withUnreviewed.plugins[0]?.trust).toBe("unreviewed")
 
-    for (const invalidTrust of ["official", "community", "unknown"]) {
+    for (const invalidTrust of [undefined, "official", "community", "unknown"]) {
       expect(() =>
         validateMarketplaceIndex({
           ...marketJson,
@@ -321,15 +322,12 @@ describe("marketplace index validation & v1 release selection", () => {
     const apiUrl = "https://orahako.welain.com/api/plugins"
     const rawUrl =
       "https://raw.githubusercontent.com/orahako-community/plugin-registry/index/plugins.json"
-    const cdnUrl =
-      "https://cdn.jsdelivr.net/gh/orahako-community/plugin-registry@index/plugins.json"
     const thirdPartyRaw =
       "https://raw.githubusercontent.com/example/community-registry/main/plugins.json"
     const thirdPartyCdn = "https://cdn.jsdelivr.net/gh/example/community-registry@main/plugins.json"
 
     expect(resolveMarketUrls(apiUrl)).toEqual([apiUrl, rawUrl])
     expect(resolveMarketUrls(rawUrl)).toEqual([apiUrl, rawUrl])
-    expect(resolveMarketUrls(cdnUrl)).toEqual([apiUrl, rawUrl])
     expect(resolveMarketUrls(thirdPartyRaw)).toEqual([thirdPartyCdn, thirdPartyRaw])
     expect(resolveMarketUrls(thirdPartyCdn)).toEqual([thirdPartyCdn, thirdPartyRaw])
     expect(resolveMarketUrls("https://market.example.com/plugins.json")).toEqual([
@@ -397,6 +395,7 @@ describe("marketplace index validation & v1 release selection", () => {
           name: "图书馆座位预约",
           summary: "燕山大学图书馆座位预约",
           author: "orahako",
+          trust: "verified",
           categories: ["campus"],
           versions: [
             {
@@ -425,6 +424,7 @@ describe("marketplace index validation & v1 release selection", () => {
             name: "图书馆座位预约",
             summary: "燕山大学图书馆座位预约",
             author: "orahako",
+            trust: "verified",
             categories: ["campus"],
             versions: [
               {

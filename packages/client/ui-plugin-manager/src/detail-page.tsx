@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   ArrowRight,
   ExternalLink,
   Globe,
@@ -34,12 +33,6 @@ import {
   Button,
   Card,
   CardContent,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -55,6 +48,7 @@ import {
 } from "@orahako/ui-primitives"
 import type { PluginManagerActivitySnapshot } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
+import { InstallConfirmDialog, WithdrawnNotice } from "./shared"
 
 export interface PluginDetailPageInject {
   readonly enablePlugin: (id: string) => Promise<void>
@@ -73,7 +67,7 @@ export interface PluginDetailPageInject {
   readonly getLoadErrors: () => ReadonlyMap<string, string>
   readonly getPlatform: () => PluginPlatform
   readonly confirmUninstall?: (message: string) => boolean
-  readonly openPluginDetail?: (id: string) => void
+  readonly openPluginDetail: (id: string) => void
   readonly navigateBack: () => void
   readonly hooks: {
     readonly location: ObservableSource<RouteLocation>
@@ -416,17 +410,14 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
           )}
 
           {withdrawn && (
-            <div
-              data-detail-withdrawn-notice
-              className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
-            >
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                {t(isInstalled ? "withdrawnInstalledNotice" : "withdrawnReasonPrefix", {
-                  reason: withdrawn.reason,
-                })}
-              </span>
-            </div>
+            <WithdrawnNotice
+              withdrawn={withdrawn}
+              message={t(isInstalled ? "withdrawnInstalledNotice" : "withdrawnReasonPrefix", {
+                reason: withdrawn.reason,
+              })}
+              t={t}
+              dataAttr={{ "data-detail-withdrawn-notice": true }}
+            />
           )}
 
           {error && (
@@ -446,7 +437,7 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
                 size="sm"
                 variant="outline"
                 data-plugin-replacement={withdrawn.replacedBy}
-                onClick={() => openPluginDetail?.(withdrawn.replacedBy!)}
+                onClick={() => openPluginDetail(withdrawn.replacedBy!)}
               >
                 {t("viewReplacement")}
                 <ArrowRight data-icon="inline-end" className="size-3.5" />
@@ -667,78 +658,21 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
         </GroupedList>
       </SettingsSection>
 
-      <Dialog
-        open={pendingRelease !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingRelease(null)
-        }}
-      >
-        {pendingRelease && (
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex flex-wrap items-center gap-2">
-                <span>
-                  {t(
-                    pendingRelease.mode === "update" ? "updateDialogTitle" : "installDialogTitle",
-                    {
-                      name: pendingRelease.plugin.name,
-                    }
-                  )}
-                </span>
-                <span className="font-mono text-xs font-normal text-muted-foreground">
-                  v{pendingRelease.release.version}
-                </span>
-              </DialogTitle>
-              <DialogDescription>
-                {t(
-                  (pendingRelease.release.hosts ?? []).length > 0
-                    ? "installDialogHostsDesc"
-                    : "installDialogUnreviewedDesc"
-                )}
-              </DialogDescription>
-            </DialogHeader>
-            {pendingRelease.plugin.trust === "unreviewed" && (
-              <div
-                data-install-unreviewed-warning
-                className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
-              >
-                <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-                <span>{t("unreviewedWarning")}</span>
-              </div>
-            )}
-            {(pendingRelease.release.hosts ?? []).length > 0 && (
-              <>
-                <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
-                  {(pendingRelease.release.hosts ?? []).map((host) => (
-                    <li
-                      key={host}
-                      className="flex items-center gap-2 font-mono text-xs text-foreground"
-                    >
-                      <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{host}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {t("installDialogHostsNote")}
-                </p>
-              </>
-            )}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setPendingRelease(null)}>
-                {t("installDialogCancel")}
-              </Button>
-              <Button disabled={locked} onClick={() => void confirmPendingRelease()}>
-                {t(
-                  pendingRelease.mode === "update"
-                    ? "installDialogConfirmUpdate"
-                    : "installDialogConfirmInstall"
-                )}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </Dialog>
+      <InstallConfirmDialog
+        pending={
+          pendingRelease
+            ? {
+                plugin: pendingRelease.plugin,
+                release: pendingRelease.release,
+                isUpdate: pendingRelease.mode === "update",
+              }
+            : null
+        }
+        locked={locked}
+        t={t}
+        onCancel={() => setPendingRelease(null)}
+        onConfirm={() => void confirmPendingRelease()}
+      />
     </div>
   )
 }

@@ -1022,7 +1022,7 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       es-module-lexer:
-        specifier: ^3.0.4
+        specifier: ^3.0.5
         version: 3.0.5
       fflate:
         specifier: ^0.8.3

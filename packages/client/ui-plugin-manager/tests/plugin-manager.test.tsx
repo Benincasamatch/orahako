@@ -344,6 +344,7 @@ describe("@orahako/ui-plugin-manager", () => {
           name: "Campus Provider",
           summary: "Initialization-only school provider",
           author: "orahako",
+          trust: "verified",
           categories: ["provider"],
           versions: [
             {
@@ -362,6 +363,7 @@ describe("@orahako/ui-plugin-manager", () => {
           name: "Community Toy",
           summary: "Fun campus toy",
           author: "orahako",
+          trust: "verified",
           categories: ["toybox"],
           versions: [
             {
@@ -389,6 +391,7 @@ describe("@orahako/ui-plugin-manager", () => {
           name: "Mint Theme",
           summary: "Fresh mint palette",
           author: "orahako",
+          trust: "verified",
           categories: ["theme"],
           versions: [
             {
@@ -972,6 +975,7 @@ describe("@orahako/ui-plugin-manager", () => {
           name: "Slow Plugin",
           summary: "Downloads slowly",
           author: "orahako",
+          trust: "verified",
           categories: ["toybox"],
           versions: [
             {

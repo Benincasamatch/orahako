@@ -56,8 +56,6 @@ export class PluginUIRegistry
   private readonly themes = new Map<string, PluginThemeContribution>()
   private readonly shells = new Map<string, PluginShellContribution>()
   private generation = 0
-  private batchDepth = 0
-  private batchDirty = false
 
   constructor() {
     this.state = {
@@ -354,28 +352,7 @@ export class PluginUIRegistry
     }
   }
 
-  withBatch<T>(fn: () => T): T {
-    this.batchDepth += 1
-    try {
-      return fn()
-    } finally {
-      this.batchDepth -= 1
-      if (this.batchDepth === 0 && this.batchDirty) {
-        this.batchDirty = false
-        this.flushPublish()
-      }
-    }
-  }
-
   private publish(): void {
-    if (this.batchDepth > 0) {
-      this.batchDirty = true
-      return
-    }
-    this.flushPublish()
-  }
-
-  private flushPublish(): void {
     const next: PluginUIServiceSnapshot = {
       pages: Array.from(this.pages.values()),
       navigation: Array.from(this.navigation.values()).sort(

@@ -160,7 +160,7 @@ async function loadLexer(): Promise<typeof import("es-module-lexer")> {
   if (!lexerModulePromise) {
     lexerModulePromise = import("es-module-lexer")
       .then(async (mod) => {
-        await (typeof mod.init === "function" ? mod.init() : mod.init)
+        await mod.init()
         return mod
       })
       .catch((error) => {

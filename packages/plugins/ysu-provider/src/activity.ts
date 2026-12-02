@@ -73,8 +73,6 @@ export function labelYsuRequest(url: string, extraHosts?: ReadonlySet<string>): 
   if (path.startsWith("/jwglxt/")) return "networkActivity.ysu.jwxtLogin"
   if (path.startsWith("/jwapp/code/")) return "networkActivity.ysu.codes"
   if (path.startsWith("/jwapp/sys/")) return labelJwapp(path)
-  if (path.startsWith("/publicapp/")) return "networkActivity.ysu.ecard"
-  if (path.startsWith("/pay/")) return "networkActivity.ysu.payment"
   if (path.startsWith("/xsfw/")) return "networkActivity.ysu.studentAffairs"
   if (path.includes("/xuefen/")) return "networkActivity.ysu.credits"
   if (path.includes("/huodongku/")) return "networkActivity.ysu.activities"
@@ -113,8 +111,6 @@ export function classifyYsuRequest(
   if (!isYsuHost(host, extraHosts)) return undefined
   if (path.startsWith("/authserver")) return "auth"
   if (path.startsWith("/jwmobile")) return "mobile"
-  if (path.startsWith("/publicapp")) return "one-stop"
-  if (path === "/pay" || path.startsWith("/pay/")) return "payment"
   if (path.startsWith("/jwapp") || path.startsWith("/jwglxt") || path.startsWith("/jwxt")) {
     return "academic"
   }
@@ -168,8 +164,6 @@ export const ysuPluginTranslations: PluginTranslations = {
         mobileLogin: "移动端登录",
         mobileLesson: "当前课程",
         signin: "课堂签到",
-        ecard: "校园卡",
-        payment: "缴费平台",
         studentAffairs: "学工服务",
         credits: "学分申报",
         activities: "活动库",
@@ -214,8 +208,6 @@ export const ysuPluginTranslations: PluginTranslations = {
         mobileLogin: "Mobile login",
         mobileLesson: "Current lesson",
         signin: "Class check-in",
-        ecard: "Campus card",
-        payment: "Payments",
         studentAffairs: "Student affairs",
         credits: "Credit applications",
         activities: "Activities",

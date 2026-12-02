@@ -32,7 +32,7 @@ export interface MarketplacePlugin {
   name: string
   summary: string
   author: string
-  trust?: MarketplacePluginTrust
+  trust: MarketplacePluginTrust
   readonly withdrawn?: MarketplacePluginWithdrawn
   homepage?: string
   icon?: string
@@ -60,8 +60,6 @@ const MARKET_CACHE_PREFIX = "orahako-plugin-market-cache:"
 const OFFICIAL_MARKET_API_URL = "https://orahako.welain.com/api/plugins"
 const OFFICIAL_MARKET_RAW_URL =
   "https://raw.githubusercontent.com/orahako-community/plugin-registry/index/plugins.json"
-const OFFICIAL_MARKET_CDN_URL =
-  "https://cdn.jsdelivr.net/gh/orahako-community/plugin-registry@index/plugins.json"
 const GITHUB_RAW_PREFIX = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/
 const JSDELIVR_GH_PREFIX = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.+)$/
 
@@ -70,11 +68,7 @@ const JSDELIVR_GH_PREFIX = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)
  * Other GitHub Raw and jsDelivr URLs prefer jsDelivr; custom URLs are returned as-is.
  */
 export function resolveMarketUrls(url: string): readonly string[] {
-  if (
-    url === OFFICIAL_MARKET_API_URL ||
-    url === OFFICIAL_MARKET_RAW_URL ||
-    url === OFFICIAL_MARKET_CDN_URL
-  ) {
+  if (url === OFFICIAL_MARKET_API_URL || url === OFFICIAL_MARKET_RAW_URL) {
     return [OFFICIAL_MARKET_API_URL, OFFICIAL_MARKET_RAW_URL]
   }
   const rawMatch = GITHUB_RAW_PREFIX.exec(url)
@@ -288,7 +282,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
       !isPlainRecord(rawPlugin) ||
       typeof rawPlugin.id !== "string" ||
       typeof rawPlugin.name !== "string" ||
-      (rawPlugin.trust !== undefined && !isTrustLevel(rawPlugin.trust)) ||
+      !isTrustLevel(rawPlugin.trust) ||
       !Array.isArray(rawPlugin.versions)
     ) {
       throw new Error("Invalid plugin market entry")
@@ -362,7 +356,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
       name: rawPlugin.name,
       summary: typeof rawPlugin.summary === "string" ? rawPlugin.summary : "",
       author: typeof rawPlugin.author === "string" ? rawPlugin.author : "",
-      ...(rawPlugin.trust !== undefined ? { trust: rawPlugin.trust } : {}),
+      trust: rawPlugin.trust,
       ...(withdrawn !== undefined ? { withdrawn } : {}),
       ...(typeof rawPlugin.homepage === "string" ? { homepage: rawPlugin.homepage } : {}),
       ...(typeof rawPlugin.icon === "string" ? { icon: rawPlugin.icon } : {}),

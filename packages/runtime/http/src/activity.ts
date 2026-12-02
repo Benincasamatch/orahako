@@ -302,6 +302,9 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
   }
 
   reset(): void {
+    this.clearBytesFlushTimer()
+    this.bytesDirty = false
+    this.lastBytesPublishAt = 0
     this.generation += 1
     this.active.clear()
     this.listeners.clear()

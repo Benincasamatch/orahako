@@ -275,6 +275,7 @@ export function createXGXT(ctx: YSUContext, cas: CasAuthorizer): XgxtProtocol {
   let inflightReauth: Promise<void> | null = null
   let appRoleReady = false
   let inflightRole: Promise<void> | null = null
+  let inflightTerms: Promise<EvaluationTerm[]> | null = null
   let sessionGeneration = 0
 
   function getJar(): CookieJar {
@@ -291,6 +292,7 @@ export function createXGXT(ctx: YSUContext, cas: CasAuthorizer): XgxtProtocol {
     inflightReauth = null
     appRoleReady = false
     inflightRole = null
+    inflightTerms = null
     sessionGeneration = 0
   }
 
@@ -571,8 +573,6 @@ export function createXGXT(ctx: YSUContext, cas: CasAuthorizer): XgxtProtocol {
       throw e
     }
   }
-
-  let inflightTerms: Promise<EvaluationTerm[]> | null = null
 
   async function queryEvaluationTerms(): Promise<EvaluationTerm[]> {
     if (inflightTerms) return inflightTerms

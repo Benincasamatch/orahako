@@ -320,7 +320,7 @@ describe("YSU SchoolProvider 15-slice functional integration", () => {
     })
   })
 
-  it("executes representative queries across JWXT-backed, mobile, ecard, epay, ldxt, scxt, xgxt, nativePolling, and diagnostics slices", async () => {
+  it("executes representative queries across JWXT-backed, mobile, ldxt, scxt, xgxt, nativePolling, and diagnostics slices", async () => {
     const { ctx, secureStore } = createTestContext({
       initialState: {
         activeSchoolId: "ysu",

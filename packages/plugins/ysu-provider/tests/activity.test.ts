@@ -50,8 +50,6 @@ describe("labelYsuRequest & classifyYsuRequest", () => {
       "networkActivity.ysu.mobileLesson",
     ],
     ["https://jwxt.ysu.edu.cn/jwmobile/biz/v410/signin/sign", "networkActivity.ysu.signin"],
-    ["https://ehall.ysu.edu.cn/publicapp/sys/myyktzd/index.do", "networkActivity.ysu.ecard"],
-    ["https://epay.ysu.edu.cn/pay/allPay.html", "networkActivity.ysu.payment"],
     [
       "https://xgxt.ysu.edu.cn/xsfw/sys/swpubapp/indexmenu/getAppConfig.do",
       "networkActivity.ysu.studentAffairs",
@@ -70,8 +68,6 @@ describe("labelYsuRequest & classifyYsuRequest", () => {
     ["https://open.weixin.qq.com/connect/qrconnect", "wechat"],
     ["https://cer.ysu.edu.cn/authserver/login", "auth"],
     ["https://jwxt.ysu.edu.cn/jwmobile/auth/index", "mobile"],
-    ["https://ehall.ysu.edu.cn/publicapp/sys/myyktzd/index.do", "one-stop"],
-    ["https://epay.ysu.edu.cn/pay/allPay.html", "payment"],
     ["https://jwxt.ysu.edu.cn/jwapp/sys/cjcx/modules/cjcx/xscjcx.do", "academic"],
     ["https://xgxt.ysu.edu.cn/xsfw/sys/zhcptybbapp/index.do", "campus"],
     ["https://example.com/authserver/login", undefined],

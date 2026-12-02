@@ -231,11 +231,7 @@ function measureDimensionB(): DimensionResult {
       } as never)
     }
   }
-  if ("withBatch" in ui && typeof (ui as { withBatch?: unknown }).withBatch === "function") {
-    ;(ui as unknown as { withBatch: (fn: () => void) => void }).withBatch(doRegistrations)
-  } else {
-    doRegistrations()
-  }
+  doRegistrations()
 
   const metrics: MetricResult[] = [
     {

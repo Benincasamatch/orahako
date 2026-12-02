@@ -46,10 +46,7 @@ export class NavigationRuntimeService
   private scopeCache = new Map<string, readonly PluginNavigationContribution[]>()
   private resolveCache = new Map<string, NavigationTarget | undefined>()
   private cachedSources: SemanticNavSources | null = null
-  private cachedPageByKey: Map<
-    string,
-    PluginUIService["state"] extends never ? never : SemanticNavSources["pages"][number]
-  > | null = null
+  private cachedPageByKey: Map<string, SemanticNavSources["pages"][number]> | null = null
 
   constructor(
     private readonly ui: NavigationUISource,

@@ -1,0 +1,154 @@
+import { AlertTriangle, ArrowRight, Globe, ShieldAlert } from "lucide-react"
+import type {
+  MarketplacePlugin,
+  MarketplacePluginWithdrawn,
+  MarketplaceRelease,
+  TranslationKeyOf,
+} from "@orahako/sdk"
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@orahako/ui-primitives"
+import type { PluginsDictionary } from "./dictionary"
+
+type TranslateFn = (
+  key: TranslationKeyOf<PluginsDictionary>,
+  params?: Record<string, string | number>
+) => string
+
+export interface PendingInstallConfirmation {
+  readonly plugin: MarketplacePlugin
+  readonly release: MarketplaceRelease
+  readonly isUpdate: boolean
+}
+
+export function InstallConfirmDialog({
+  pending,
+  locked,
+  t,
+  onCancel,
+  onConfirm,
+}: {
+  readonly pending: PendingInstallConfirmation | null
+  readonly locked: boolean
+  readonly t: TranslateFn
+  readonly onCancel: () => void
+  readonly onConfirm: () => void
+}) {
+  const hosts = pending?.release.hosts ?? []
+
+  return (
+    <Dialog
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open) onCancel()
+      }}
+    >
+      {pending && (
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2">
+              <span>
+                {t(pending.isUpdate ? "updateDialogTitle" : "installDialogTitle", {
+                  name: pending.plugin.name,
+                })}
+              </span>
+              <span className="font-mono text-xs font-normal text-muted-foreground">
+                v{pending.release.version}
+              </span>
+            </DialogTitle>
+            <DialogDescription>
+              {t(hosts.length > 0 ? "installDialogHostsDesc" : "installDialogUnreviewedDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          {pending.plugin.trust === "unreviewed" && (
+            <div
+              data-install-unreviewed-warning
+              className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+            >
+              <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+              <span>{t("unreviewedWarning")}</span>
+            </div>
+          )}
+          {hosts.length > 0 && (
+            <>
+              <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
+                {hosts.map((host) => (
+                  <li
+                    key={host}
+                    className="flex items-center gap-2 font-mono text-xs text-foreground"
+                  >
+                    <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{host}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t("installDialogHostsNote")}
+              </p>
+            </>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={onCancel}>
+              {t("installDialogCancel")}
+            </Button>
+            <Button disabled={locked} onClick={onConfirm}>
+              {t(pending.isUpdate ? "installDialogConfirmUpdate" : "installDialogConfirmInstall")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
+  )
+}
+
+export function WithdrawnNotice({
+  withdrawn,
+  message,
+  t,
+  onOpenReplacement,
+  className,
+  dataAttr,
+}: {
+  readonly withdrawn: MarketplacePluginWithdrawn
+  readonly message: string
+  readonly t: TranslateFn
+  readonly onOpenReplacement?: (id: string) => void
+  readonly className?: string
+  readonly dataAttr?: Record<string, string | boolean>
+}) {
+  return (
+    <div
+      {...dataAttr}
+      className={cn(
+        "flex flex-col gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200",
+        className
+      )}
+    >
+      <div className="flex items-start gap-2 leading-relaxed">
+        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+        <span>{message}</span>
+      </div>
+      {withdrawn.replacedBy && onOpenReplacement && (
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 rounded-lg px-2.5 text-xs"
+            data-plugin-replacement={withdrawn.replacedBy}
+            onClick={() => onOpenReplacement(withdrawn.replacedBy!)}
+          >
+            {t("viewReplacement")}
+            <ArrowRight data-icon="inline-end" className="size-3.5" />
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

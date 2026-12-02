@@ -268,6 +268,7 @@ function providerPlugin(
     name,
     summary: "",
     author: "",
+    trust: "verified",
     categories: [...categories],
     versions: [],
   }

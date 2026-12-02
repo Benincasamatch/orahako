@@ -136,6 +136,7 @@ describe("@orahako/runtime-packages", () => {
           name: "Toybox",
           summary: "Community toybox",
           author: "orahako",
+          trust: "verified",
           categories: ["toybox"],
           versions: [
             {
@@ -165,6 +166,7 @@ describe("@orahako/runtime-packages", () => {
           name: "Android Only",
           summary: "Requires Android + geolocation",
           author: "orahako",
+          trust: "verified",
           categories: ["native"],
           versions: [
             {
@@ -282,6 +284,7 @@ describe("@orahako/runtime-packages", () => {
               name: "Geo",
               summary: "",
               author: "test",
+              trust: "verified",
               categories: [],
               versions: [
                 {
