@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowRight, Globe, ShieldAlert } from "lucide-react"
+import { useState } from "react"
 import type {
   MarketplacePlugin,
   MarketplacePluginWithdrawn,
@@ -41,7 +42,12 @@ export function InstallConfirmDialog({
   readonly onCancel: () => void
   readonly onConfirm: () => void
 }) {
-  const hosts = pending?.release.hosts ?? []
+  const [rendered, setRendered] = useState<PendingInstallConfirmation | null>(pending)
+  if (pending !== null && pending !== rendered) {
+    setRendered(pending)
+  }
+  const active = pending ?? rendered
+  const hosts = active?.release.hosts ?? []
 
   return (
     <Dialog
@@ -50,24 +56,24 @@ export function InstallConfirmDialog({
         if (!open) onCancel()
       }}
     >
-      {pending && (
+      {active && (
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
               <span>
-                {t(pending.isUpdate ? "updateDialogTitle" : "installDialogTitle", {
-                  name: pending.plugin.name,
+                {t(active.isUpdate ? "updateDialogTitle" : "installDialogTitle", {
+                  name: active.plugin.name,
                 })}
               </span>
               <span className="font-mono text-xs font-normal text-muted-foreground">
-                v{pending.release.version}
+                v{active.release.version}
               </span>
             </DialogTitle>
             <DialogDescription>
               {t(hosts.length > 0 ? "installDialogHostsDesc" : "installDialogUnreviewedDesc")}
             </DialogDescription>
           </DialogHeader>
-          {pending.plugin.trust === "unreviewed" && (
+          {active.plugin.trust === "unreviewed" && (
             <div
               data-install-unreviewed-warning
               className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
@@ -99,7 +105,7 @@ export function InstallConfirmDialog({
               {t("installDialogCancel")}
             </Button>
             <Button disabled={locked} onClick={onConfirm}>
-              {t(pending.isUpdate ? "installDialogConfirmUpdate" : "installDialogConfirmInstall")}
+              {t(active.isUpdate ? "installDialogConfirmUpdate" : "installDialogConfirmInstall")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -49,7 +49,8 @@
 | --- | --- | --- |
 | 下拉选择（单选/枚举） | `ResponsiveSelect` | 裸 `<select>`、生硬桌面风下拉框 |
 | 多条件筛选面板 | `FilterDrawer` / `FilterChips` / `FilterTrigger` | 正文堆砌多行表单控件 |
-| 弹窗 / 表单交互 | `ResponsiveModal`（移动抽屉 + 桌面 Dialog） | 移动端硬弹大号 `Dialog` 遮挡输入法 |
+| 表单 / 编辑 / 详情弹层 | `ResponsiveModal`（移动抽屉 + 桌面 Dialog） | 移动端硬弹大号 `Dialog` 遮挡输入法 |
+| 权限 / 安全 / 风险确认 | `Dialog`（双端居中，无输入二元决策，避免误触下滑关闭） | 需明确打断操作流的确认弹层误用底部抽屉 |
 | 分组列表 / 详情条目 | `GroupedList` / `GroupedListItem` / `SectionCard` | 手写通栏 `border-b`、卡片套卡片 |
 | 设置页分区与数值项 | `SettingsSection` / `SettingNumberInput` | 散落裸控件或风格不一的设置项 |
 | 加载 / 空态 / 错误提示 | `EmptyState` / `LoadingCards` / `ValidatingList` / `useErrorToast` | 自造五花八门的骨架屏或裸文字 |
@@ -83,6 +84,6 @@
 1. 常规表面均用语义 Token，无意外“卡片套卡片”。
 2. 全屏层与底部浮层已适配 `--safe-area-inset-*` 与 `--mobile-bottom-nav-height`。
 3. 移动端与桌面端均无溢出、挤压、裁切或异常滚动条。
-4. 下拉用 `ResponsiveSelect`、弹窗用 `ResponsiveModal`、模式切换高度稳定、`ring` 未被裁切。
+4. 下拉用 `ResponsiveSelect`、表单/详情弹层用 `ResponsiveModal`（安全/权限类二元确认可用 `Dialog`）、模式切换高度稳定、`ring` 未被裁切。
 5. 触感克制；自定义手势已防幽灵指针与 WebView 缩放穿透。
 6. 所有 React Hooks（`useMemo` / `useEffect` / `useState`）均位于早期 `return` 之前。
