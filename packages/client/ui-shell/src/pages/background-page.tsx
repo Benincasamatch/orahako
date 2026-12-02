@@ -1,22 +1,25 @@
-import { useRef, type ChangeEvent } from "react"
+import { useEffect, useRef, type ChangeEvent } from "react"
 import { toast } from "sonner"
-import { ImagePlus, Trash2 } from "lucide-react"
+import { Check, ImagePlus, Trash2 } from "lucide-react"
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  cn,
   Field,
   FieldGroup,
   FieldLabel,
   Slider,
+  Switch,
   ToggleGroup,
   ToggleGroupItem,
 } from "@orahako/ui-primitives"
 import type { DerivedComponentProps, ObservableSource, SlotComponent } from "@orahako/sdk"
 import "../slots-declare"
 import type { ShellDictionary } from "../dictionary"
+import { extractPaletteFromImageSource, formatDynamicSwatchColor } from "../dynamic-color"
 import type { AppearanceStoreInstance, BackgroundStyle, CardStyle } from "../store"
 
 const MAX_BACKGROUND_BYTES = 10 * 1024 * 1024
@@ -68,8 +71,32 @@ export const BackgroundPage: SlotComponent<BackgroundPageProps> = (props) => {
   const blurAmount = useStore((s) => s.backgroundBlurAmount)
   const cardStyle = useStore((s) => s.cardStyle)
   const cardOpacity = useStore((s) => s.cardOpacity)
+  const dynamicColorEnabled = useStore((s) => s.dynamicColorEnabled)
+  const backgroundPalette = useStore((s) => s.backgroundPalette)
+  const backgroundSeedIndex = useStore((s) => s.backgroundSeedIndex)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const extractedUrlRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!backgroundUrl) {
+      extractedUrlRef.current = null
+      return
+    }
+    if (backgroundPalette.length > 0 || extractedUrlRef.current === backgroundUrl) {
+      return
+    }
+    let cancelled = false
+    extractedUrlRef.current = backgroundUrl
+    void extractPaletteFromImageSource(backgroundUrl).then((palette) => {
+      if (!cancelled && palette.length > 0) {
+        actions.setBackgroundPalette(palette, 0)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [backgroundUrl, backgroundPalette.length, actions])
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -81,8 +108,12 @@ export const BackgroundPage: SlotComponent<BackgroundPageProps> = (props) => {
     }
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      const token = await props.saveBackgroundDataUrl(dataUrl)
+      const [token, palette] = await Promise.all([
+        props.saveBackgroundDataUrl(dataUrl),
+        extractPaletteFromImageSource(dataUrl),
+      ])
       actions.setBackgroundImage(token)
+      actions.setBackgroundPalette(palette, 0)
     } catch {
       toast.error(t("background.saveError"))
     }
@@ -243,6 +274,66 @@ export const BackgroundPage: SlotComponent<BackgroundPageProps> = (props) => {
                 />
               </Field>
             )}
+
+            <Field>
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <FieldLabel>{t("background.dynamicColor")}</FieldLabel>
+                  <p className="text-xs text-muted-foreground">
+                    {t("background.dynamicColorDescription")}
+                  </p>
+                </div>
+                <Switch
+                  checked={dynamicColorEnabled}
+                  disabled={!backgroundUrl}
+                  onCheckedChange={actions.setDynamicColorEnabled}
+                  aria-label={t("background.dynamicColor")}
+                />
+              </div>
+
+              {backgroundUrl && backgroundPalette.length > 0 && (
+                <div
+                  className="flex flex-wrap items-center gap-2.5 p-1 pt-2"
+                  role="group"
+                  aria-label={t("background.dynamicColorSwatches")}
+                  data-background-palette=""
+                >
+                  {backgroundPalette.map((seed, index) => {
+                    const selected = dynamicColorEnabled && backgroundSeedIndex === index
+                    return (
+                      <button
+                        key={`${seed.h}-${seed.c}`}
+                        type="button"
+                        data-dynamic-color-swatch={index}
+                        aria-label={t("background.dynamicColorSwatchLabel", { index: index + 1 })}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          actions.setBackgroundSeedIndex(index)
+                          if (!dynamicColorEnabled) {
+                            actions.setDynamicColorEnabled(true)
+                          }
+                        }}
+                        className={cn(
+                          "flex size-8 items-center justify-center rounded-full text-white shadow-xs transition-transform active:scale-95",
+                          selected
+                            ? "ring-2 ring-foreground ring-offset-2 ring-offset-card"
+                            : "ring-1 ring-foreground/15 hover:scale-105"
+                        )}
+                        style={{ backgroundColor: formatDynamicSwatchColor(seed) }}
+                      >
+                        {selected && <Check className="size-4 stroke-[2.5]" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {backgroundUrl && dynamicColorEnabled && backgroundPalette.length === 0 && (
+                <p className="pt-1 text-xs text-muted-foreground">
+                  {t("background.dynamicColorEmpty")}
+                </p>
+              )}
+            </Field>
           </FieldGroup>
         </CardContent>
       </Card>

@@ -52,6 +52,7 @@ import type {
 import "./slots-declare"
 import type { ShellDictionary } from "./dictionary"
 import type { ShellMobileTab, ShellSidebarGroup, ShellSidebarItem } from "./nav-helpers"
+import { buildDynamicColorCss } from "./dynamic-color"
 import { PAGE_TRANSITION_STYLE, resolvePageOutletTransitionMode } from "./page-transition"
 import {
   buildCardStyleCss,
@@ -222,6 +223,7 @@ function BackgroundLayer({
   blurAmount,
   cardStyle,
   cardOpacity,
+  dynamicColorCss,
 }: {
   readonly backgroundUrl: string | null
   readonly hasBackground: boolean
@@ -230,6 +232,7 @@ function BackgroundLayer({
   readonly blurAmount: number
   readonly cardStyle: CardStyle
   readonly cardOpacity: number
+  readonly dynamicColorCss: string
 }) {
   useEffect(() => {
     if (typeof document === "undefined" || !document.documentElement?.style) return
@@ -281,6 +284,7 @@ function BackgroundLayer({
         <div className="absolute inset-0" style={overlayStyle} />
       </div>
       {cardCss && <style data-shell-card-style={cardStyle}>{cardCss}</style>}
+      {dynamicColorCss && <style data-shell-dynamic-color="">{dynamicColorCss}</style>}
     </>
   )
 }
@@ -456,6 +460,9 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   const blurAmount = useStore((s) => s.backgroundBlurAmount)
   const cardStyle = useStore((s) => s.cardStyle)
   const cardOpacity = useStore((s) => s.cardOpacity)
+  const dynamicColorEnabled = useStore((s) => s.dynamicColorEnabled)
+  const backgroundPalette = useStore((s) => s.backgroundPalette)
+  const backgroundSeedIndex = useStore((s) => s.backgroundSeedIndex)
   const sidebarWidth = useStore((s) => s.sidebarWidth)
 
   const [defaultSidebarOpen] = useState<boolean>(readInitialSidebarOpen)
@@ -609,6 +616,14 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   }, [chrome.routeKey, useLargeMobileTitle])
 
   const hasBackground = Boolean(backgroundImage || backgroundUrl)
+  const activeDynamicSeed =
+    dynamicColorEnabled && hasBackground
+      ? (backgroundPalette[backgroundSeedIndex] ?? backgroundPalette[0])
+      : undefined
+  const dynamicColorCss = useMemo(
+    () => buildDynamicColorCss(activeDynamicSeed),
+    [activeDynamicSeed]
+  )
   const outletTransitionMode = resolvePageOutletTransitionMode({
     fullscreen: chrome.fullscreen,
     hasBackground,
@@ -964,6 +979,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
             blurAmount={blurAmount}
             cardStyle={cardStyle}
             cardOpacity={cardOpacity}
+            dynamicColorCss={dynamicColorCss}
           />
           {renderSlotChain("shell.gate", shellBody)}
           {overlayNode}

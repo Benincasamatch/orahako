@@ -44,7 +44,7 @@ scripts/deploy-website.sh                    # 构建 APP_BASE_PATH=/app 并部�
 - **包边界**：包内不得使用 `@/`、`next/*` 或跨包私有路径；插件之间不得导入运行时值（类型用 `import type`）；服务消费者通过 `inject`，非教务层与通用 Shell 不得依赖教务服务。
 - **Cordis 与作用域**：`definePlugin({ manifest, inject, apply })` 只暴露声明服务；注册与副作用必须挂在 `ctx.effect` 等作用域下，保证 `apply` 可重复运行。不轮询等待服务、不做双重强转。
 - **高频 API 易错点**：
-  - `defineStore` 使用 `init: () => ({ ... })`、`persist: { key, mode: "local" | "secure" }` 和对象形态 `actions`（**不是** `initialState`）。
+  - `defineStore` 使用 `init: () => ({ ... })`、`persist: { key, mode: "local" | "secure" }` 和对象形态 `actions`（**不是** `initialState`）；同版本持久化会整对象覆盖 state，0.x 阶段为避免旧缓存崩溃而临时新增的 `version` + `migrate` 迁移必须同步登记到 [docs/PRE_RELEASE_CLEANUP.md](docs/PRE_RELEASE_CLEANUP.md)，以便正式版前统一清理。
   - `slots.inject(name, callback)` 的回调是**无参函数** `() => { ... }`（不再传入 `slotCtx`）。
   - 原生能力在 manifest 中必须带 `native.` 前缀（如 `native.geolocation@1`，不是 `geolocation@1`）。
   - 外部网络访问必须在 manifest 中通过 `hosts` 声明，Web 代理白名单同步 `website/edge-functions/api/proxy.js`。

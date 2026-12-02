@@ -231,6 +231,44 @@ describe("@orahako/ui-network-activity", () => {
       longMascots: true,
     })
     second.dispose()
+
+    // Legacy v1 persisted payload without showRequestLabel migrates cleanly with default true
+    const legacyMemory = new Map<string, string>()
+    const legacyStorage = createScopedStorage("orahako.network-activity", {
+      local: {
+        getItem: async (key) => legacyMemory.get(key) ?? null,
+        setItem: async (key, val) => {
+          legacyMemory.set(key, val)
+        },
+        removeItem: async (key) => {
+          legacyMemory.delete(key)
+        },
+      },
+    })
+    await legacyStorage.local.setItem(
+      "settings",
+      JSON.stringify({
+        version: 1,
+        state: {
+          density: "compact",
+          showTiming: true,
+          showCompletionCheck: true,
+          showMascots: false,
+          longMascots: false,
+        },
+      })
+    )
+    const migrated = activitySettingsStore.create(legacyStorage)
+    await vi.waitFor(() => expect(migrated.hydrated.getSnapshot()).toBe(true))
+    expect(migrated.source.getSnapshot()).toEqual({
+      density: "compact",
+      showRequestLabel: true,
+      showTiming: true,
+      showCompletionCheck: true,
+      showMascots: false,
+      longMascots: false,
+    })
+    migrated.dispose()
   })
 
   it("registers strip, mascots, and settings category and renders pure derived-props views", async () => {
@@ -451,6 +489,31 @@ describe("@orahako/ui-network-activity", () => {
         finishSpinnerOnly2("ok")
         sharedStore.actions.setShowRequestLabel(true)
       })
+
+      // Single-step tasks without byte progress display a plain label instead of "0/1",
+      // and keep compact mode steady across polling request gaps until the task settles.
+      let singleTask!: ReturnType<typeof http.activity.beginTask>
+      let finishPoll!: (outcome?: "ok" | "error" | "aborted") => void
+      await act(async () => {
+        singleTask = http.activity.beginTask({ label: "重新计算培养方案", total: 1 })
+        finishPoll = http.activity.beginRequest("https://jwxt.ysu.edu.cn/xywccx", "POST")
+      })
+      const singleTaskHtml = renderStrip()
+      expect(singleTaskHtml).toContain("重新计算培养方案")
+      expect(singleTaskHtml).not.toContain("0/1")
+      await act(async () => {
+        finishPoll("ok")
+      })
+      expect(dom.container.textContent).toContain("重新计算培养方案")
+      expect(dom.container.toHtml()).not.toContain("data-network-compact-done")
+      await act(async () => {
+        singleTask.report("ok")
+      })
+      expect(dom.container.toHtml()).toContain("data-network-compact-done")
+      await act(async () => {
+        vi.advanceTimersByTime(1_000)
+      })
+      expect(dom.container.toHtml()).not.toContain("data-network-compact-done")
 
       // Disabling showCompletionCheck suppresses the compact checkmark animation
       await act(async () => {

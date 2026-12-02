@@ -34,11 +34,15 @@ import {
   appearanceStore,
   BackgroundMediaController,
   buildCardStyleCss,
+  buildDynamicColorCss,
   computeCardBgOpacity,
+  extractPaletteFromRgba,
+  formatDynamicSwatchColor,
   manifest,
   PAGE_TRANSITION_STYLE,
   resolvePageOutletTransitionMode,
   SHELL_PLUGIN_ID,
+  srgbToOklch,
   uiShellPlugin,
 } from "../src"
 
@@ -836,6 +840,7 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     expect(router.current.getSnapshot().href).toBe("/?plugin=orahako.shell&page=background")
     expect(dom.container.textContent).toContain("背景图设置")
     expect(dom.container.textContent).toContain("毛玻璃遮罩")
+    expect(dom.container.textContent).toContain("跟随背景动态配色")
 
     await act(async () => {
       router.push({ route: "me" })
@@ -1203,5 +1208,129 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     activeUnmount = undefined
     await dom.unmount()
     await host.dispose()
+  })
+
+  it("extracts distinct OKLCH palettes from RGBA pixels, synthesizes safe light/dark CSS, and persists dynamic color settings", async () => {
+    const pureBlue = srgbToOklch(37, 99, 235)
+    expect(pureBlue.l).toBeGreaterThan(0.45)
+    expect(pureBlue.c).toBeGreaterThan(0.15)
+    expect(pureBlue.h).toBeGreaterThan(240)
+    expect(pureBlue.h).toBeLessThan(280)
+
+    // Grayscale + transparent image yields no chromatic seeds
+    const grayPixels = new Uint8ClampedArray([
+      128, 128, 128, 255, 250, 250, 250, 255, 10, 10, 10, 255, 255, 0, 0, 0,
+    ])
+    expect(extractPaletteFromRgba(grayPixels)).toEqual([])
+
+    // Multi-color buffer produces distinct seeds separated in hue
+    const colors: Array<[number, number, number, number]> = [
+      ...Array.from({ length: 12 }, (): [number, number, number, number] => [40, 110, 220, 255]),
+      ...Array.from({ length: 8 }, (): [number, number, number, number] => [225, 105, 80, 255]),
+      ...Array.from({ length: 6 }, (): [number, number, number, number] => [55, 175, 115, 255]),
+      ...Array.from({ length: 10 }, (): [number, number, number, number] => [245, 245, 245, 255]),
+    ]
+    const rgba = new Uint8ClampedArray(colors.flat())
+    const palette = extractPaletteFromRgba(rgba, 4)
+    expect(palette).toHaveLength(3)
+    expect(palette[0]!.h).toBeGreaterThan(240)
+    expect(palette[0]!.h).toBeLessThan(280)
+    expect(formatDynamicSwatchColor(palette[0]!)).toMatch(/^oklch\(0\.56 /)
+
+    // Generated CSS covers :root and .dark tokens without overriding --destructive
+    expect(buildDynamicColorCss(null)).toBe("")
+    const css = buildDynamicColorCss(palette[0])
+    expect(css).toContain(":root {")
+    expect(css).toContain(".dark {")
+    expect(css).toContain("--primary: oklch(0.48 ")
+    expect(css).toContain("--primary: oklch(0.78 ")
+    expect(css).toContain("--accent: oklch(0.935 ")
+    expect(css).toContain("--sidebar-primary: oklch(0.48 ")
+    expect(css).not.toContain("--destructive")
+
+    // Store actions default off, clamp indices, and clear palette when background is removed/reset
+    const memory = new Map<string, string>()
+    const store = appearanceStore.create({
+      local: {
+        getItem: async (k) => memory.get(k) ?? null,
+        setItem: async (k, v) => {
+          memory.set(k, v)
+        },
+        removeItem: async (k) => {
+          memory.delete(k)
+        },
+      },
+      secure: {
+        getItem: async () => null,
+        setItem: async () => {},
+        removeItem: async () => {},
+      },
+    })
+    expect(store.source.getSnapshot().dynamicColorEnabled).toBe(false)
+    store.actions.setBackgroundImage("data:image/png;base64,AAA")
+    store.actions.setBackgroundPalette(palette, 99)
+    expect(store.source.getSnapshot().backgroundPalette).toHaveLength(3)
+    expect(store.source.getSnapshot().backgroundSeedIndex).toBe(2)
+
+    store.actions.setDynamicColorEnabled(true)
+    store.actions.setBackgroundSeedIndex(1)
+    expect(store.source.getSnapshot().dynamicColorEnabled).toBe(true)
+    expect(store.source.getSnapshot().backgroundSeedIndex).toBe(1)
+
+    store.actions.setBackgroundImage("")
+    expect(store.source.getSnapshot().backgroundPalette).toEqual([])
+    expect(store.source.getSnapshot().backgroundSeedIndex).toBe(0)
+
+    store.actions.setBackgroundPalette(palette, 0)
+    store.actions.resetBackground()
+    expect(store.source.getSnapshot().dynamicColorEnabled).toBe(false)
+    expect(store.source.getSnapshot().backgroundPalette).toEqual([])
+    store.dispose()
+
+    // Legacy v1 persisted appearance payloads without dynamic color fields migrate safely
+    const legacyMemory = new Map<string, string>([
+      [
+        "appearance",
+        JSON.stringify({
+          version: 1,
+          state: {
+            backgroundImage: "data:image/png;base64,OLD",
+            backgroundStyle: "blur-overlay",
+            backgroundOverlayOpacity: 60,
+            backgroundBlurAmount: 18,
+            cardStyle: "glass",
+            cardOpacity: 80,
+            sidebarWidth: 288,
+            pullRefreshMode: "default",
+            pullRefreshImage: "",
+          },
+        }),
+      ],
+    ])
+    const migratedStore = appearanceStore.create({
+      local: {
+        getItem: async (k) => legacyMemory.get(k) ?? null,
+        setItem: async (k, v) => {
+          legacyMemory.set(k, v)
+        },
+        removeItem: async (k) => {
+          legacyMemory.delete(k)
+        },
+      },
+      secure: {
+        getItem: async () => null,
+        setItem: async () => {},
+        removeItem: async () => {},
+      },
+    })
+    await vi.waitFor(() => expect(migratedStore.hydrated.getSnapshot()).toBe(true))
+    expect(migratedStore.source.getSnapshot()).toMatchObject({
+      backgroundImage: "data:image/png;base64,OLD",
+      cardStyle: "glass",
+      dynamicColorEnabled: false,
+      backgroundPalette: [],
+      backgroundSeedIndex: 0,
+    })
+    migratedStore.dispose()
   })
 })
