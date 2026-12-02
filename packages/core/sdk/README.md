@@ -325,20 +325,24 @@ pnpm plugin pack packages/plugin-template /tmp/orahako-hello.zip
 ```
 
 Market indexes keep `schemaVersion: 1`; individual releases declare
-`apiVersion: 1`, `version`, `platforms` (`web` or `android`), `zipUrl`, `sha256`,
-`size` and `publishedAt`. Set `minAppVersion` to the oldest compatible app
-release if needed. Compatibility is filtered by API, platform, app version and
-native capabilities before selecting the highest matching SemVer. Direct pushes to
-`Youwenqwq/orahako-plugin-registry`'s `main` branch are prohibited: official plugins
-in `Youwenqwq/orahako-official-plugins` publish by pushing a `<plugin-id>@<version>`
-tag so CI builds, creates a GitHub Release, and opens a reviewed ingest Pull Request
-in `orahako-plugin-registry`; community plugins open a Pull Request against
-`orahako-plugin-registry` after running `pnpm run ingest`, `pnpm run validate`, and
-`pnpm run check:immutable`. Merging the Registry `main` branch automatically syncs the compact
-schema-v1 index to EdgeOne `STATS_KV`, authenticated by the independent `REGISTRY_TOKEN`. The app
-reads `https://orahako.welain.com/api/plugins` first and falls back to the Registry `index` branch
-on GitHub Raw. ZIPs remain on the Registry GitHub Raw URLs declared by `zipUrl`; they are not copied to
-EdgeOne. Third-party GitHub indexes retain jsDelivr-first behavior with Raw fallback.
+`apiVersion: 1`, `version`, `platforms` (`web` or `android`), `zipUrl`,
+`sha256`, `size` and `publishedAt`. Set `minAppVersion` to the oldest
+compatible app release if needed. Compatibility is filtered by API, platform,
+app version and native capabilities before selecting the highest matching
+SemVer. Direct pushes to `Youwenqwq/orahako-plugin-registry`'s `main` branch
+are prohibited: official plugins in `Youwenqwq/orahako-official-plugins`
+publish by pushing a `<plugin-id>@<version>` tag so CI builds, creates a GitHub
+Release, and opens a reviewed ingest Pull Request in `orahako-plugin-registry`;
+community plugins open a declarative source Pull Request (specifying
+`repository`, `homepage`, and pinned `sourceRef`) so Registry CI builds via
+`@orahako/cli`, audits permission diffs, and validates immutability without
+committing `.zip` binaries to Git. Merging `main` archives immutable ZIPs to
+GitHub Releases, publishes them to Cloudflare R2
+(`https://orahako-cdn.uwen.me/plugins/<id>/<version>.zip`), and syncs the compact
+schema-v1 index to EdgeOne `STATS_KV` (authenticated by `REGISTRY_TOKEN`). The
+app reads `https://orahako.welain.com/api/plugins` first with GitHub Raw
+fallback, and downloads ZIPs directly from the R2 `zipUrl`. Third-party GitHub
+indexes retain jsDelivr-first behavior with Raw fallback.
 
 ## Verification
 
