@@ -1,4 +1,14 @@
-import { ExternalLink, Globe, Package, Puzzle, Trash2 } from "lucide-react"
+import {
+  AlertTriangle,
+  ArrowRight,
+  ExternalLink,
+  Globe,
+  Package,
+  Puzzle,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import semver from "semver"
 import { toast } from "sonner"
@@ -63,6 +73,7 @@ export interface PluginDetailPageInject {
   readonly getLoadErrors: () => ReadonlyMap<string, string>
   readonly getPlatform: () => PluginPlatform
   readonly confirmUninstall?: (message: string) => boolean
+  readonly openPluginDetail?: (id: string) => void
   readonly navigateBack: () => void
   readonly hooks: {
     readonly location: ObservableSource<RouteLocation>
@@ -116,6 +127,7 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
     getLoadErrors,
     getPlatform,
     confirmUninstall,
+    openPluginDetail,
     navigateBack,
     useLocation,
     useStates,
@@ -255,8 +267,10 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
     release: MarketplaceRelease,
     mode: "install" | "update" | "switch"
   ): Promise<void> {
+    if (plugin.withdrawn) return
     if (!askConfirmFormFactor(plugin.name, release.formFactors)) return
-    if (release.hosts && release.hosts.length > 0) {
+    const hasDeclaredHosts = Boolean(release.hosts && release.hosts.length > 0)
+    if (hasDeclaredHosts || plugin.trust === "unreviewed") {
       setPendingRelease({ plugin, release, mode })
       return
     }
@@ -308,8 +322,12 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
   }
 
   const isPluginBusy = installing.includes(pluginId) || busyId === pluginId
+  const withdrawn = marketPlugin?.withdrawn
   const hasLatestUpdate = Boolean(
-    installedVersion && latestRelease && semver.gt(latestRelease.version, installedVersion)
+    installedVersion &&
+    latestRelease &&
+    !withdrawn &&
+    semver.gt(latestRelease.version, installedVersion)
   )
   const canToggle = Boolean(
     isInstalled && !protectedPlugin && !installedManifest?.required && status !== undefined
@@ -333,17 +351,25 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h2 className="text-lg font-semibold text-foreground">{displayName}</h2>
-                {marketPlugin?.trust === "official" && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                    {t("official")}
+                {marketPlugin?.trust === "unreviewed" && (
+                  <Badge
+                    variant="outline"
+                    data-plugin-trust="unreviewed"
+                    className="h-5 border-amber-500/35 bg-amber-500/12 px-1.5 text-[10px] font-medium text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300"
+                  >
+                    {t("unreviewedBadge")}
                   </Badge>
                 )}
-                {marketPlugin?.trust === "community" && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                    {t("community")}
+                {withdrawn && (
+                  <Badge
+                    variant="outline"
+                    data-plugin-withdrawn={pluginId}
+                    className="h-5 border-destructive/35 bg-destructive/10 px-1.5 text-[10px] font-medium text-destructive"
+                  >
+                    {t("withdrawnBadge")}
                   </Badge>
                 )}
-                {source === "builtin" && !marketPlugin?.trust && (
+                {source === "builtin" && (
                   <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
                     {t("builtin")}
                   </Badge>
@@ -379,6 +405,30 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
             <p className="text-sm leading-relaxed text-muted-foreground">{displayDescription}</p>
           )}
 
+          {marketPlugin?.trust === "unreviewed" && (
+            <div
+              data-detail-unreviewed-warning
+              className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+            >
+              <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+              <span>{t("unreviewedWarning")}</span>
+            </div>
+          )}
+
+          {withdrawn && (
+            <div
+              data-detail-withdrawn-notice
+              className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                {t(isInstalled ? "withdrawnInstalledNotice" : "withdrawnReasonPrefix", {
+                  reason: withdrawn.reason,
+                })}
+              </span>
+            </div>
+          )}
+
           {error && (
             <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
               {error}
@@ -386,7 +436,23 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {marketPlugin && latestRelease && (!isInstalled || hasLatestUpdate) && (
+            {withdrawn && !isInstalled && (
+              <Button size="sm" disabled>
+                {t("install")}
+              </Button>
+            )}
+            {withdrawn?.replacedBy && (
+              <Button
+                size="sm"
+                variant="outline"
+                data-plugin-replacement={withdrawn.replacedBy}
+                onClick={() => openPluginDetail?.(withdrawn.replacedBy!)}
+              >
+                {t("viewReplacement")}
+                <ArrowRight data-icon="inline-end" className="size-3.5" />
+              </Button>
+            )}
+            {!withdrawn && marketPlugin && latestRelease && (!isInstalled || hasLatestUpdate) && (
               <Button
                 size="sm"
                 disabled={locked}
@@ -509,7 +575,7 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
                   <Button
                     size="sm"
                     variant={isCurrent ? "outline" : mode === "switch" ? "secondary" : "default"}
-                    disabled={locked || isCurrent}
+                    disabled={locked || isCurrent || Boolean(withdrawn)}
                     onClick={() => void requestInstall(marketPlugin, release, mode)}
                   >
                     {isThisBusy && <Spinner data-icon="inline-start" />}
@@ -538,6 +604,19 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
 
       <SettingsSection title={t("detailSectionInfo")}>
         <GroupedList inset="edge">
+          {marketPlugin?.trust === "verified" && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span className="text-muted-foreground">{t("detailTrust")}</span>
+              <span
+                title={t("verifiedTooltip")}
+                data-plugin-trust="verified"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+              >
+                <ShieldCheck className="size-3.5 shrink-0" />
+                {t("verifiedLabel")}
+              </span>
+            </div>
+          )}
           {displayAuthor && (
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
               <span className="text-muted-foreground">{t("detailAuthor")}</span>
@@ -610,22 +689,41 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
                   v{pendingRelease.release.version}
                 </span>
               </DialogTitle>
-              <DialogDescription>{t("installDialogHostsDesc")}</DialogDescription>
+              <DialogDescription>
+                {t(
+                  (pendingRelease.release.hosts ?? []).length > 0
+                    ? "installDialogHostsDesc"
+                    : "installDialogUnreviewedDesc"
+                )}
+              </DialogDescription>
             </DialogHeader>
-            <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
-              {(pendingRelease.release.hosts ?? []).map((host) => (
-                <li
-                  key={host}
-                  className="flex items-center gap-2 font-mono text-xs text-foreground"
-                >
-                  <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{host}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t("installDialogHostsNote")}
-            </p>
+            {pendingRelease.plugin.trust === "unreviewed" && (
+              <div
+                data-install-unreviewed-warning
+                className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+              >
+                <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+                <span>{t("unreviewedWarning")}</span>
+              </div>
+            )}
+            {(pendingRelease.release.hosts ?? []).length > 0 && (
+              <>
+                <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
+                  {(pendingRelease.release.hosts ?? []).map((host) => (
+                    <li
+                      key={host}
+                      className="flex items-center gap-2 font-mono text-xs text-foreground"
+                    >
+                      <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{host}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t("installDialogHostsNote")}
+                </p>
+              </>
+            )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setPendingRelease(null)}>
                 {t("installDialogCancel")}

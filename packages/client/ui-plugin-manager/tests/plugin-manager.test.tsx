@@ -1145,7 +1145,7 @@ describe("@orahako/ui-plugin-manager", () => {
           name: "图书馆座位预约",
           summary: "燕山大学图书馆座位与研讨间预约",
           author: "orahako",
-          trust: "official",
+          trust: "verified",
           categories: ["campus"],
           versions: [
             {
@@ -1322,7 +1322,7 @@ describe("@orahako/ui-plugin-manager", () => {
           name: "图书馆座位预约",
           summary: "燕山大学图书馆座位与研讨间预约",
           author: "orahako",
-          trust: "official",
+          trust: "verified",
           categories: ["campus"],
           versions: [
             {
@@ -1506,6 +1506,506 @@ describe("@orahako/ui-plugin-manager", () => {
       expect(
         dom.container.findAll((node) => node.attributes.has("data-market-group")).length
       ).toBeGreaterThan(0)
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("renders verified shield icon, unreviewed badge/warning, and confirms unreviewed installs", async () => {
+    let blobCounter = 0
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code = blob instanceof Blob ? "export default { apply() {} }" : ""
+      return `data:text/javascript;base64,${btoa(code)}#pm-trust-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const encoder = new TextEncoder()
+    const unreviewedZip = zipSync({
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          id: "thirdparty.tool",
+          name: "第三方工具",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "feature",
+          entry: "index.js",
+          categories: ["toybox"],
+        })
+      ),
+      "index.js": encoder.encode("export default { apply() {} }\n"),
+    })
+    const verifiedZip = zipSync({
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          id: "verified.tool",
+          name: "已验证工具",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "feature",
+          entry: "index.js",
+          categories: ["campus"],
+        })
+      ),
+      "index.js": encoder.encode("export default { apply() {} }\n"),
+    })
+    const unreviewedSha = await sha256Hex(unreviewedZip)
+    const verifiedSha = await sha256Hex(verifiedZip)
+
+    const marketIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-01T00:00:00Z",
+      plugins: [
+        {
+          id: "verified.tool",
+          name: "已验证工具",
+          summary: "由仓库收录验证的插件",
+          author: "orahako",
+          trust: "verified",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://market.example.com/verified.zip",
+              sha256: verifiedSha,
+              size: verifiedZip.byteLength,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+        {
+          id: "thirdparty.tool",
+          name: "第三方工具",
+          summary: "尚未审核的实验插件",
+          author: "alice",
+          trust: "unreviewed",
+          categories: ["toybox"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://market.example.com/unreviewed.zip",
+              sha256: unreviewedSha,
+              size: unreviewedZip.byteLength,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+
+    let unreviewedFetches = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input)
+        if (url === "https://market.example.com/plugins.json") {
+          return new Response(JSON.stringify(marketIndex), { status: 200 })
+        }
+        if (url === "https://market.example.com/unreviewed.zip") {
+          unreviewedFetches += 1
+          return new Response(unreviewedZip, { status: 200 })
+        }
+        return new Response("not found", { status: 404 })
+      })
+    )
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-trust",
+        composition: {
+          id: "test.pm.trust",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      if (!node) throw new Error("expected clickable node")
+      await act(async () => {
+        const props = findReactProps(node)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        const onClick = props.onClick
+        if (typeof onClick === "function") onClick()
+      })
+    }
+
+    const dom = mountDom()
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+
+      const listEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={listEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      await clickNode(marketTab)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      // No legacy official/community badges on marketplace cards.
+      const marketSection = dom.container.findAll((node) =>
+        node.attributes.has("data-market-group")
+      )
+      expect(marketSection.length).toBe(2)
+      expect(dom.container.textContent).not.toContain("社区")
+
+      // Verified plugin renders restrained shield icon with tooltip near author.
+      const verifiedBadge = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-trust") === "verified"
+      )[0]
+      expect(verifiedBadge?.attributes.get("title")).toBe("已由插件仓库收录验证")
+
+      // Unreviewed plugin renders warning badge.
+      const unreviewedBadge = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-trust") === "unreviewed"
+      )[0]
+      expect(unreviewedBadge?.textContent).toBe("未审核")
+
+      // Installing an unreviewed plugin with no declared hosts still opens confirmation dialog.
+      const toyboxGroup = dom.container.findAll(
+        (node) => node.attributes.get("data-market-group") === "toybox"
+      )[0]!
+      await clickNode(findButton(toyboxGroup, "安装"))
+      expect(unreviewedFetches).toBe(0)
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-install-unreviewed-warning"))
+          .length
+      ).toBe(1)
+      await clickNode(findButton(dom.container, "继续安装"))
+      await vi.waitFor(() => expect(unreviewedFetches).toBe(1))
+
+      // Open verified plugin detail page and verify trust info row.
+      const router = host.runtime.context.get("router")!
+      router.push({ route: "plugin-detail", params: { id: "verified.tool" } })
+      const detailEntry = host.ui!.findPage("orahako.plugin-manager", "detail")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={detailEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(dom.container.textContent).toContain("已收录验证")
+
+      // Open unreviewed plugin detail page and verify warning banner.
+      await act(async () => {
+        router.push({ route: "plugin-detail", params: { id: "thirdparty.tool" } })
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-detail-unreviewed-warning"))
+          .length
+      ).toBe(1)
+      expect(dom.container.textContent).toContain("未审核")
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("handles withdrawn plugins in both uninstalled and installed states with replacement navigation", async () => {
+    let blobCounter = 0
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code = blob instanceof Blob ? "export default { apply() {} }" : ""
+      return `data:text/javascript;base64,${btoa(code)}#pm-withdrawn-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const encoder = new TextEncoder()
+    const makeZip = (id: string, name: string) =>
+      zipSync({
+        "manifest.json": encoder.encode(
+          JSON.stringify({
+            id,
+            name,
+            version: "1.0.0",
+            apiVersion: 1,
+            kind: "feature",
+            entry: "index.js",
+            categories: ["campus"],
+          })
+        ),
+        "index.js": encoder.encode("export default { apply() {} }\n"),
+      })
+
+    const legacyInstalledZip = makeZip("campus.legacy-installed", "旧版已装插件")
+    const legacyUninstalledZip = makeZip("campus.legacy-uninstalled", "旧版未装插件")
+    const replacementZip = makeZip("campus.next", "新版替代插件")
+    const legacyInstalledSha = await sha256Hex(legacyInstalledZip)
+    const legacyUninstalledSha = await sha256Hex(legacyUninstalledZip)
+    const replacementSha = await sha256Hex(replacementZip)
+
+    const marketIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-01T00:00:00Z",
+      plugins: [
+        {
+          id: "campus.legacy-installed",
+          name: "旧版已装插件",
+          summary: "已被新版替代",
+          author: "orahako",
+          trust: "verified",
+          withdrawn: {
+            reason: "请迁移至新版替代插件",
+            replacedBy: "campus.next",
+          },
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://market.example.com/legacy-installed.zip",
+              sha256: legacyInstalledSha,
+              size: legacyInstalledZip.byteLength,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+        {
+          id: "campus.legacy-uninstalled",
+          name: "旧版未装插件",
+          summary: "已停止维护",
+          author: "orahako",
+          trust: "verified",
+          withdrawn: {
+            reason: "上游接口已关闭",
+            replacedBy: "campus.next",
+          },
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://market.example.com/legacy-uninstalled.zip",
+              sha256: legacyUninstalledSha,
+              size: legacyUninstalledZip.byteLength,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+        {
+          id: "campus.next",
+          name: "新版替代插件",
+          summary: "全新替代版本",
+          author: "orahako",
+          trust: "verified",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://market.example.com/next.zip",
+              sha256: replacementSha,
+              size: replacementZip.byteLength,
+              publishedAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        if (String(input) === "https://market.example.com/plugins.json") {
+          return new Response(JSON.stringify(marketIndex), { status: 200 })
+        }
+        return new Response("not found", { status: 404 })
+      })
+    )
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-withdrawn",
+        composition: {
+          id: "test.pm.withdrawn",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      if (!node) throw new Error("expected clickable node")
+      await act(async () => {
+        const props = findReactProps(node)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        const onClick = props.onClick
+        if (typeof onClick === "function") onClick()
+      })
+    }
+
+    const dom = mountDom()
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      // Pre-install one withdrawn plugin to verify installed-state migration notice + uninstall.
+      const pkgRuntime = host.runtime.context.get("packageRuntime")!
+      await pkgRuntime.installPackage!(legacyInstalledZip)
+
+      const listEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={listEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      // Installed tab shows withdrawn notice, reason, replacement button, and enabled uninstall button.
+      const installedNotice = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-withdrawn-notice") === "campus.legacy-installed"
+      )[0]
+      expect(installedNotice?.textContent).toContain("请迁移至新版替代插件")
+      const installedReplacementBtn = installedNotice?.findAll(
+        (node) => node.attributes.get("data-plugin-replacement") === "campus.next"
+      )[0]
+      expect(installedReplacementBtn).toBeDefined()
+      expect(findButton(dom.container, "卸载")?.attributes.has("disabled")).toBe(false)
+
+      // Clicking replacement button opens the replacement plugin's detail page.
+      const router = host.runtime.context.get("router")!
+      await clickNode(installedReplacementBtn)
+      expect(router.current.getSnapshot().route).toBe("plugin-detail")
+      expect(router.current.getSnapshot().params.id).toBe("campus.next")
+
+      // Switch to market tab and verify uninstalled withdrawn plugin has disabled install button + reason.
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      await clickNode(marketTab)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const marketNotice = dom.container.findAll(
+        (node) =>
+          node.attributes.get("data-market-withdrawn-notice") === "campus.legacy-uninstalled"
+      )[0]
+      expect(marketNotice?.textContent).toContain("上游接口已关闭")
+
+      // Navigate to uninstalled withdrawn plugin's detail page.
+      router.push({ route: "plugin-detail", params: { id: "campus.legacy-uninstalled" } })
+      const detailEntry = host.ui!.findPage("orahako.plugin-manager", "detail")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={detailEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(dom.container.textContent).toContain("已下架")
+      expect(dom.container.textContent).toContain("上游接口已关闭")
+      expect(findButton(dom.container, "安装")?.attributes.has("disabled")).toBe(true)
+
+      // Clicking replacement button on detail page navigates to campus.next detail page.
+      const detailReplacementBtn = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-replacement") === "campus.next"
+      )[0]
+      await clickNode(detailReplacementBtn)
+      expect(router.current.getSnapshot().params.id).toBe("campus.next")
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(dom.container.textContent).toContain("新版替代插件")
     } finally {
       await dom.unmount()
       host.dispose()

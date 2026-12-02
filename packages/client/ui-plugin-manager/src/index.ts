@@ -267,6 +267,9 @@ export const pluginManagerPlugin = definePlugin({
           getNativeCapabilities: () => ctx.packageRuntime.nativeCapabilities(),
           getLoadErrors: () => ctx.packageRuntime.loadErrors?.() ?? EMPTY_LOAD_ERRORS,
           getPlatform: () => (isCapacitor() ? "android" : "web"),
+          openPluginDetail: (id: string) => {
+            ctx.router.push({ route: "plugin-detail", params: { id } })
+          },
           navigateBack: () => {
             ctx.router.push({ route: "plugins" })
           },

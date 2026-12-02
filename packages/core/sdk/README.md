@@ -342,10 +342,10 @@ Market indexes keep `schemaVersion: 1`; individual releases declare
 `sha256`, `size` and `publishedAt`. Set `minAppVersion` to the oldest
 compatible app release if needed. Compatibility is filtered by API, platform,
 app version and native capabilities before selecting the highest matching
-SemVer. Direct pushes to `Youwenqwq/orahako-plugin-registry`'s `main` branch
+SemVer. Direct pushes to `orahako-community/plugin-registry`'s `main` branch
 are prohibited: official plugins in `Youwenqwq/orahako-official-plugins`
 publish by pushing a `<plugin-id>@<version>` tag so CI builds, creates a GitHub
-Release, and opens a reviewed ingest Pull Request in `orahako-plugin-registry`;
+Release, and opens a reviewed ingest Pull Request in `orahako-community/plugin-registry`;
 community plugins open a declarative source Pull Request (specifying
 `repository`, `homepage`, and pinned `sourceRef`) so Registry CI builds via
 `@orahako/cli`, audits permission diffs, and validates immutability without

@@ -189,19 +189,85 @@ describe("marketplace index validation & v1 release selection", () => {
     ).toThrow("Invalid release for plugin zmu.provider")
   })
 
-  it("accepts optional official/community trust levels and rejects invalid values", () => {
-    const withTrust = validateMarketplaceIndex({
+  it("accepts verified/unreviewed trust levels and rejects legacy or invalid values", () => {
+    const withVerified = validateMarketplaceIndex({
       ...marketJson,
-      plugins: [{ ...mixedPlugin, trust: "community" }],
+      plugins: [{ ...mixedPlugin, trust: "verified" }],
     })
-    expect(withTrust.plugins[0]?.trust).toBe("community")
+    expect(withVerified.plugins[0]?.trust).toBe("verified")
 
-    expect(() =>
-      validateMarketplaceIndex({
-        ...marketJson,
-        plugins: [{ ...mixedPlugin, trust: "unknown" }],
-      })
-    ).toThrow("Invalid plugin market entry")
+    const withUnreviewed = validateMarketplaceIndex({
+      ...marketJson,
+      plugins: [{ ...mixedPlugin, trust: "unreviewed" }],
+    })
+    expect(withUnreviewed.plugins[0]?.trust).toBe("unreviewed")
+
+    for (const invalidTrust of ["official", "community", "unknown"]) {
+      expect(() =>
+        validateMarketplaceIndex({
+          ...marketJson,
+          plugins: [{ ...mixedPlugin, trust: invalidTrust }],
+        })
+      ).toThrow("Invalid plugin market entry")
+    }
+  })
+
+  it("validates optional withdrawn metadata and skips withdrawn plugins in update checks", () => {
+    const withReasonOnly = validateMarketplaceIndex({
+      ...marketJson,
+      plugins: [
+        {
+          ...mixedPlugin,
+          withdrawn: { reason: "  Upstream API discontinued  " },
+        },
+      ],
+    })
+    expect(withReasonOnly.plugins[0]?.withdrawn).toEqual({
+      reason: "Upstream API discontinued",
+    })
+
+    const withReplacement = validateMarketplaceIndex({
+      ...marketJson,
+      plugins: [
+        {
+          ...mixedPlugin,
+          withdrawn: { reason: "Merged into new plugin", replacedBy: "zmu.provider.v2" },
+        },
+      ],
+    })
+    expect(withReplacement.plugins[0]?.withdrawn).toEqual({
+      reason: "Merged into new plugin",
+      replacedBy: "zmu.provider.v2",
+    })
+
+    // Withdrawn plugins must not be suggested for updates.
+    expect(
+      findAvailableUpdates(
+        withReplacement,
+        [{ id: "zmu.provider", version: "2.0.0" }],
+        "0.16.0",
+        "web",
+        ["widgets.generic@1"]
+      )
+    ).toEqual([])
+
+    for (const invalidWithdrawn of [
+      null,
+      "deprecated",
+      {},
+      { reason: "" },
+      { reason: "   " },
+      { reason: "Deprecated", replacedBy: "" },
+      { reason: "Deprecated", replacedBy: "   " },
+      { reason: "Deprecated", replacedBy: 123 },
+    ]) {
+      expect(() =>
+        validateMarketplaceIndex({
+          ...marketJson,
+          plugins: [{ ...mixedPlugin, withdrawn: invalidWithdrawn }],
+        })
+      ).toThrow("Invalid plugin market entry")
+    }
   })
 
   it("strictly filters release.apiVersion === 1 in selectCompatibleRelease and findAvailableUpdates", () => {
@@ -254,9 +320,9 @@ describe("marketplace index validation & v1 release selection", () => {
   it("uses the official API with Raw fallback while preserving third-party URL behavior", async () => {
     const apiUrl = "https://orahako.welain.com/api/plugins"
     const rawUrl =
-      "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/index/plugins.json"
+      "https://raw.githubusercontent.com/orahako-community/plugin-registry/index/plugins.json"
     const cdnUrl =
-      "https://cdn.jsdelivr.net/gh/Youwenqwq/orahako-plugin-registry@index/plugins.json"
+      "https://cdn.jsdelivr.net/gh/orahako-community/plugin-registry@index/plugins.json"
     const thirdPartyRaw =
       "https://raw.githubusercontent.com/example/community-registry/main/plugins.json"
     const thirdPartyCdn = "https://cdn.jsdelivr.net/gh/example/community-registry@main/plugins.json"

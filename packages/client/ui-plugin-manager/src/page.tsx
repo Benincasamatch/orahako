@@ -1,4 +1,6 @@
 import {
+  AlertTriangle,
+  ArrowRight,
   Check,
   Download,
   Globe,
@@ -6,6 +8,8 @@ import {
   Palette,
   Puzzle,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
   Store,
   Trash2,
 } from "lucide-react"
@@ -23,6 +27,7 @@ import {
   type MarketplaceBundle,
   type MarketplaceIndex,
   type MarketplacePlugin,
+  type MarketplacePluginWithdrawn,
   type MarketplaceRelease,
   type ObservableSource,
   type PluginEnvironmentSnapshot,
@@ -173,6 +178,7 @@ interface InstalledRow {
   readonly supported: boolean
   readonly status: string
   readonly error?: string
+  readonly withdrawn?: MarketplacePluginWithdrawn
 }
 
 function exclusiveFormFactor(
@@ -360,11 +366,12 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   }
 
   async function handleInstallRelease(plugin: MarketplacePlugin, isUpdate = false): Promise<void> {
-    if (!marketUrl) return
+    if (!marketUrl || plugin.withdrawn) return
     const release = selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)
     if (!release) return
     if (!askConfirmFormFactor(plugin.name, release.formFactors)) return
-    if (release.hosts && release.hosts.length > 0) {
+    const hasDeclaredHosts = Boolean(release.hosts && release.hosts.length > 0)
+    if (hasDeclaredHosts || plugin.trust === "unreviewed") {
       setPendingInstall({ plugin, release, isUpdate })
       return
     }
@@ -434,6 +441,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         supported: isSupportedFeature(environment.supportedPlugins, state.manifest),
         status: state.status,
         ...(error !== undefined ? { error } : {}),
+        ...(marketPlugin?.withdrawn ? { withdrawn: marketPlugin.withdrawn } : {}),
       }
     }),
     ...externalOnly.map((pkg): InstalledRow => {
@@ -459,6 +467,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         supported: isSupportedFeature(environment.supportedPlugins, pkg.manifest),
         status: error ? "failed" : "disabled",
         ...(error !== undefined ? { error } : {}),
+        ...(marketPlugin?.withdrawn ? { withdrawn: marketPlugin.withdrawn } : {}),
       }
     }),
   ]
@@ -490,7 +499,8 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     market?.index.plugins.filter(
       (plugin) =>
         pluginCategory(plugin) !== "provider" &&
-        Boolean(selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities))
+        (Boolean(plugin.withdrawn) ||
+          Boolean(selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)))
     ) ?? []
   const marketGroups = groupByPluginCategory(compatibleMarketPlugins)
 
@@ -721,10 +731,19 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                           onClick={() => openPluginDetail?.(plugin.id)}
                           className="min-w-0 flex-1 cursor-pointer text-left transition-opacity hover:opacity-80"
                         >
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-[15px] font-medium text-foreground">
                               {plugin.name}
                             </span>
+                            {plugin.withdrawn && (
+                              <Badge
+                                variant="outline"
+                                data-plugin-withdrawn={plugin.id}
+                                className="h-4.5 shrink-0 rounded-full border-destructive/35 bg-destructive/10 px-1.5 text-[10px] font-medium text-destructive"
+                              >
+                                {t("withdrawnBadge")}
+                              </Badge>
+                            )}
                             {exclusive && (
                               <Badge
                                 variant="secondary"
@@ -771,6 +790,33 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                           />
                         )}
                       </div>
+                      {plugin.withdrawn && (
+                        <div
+                          data-plugin-withdrawn-notice={plugin.id}
+                          className="flex flex-col gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200"
+                        >
+                          <div className="flex items-start gap-2 leading-relaxed">
+                            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                            <span>
+                              {t("withdrawnInstalledNotice", { reason: plugin.withdrawn.reason })}
+                            </span>
+                          </div>
+                          {plugin.withdrawn.replacedBy && (
+                            <div className="flex justify-end">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 rounded-lg px-2.5 text-xs"
+                                data-plugin-replacement={plugin.withdrawn.replacedBy}
+                                onClick={() => openPluginDetail?.(plugin.withdrawn!.replacedBy!)}
+                              >
+                                {t("viewReplacement")}
+                                <ArrowRight data-icon="inline-end" className="size-3.5" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                       {plugin.error && (
                         <p className="text-xs break-words text-destructive">{plugin.error}</p>
                       )}
@@ -898,10 +944,13 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                   platform,
                   nativeCapabilities
                 )
-                if (!release) return null
+                if (!release && !plugin.withdrawn) return null
                 const installed = rows.find((row) => row.id === plugin.id)
                 const hasUpdate = Boolean(
-                  installed && semver.gt(release.version, installed.version)
+                  installed &&
+                  release &&
+                  !plugin.withdrawn &&
+                  semver.gt(release.version, installed.version)
                 )
                 const appearanceAction =
                   installed && !hasUpdate
@@ -909,85 +958,143 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                         plugin.id,
                         installed.status,
                         plugin.name,
-                        release.formFactors ?? installed.formFactors
+                        release?.formFactors ?? installed.formFactors
                       )
                     : null
-                const exclusive = exclusiveFormFactor(release.formFactors)
+                const exclusive = exclusiveFormFactor(release?.formFactors)
                 const isPluginInstalling = installing.includes(plugin.id) || busyId === plugin.id
                 return (
-                  <div key={plugin.id} className="flex items-center gap-3 px-4 py-3.5">
-                    <div className="min-w-0 flex-1">
-                      <button
-                        type="button"
-                        data-market-detail={plugin.id}
-                        onClick={() => openPluginDetail?.(plugin.id)}
-                        className="block w-full cursor-pointer text-left transition-opacity hover:opacity-80"
-                      >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[15px] font-medium text-foreground">
-                            {plugin.name}
+                  <div key={plugin.id} className="flex flex-col gap-2.5 px-4 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          data-market-detail={plugin.id}
+                          onClick={() => openPluginDetail?.(plugin.id)}
+                          className="block w-full cursor-pointer text-left transition-opacity hover:opacity-80"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[15px] font-medium text-foreground">
+                              {plugin.name}
+                            </span>
+                            {plugin.trust === "unreviewed" && (
+                              <Badge
+                                variant="outline"
+                                data-plugin-trust="unreviewed"
+                                className="h-5 border-amber-500/35 bg-amber-500/12 px-1.5 text-[10px] font-medium text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300"
+                              >
+                                {t("unreviewedBadge")}
+                              </Badge>
+                            )}
+                            {plugin.withdrawn && (
+                              <Badge
+                                variant="outline"
+                                data-plugin-withdrawn={plugin.id}
+                                className="h-5 border-destructive/35 bg-destructive/10 px-1.5 text-[10px] font-medium text-destructive"
+                              >
+                                {t("withdrawnBadge")}
+                              </Badge>
+                            )}
+                            {exclusive && (
+                              <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                                {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            {plugin.summary}
+                          </p>
+                        </button>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            {plugin.trust === "verified" && (
+                              <span
+                                title={t("verifiedTooltip")}
+                                aria-label={t("verifiedTooltip")}
+                                data-plugin-trust="verified"
+                                className="inline-flex items-center text-emerald-600 dark:text-emerald-400"
+                              >
+                                <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                              </span>
+                            )}
+                            <span>{plugin.author}</span>
                           </span>
-                          {plugin.trust === "official" && (
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                              {t("official")}
-                            </Badge>
+                          {release && (
+                            <>
+                              <span>·</span>
+                              <span>
+                                {hasUpdate && installed
+                                  ? `v${installed.version} → v${release.version}`
+                                  : `v${release.version}`}
+                              </span>
+                            </>
                           )}
-                          {plugin.trust === "community" && (
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                              {t("community")}
-                            </Badge>
-                          )}
-                          {exclusive && (
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                              {t(exclusive === "desktop" ? "desktopOnly" : "mobileOnly")}
-                            </Badge>
+                          {plugin.homepage && (
+                            <>
+                              <span>·</span>
+                              <a
+                                href={plugin.homepage}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-sans text-primary underline-offset-4 hover:underline"
+                              >
+                                {t("sourceLink")}
+                              </a>
+                            </>
                           )}
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          {plugin.summary}
-                        </p>
-                      </button>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-muted-foreground">
-                        <span>
-                          {plugin.author} ·{" "}
-                          {hasUpdate && installed
-                            ? `v${installed.version} → v${release.version}`
-                            : `v${release.version}`}
-                        </span>
-                        {plugin.homepage && (
-                          <>
-                            <span>·</span>
-                            <a
-                              href={plugin.homepage}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-sans text-primary underline-offset-4 hover:underline"
+                      </div>
+                      {appearanceAction ?? (
+                        <Button
+                          size="sm"
+                          disabled={
+                            locked ||
+                            Boolean(plugin.withdrawn) ||
+                            (Boolean(installed) && !hasUpdate)
+                          }
+                          onClick={() => void handleInstallRelease(plugin, hasUpdate)}
+                        >
+                          {isPluginInstalling && <Spinner data-icon="inline-start" />}
+                          {t(
+                            isPluginInstalling
+                              ? hasUpdate
+                                ? "updating"
+                                : "installing"
+                              : hasUpdate
+                                ? "update"
+                                : installed
+                                  ? "installedBadge"
+                                  : "install"
+                          )}
+                        </Button>
+                      )}
+                    </div>
+                    {plugin.withdrawn && (
+                      <div
+                        data-market-withdrawn-notice={plugin.id}
+                        className="flex flex-col gap-2 rounded-xl bg-amber-500/12 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+                      >
+                        <div className="flex items-start gap-2 leading-relaxed">
+                          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                          <span>
+                            {t("withdrawnReasonPrefix", { reason: plugin.withdrawn.reason })}
+                          </span>
+                        </div>
+                        {plugin.withdrawn.replacedBy && (
+                          <div className="flex justify-end">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 rounded-lg px-2.5 text-xs"
+                              data-plugin-replacement={plugin.withdrawn.replacedBy}
+                              onClick={() => openPluginDetail?.(plugin.withdrawn!.replacedBy!)}
                             >
-                              {t("sourceLink")}
-                            </a>
-                          </>
+                              {t("viewReplacement")}
+                              <ArrowRight data-icon="inline-end" className="size-3.5" />
+                            </Button>
+                          </div>
                         )}
                       </div>
-                    </div>
-                    {appearanceAction ?? (
-                      <Button
-                        size="sm"
-                        disabled={locked || (Boolean(installed) && !hasUpdate)}
-                        onClick={() => void handleInstallRelease(plugin, hasUpdate)}
-                      >
-                        {isPluginInstalling && <Spinner data-icon="inline-start" />}
-                        {t(
-                          isPluginInstalling
-                            ? hasUpdate
-                              ? "updating"
-                              : "installing"
-                            : hasUpdate
-                              ? "update"
-                              : installed
-                                ? "installedBadge"
-                                : "install"
-                        )}
-                      </Button>
                     )}
                   </div>
                 )
@@ -1056,22 +1163,41 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                   v{pendingInstall.release.version}
                 </span>
               </DialogTitle>
-              <DialogDescription>{t("installDialogHostsDesc")}</DialogDescription>
+              <DialogDescription>
+                {t(
+                  (pendingInstall.release.hosts ?? []).length > 0
+                    ? "installDialogHostsDesc"
+                    : "installDialogUnreviewedDesc"
+                )}
+              </DialogDescription>
             </DialogHeader>
-            <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
-              {(pendingInstall.release.hosts ?? []).map((host) => (
-                <li
-                  key={host}
-                  className="flex items-center gap-2 font-mono text-xs text-foreground"
-                >
-                  <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{host}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t("installDialogHostsNote")}
-            </p>
+            {pendingInstall.plugin.trust === "unreviewed" && (
+              <div
+                data-install-unreviewed-warning
+                className="flex items-start gap-2 rounded-xl bg-amber-500/12 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+              >
+                <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+                <span>{t("unreviewedWarning")}</span>
+              </div>
+            )}
+            {(pendingInstall.release.hosts ?? []).length > 0 && (
+              <>
+                <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
+                  {(pendingInstall.release.hosts ?? []).map((host) => (
+                    <li
+                      key={host}
+                      className="flex items-center gap-2 font-mono text-xs text-foreground"
+                    >
+                      <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{host}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t("installDialogHostsNote")}
+                </p>
+              </>
+            )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setPendingInstall(null)}>
                 {t("installDialogCancel")}

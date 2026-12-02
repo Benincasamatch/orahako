@@ -2,7 +2,12 @@ import semver from "semver"
 import { isDeclaredHostArray, PLUGIN_API_VERSION, type PluginFormFactor } from "./manifest"
 
 export type PluginPlatform = "web" | "android"
-export type MarketplacePluginTrust = "official" | "community"
+export type MarketplacePluginTrust = "verified" | "unreviewed"
+
+export interface MarketplacePluginWithdrawn {
+  readonly reason: string
+  readonly replacedBy?: string
+}
 
 export interface MarketplaceRelease {
   version: string
@@ -28,6 +33,7 @@ export interface MarketplacePlugin {
   summary: string
   author: string
   trust?: MarketplacePluginTrust
+  readonly withdrawn?: MarketplacePluginWithdrawn
   homepage?: string
   icon?: string
   categories: string[]
@@ -53,9 +59,9 @@ export interface MarketplaceIndex {
 const MARKET_CACHE_PREFIX = "orahako-plugin-market-cache:"
 const OFFICIAL_MARKET_API_URL = "https://orahako.welain.com/api/plugins"
 const OFFICIAL_MARKET_RAW_URL =
-  "https://raw.githubusercontent.com/Youwenqwq/orahako-plugin-registry/index/plugins.json"
+  "https://raw.githubusercontent.com/orahako-community/plugin-registry/index/plugins.json"
 const OFFICIAL_MARKET_CDN_URL =
-  "https://cdn.jsdelivr.net/gh/Youwenqwq/orahako-plugin-registry@index/plugins.json"
+  "https://cdn.jsdelivr.net/gh/orahako-community/plugin-registry@index/plugins.json"
 const GITHUB_RAW_PREFIX = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/
 const JSDELIVR_GH_PREFIX = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.+)$/
 
@@ -153,6 +159,7 @@ export function findAvailableUpdates(
 ): AvailablePluginUpdate[] {
   const versions = new Map(installed.map((plugin) => [plugin.id, plugin.version]))
   return index.plugins.flatMap((plugin) => {
+    if (plugin.withdrawn) return []
     const currentVersion = versions.get(plugin.id)
     if (!currentVersion) return []
     const release = selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)
@@ -242,7 +249,16 @@ function isFormFactor(value: unknown): value is PluginFormFactor {
 }
 
 function isTrustLevel(value: unknown): value is MarketplacePluginTrust {
-  return value === "official" || value === "community"
+  return value === "verified" || value === "unreviewed"
+}
+
+function parseWithdrawn(value: unknown): MarketplacePluginWithdrawn | undefined {
+  if (!isPlainRecord(value) || !isNonEmptyString(value.reason)) return undefined
+  if (value.replacedBy !== undefined && !isNonEmptyString(value.replacedBy)) return undefined
+  return {
+    reason: value.reason.trim(),
+    ...(value.replacedBy !== undefined ? { replacedBy: value.replacedBy.trim() } : {}),
+  }
 }
 
 function isNonEmptyStringArray(value: unknown): value is string[] {
@@ -275,6 +291,11 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
       (rawPlugin.trust !== undefined && !isTrustLevel(rawPlugin.trust)) ||
       !Array.isArray(rawPlugin.versions)
     ) {
+      throw new Error("Invalid plugin market entry")
+    }
+    const withdrawn =
+      rawPlugin.withdrawn !== undefined ? parseWithdrawn(rawPlugin.withdrawn) : undefined
+    if (rawPlugin.withdrawn !== undefined && !withdrawn) {
       throw new Error("Invalid plugin market entry")
     }
 
@@ -342,6 +363,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
       summary: typeof rawPlugin.summary === "string" ? rawPlugin.summary : "",
       author: typeof rawPlugin.author === "string" ? rawPlugin.author : "",
       ...(rawPlugin.trust !== undefined ? { trust: rawPlugin.trust } : {}),
+      ...(withdrawn !== undefined ? { withdrawn } : {}),
       ...(typeof rawPlugin.homepage === "string" ? { homepage: rawPlugin.homepage } : {}),
       ...(typeof rawPlugin.icon === "string" ? { icon: rawPlugin.icon } : {}),
       categories: Array.isArray(rawPlugin.categories)

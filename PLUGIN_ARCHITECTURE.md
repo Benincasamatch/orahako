@@ -99,7 +99,7 @@ ZIP 不能新增原生模块或权限。新增能力需同步 Kotlin 工厂、�
 
 ## 外部 ZIP 与 API v1 市场
 
-外部 ZIP 使用 API v1 清单，仅能导入包内相对模块与 [`PLATFORM_MODULES`](packages/core/sdk/src/manifest.ts) 共享的模块实例。动态导入也必须是静态字符串或无插值模板字符串；计算表达式和 glob 会被拒绝。包格式、SDK 示例、独立仓库打包（`@orahako/cli` 的 `orahako pack`）与宿主演练打包（`pnpm plugin pack <plugin-directory> [output.zip]`）及发布字段见 [SDK 指南](packages/core/sdk/README.md) 与 [CLI 文档](packages/core/cli/README.md)。官方外部插件源码维护于 `Youwenqwq/orahako-official-plugins`。`Youwenqwq/orahako-plugin-registry` 的 `main` 分支合并后自动将产物归档到 **GitHub Immutable Releases** 并同步到 **Cloudflare R2**（`https://orahako-cdn.uwen.me/plugins/<id>/<version>.zip`），同时将紧凑 schema-v1 索引同步到 EdgeOne `STATS_KV`（独立 `REGISTRY_TOKEN`）；客户端优先读取 `https://orahako.welain.com/api/plugins`，失败时回退 Registry GitHub Raw。插件 ZIP 由 `zipUrl` 指向的 R2 直接分发并强制校验 SHA-256。
+外部 ZIP 使用 API v1 清单，仅能导入包内相对模块与 [`PLATFORM_MODULES`](packages/core/sdk/src/manifest.ts) 共享的模块实例。动态导入也必须是静态字符串或无插值模板字符串；计算表达式和 glob 会被拒绝。包格式、SDK 示例、独立仓库打包（`@orahako/cli` 的 `orahako pack`）与宿主演练打包（`pnpm plugin pack <plugin-directory> [output.zip]`）及发布字段见 [SDK 指南](packages/core/sdk/README.md) 与 [CLI 文档](packages/core/cli/README.md)。外部插件源码维护于 `Youwenqwq/orahako-plugins`。`orahako-community/plugin-registry` 的 `main` 分支合并后自动将产物归档到 **GitHub Immutable Releases** 并同步到 **Cloudflare R2**（`https://orahako-cdn.uwen.me/plugins/<id>/<version>.zip`），同时将紧凑 schema-v1 索引同步到 EdgeOne `STATS_KV`（独立 `REGISTRY_TOKEN`）；客户端优先读取 `https://orahako.welain.com/api/plugins`，失败时回退 Registry GitHub Raw。插件 ZIP 由 `zipUrl` 指向的 R2 直接分发并强制校验 SHA-256。
 
 ## 安装、恢复与信任
 
