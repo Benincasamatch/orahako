@@ -8,6 +8,16 @@ export interface PluginRecoveryState {
   lastStartedPluginId?: string
 }
 
+let cachedState: PluginRecoveryState | undefined
+let pendingFlush = false
+
+function flushPendingState(): void {
+  pendingFlush = false
+  if (cachedState) {
+    writeRecoveryState(cachedState)
+  }
+}
+
 export function nextPluginBootState(
   previous: PluginRecoveryState | undefined,
   build: string
@@ -24,28 +34,41 @@ export function nextPluginBootState(
 
 export function beginPluginBoot(build: string): PluginRecoveryState {
   const state = nextPluginBootState(readRecoveryState(), build)
+  cachedState = state
+  pendingFlush = false
   writeRecoveryState(state)
   return state
 }
 
 export function markPluginStarted(id: string): void {
-  const state = readRecoveryState()
+  const state = cachedState ?? readRecoveryState()
   if (!state) return
-  writeRecoveryState({ ...state, lastStartedPluginId: id })
+  cachedState = { ...state, lastStartedPluginId: id }
+  if (!pendingFlush) {
+    pendingFlush = true
+    queueMicrotask(() => {
+      if (pendingFlush) flushPendingState()
+    })
+  }
 }
 
 export function finishPluginBoot(): void {
-  const state = readRecoveryState()
+  const state = cachedState ?? readRecoveryState()
   if (!state) return
-  writeRecoveryState({
+  const next: PluginRecoveryState = {
     phase: "ready",
     build: state.build,
     crashStreak: 0,
     safeMode: false,
-  })
+  }
+  cachedState = next
+  pendingFlush = false
+  writeRecoveryState(next)
 }
 
 export function resetPluginRecovery(): void {
+  cachedState = undefined
+  pendingFlush = false
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.removeItem(RECOVERY_KEY)

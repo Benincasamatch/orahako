@@ -106,9 +106,16 @@ export function defineStore<S, A extends StoreActionsShape<NoInfer<S>>>(
       let disposed = false
       let mutatedBeforeHydration = false
       let writeQueue: Promise<void> = Promise.resolve()
+      let persistScheduled = false
+      let pendingSnapshot: S | undefined
+      let hasPendingSnapshot = false
 
-      const persistSnapshot = (snapshot: S): void => {
-        if (!backend || !persistConfig || disposed) return
+      const flushPersist = (): void => {
+        persistScheduled = false
+        if (!hasPendingSnapshot || !backend || !persistConfig) return
+        const snapshot = pendingSnapshot as S
+        hasPendingSnapshot = false
+        pendingSnapshot = undefined
         const payload = JSON.stringify({
           version: persistConfig.version ?? 1,
           state: snapshot,
@@ -118,6 +125,18 @@ export function defineStore<S, A extends StoreActionsShape<NoInfer<S>>>(
           .catch(() => {
             // Persistence failures must not crash synchronous UI transitions.
           })
+      }
+
+      const persistSnapshot = (snapshot: S): void => {
+        if (!backend || !persistConfig || disposed) return
+        pendingSnapshot = snapshot
+        hasPendingSnapshot = true
+        if (!persistScheduled) {
+          persistScheduled = true
+          queueMicrotask(() => {
+            if (!disposed) flushPersist()
+          })
+        }
       }
 
       const actionContext: StoreActionContext<S> = {
@@ -175,6 +194,9 @@ export function defineStore<S, A extends StoreActionsShape<NoInfer<S>>>(
         },
         actions,
         dispose() {
+          if (hasPendingSnapshot) {
+            flushPersist()
+          }
           disposed = true
         },
       }

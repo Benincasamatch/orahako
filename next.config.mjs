@@ -25,6 +25,9 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "radix-ui", "@orahako/ui-primitives"],
+  },
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
     NEXT_PUBLIC_APP_BASE_PATH: process.env.APP_BASE_PATH || "",

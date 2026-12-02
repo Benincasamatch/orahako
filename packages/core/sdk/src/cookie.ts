@@ -275,7 +275,7 @@ export class SimpleCookieJar implements CookieJar {
   }
 
   toJSON(): string {
-    return JSON.stringify(this.cookies, null, 2)
+    return JSON.stringify(this.cookies)
   }
 
   static fromJSON(serialized: string): SimpleCookieJar {

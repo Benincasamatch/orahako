@@ -1,4 +1,3 @@
-import { init as initializeLexer, parse as parseModule } from "es-module-lexer"
 import type { Import as LexerImport } from "es-module-lexer"
 import { PLATFORM_MODULES, type AnyDefinedPlugin, type PluginManifest } from "@orahako/sdk"
 import type { PluginPackage, PluginPackageFile } from "./plugin-package"
@@ -109,7 +108,6 @@ export interface ExternalPluginLoadOptions {
   importModule?: (url: string) => Promise<unknown>
 }
 
-let lexerReady: Promise<void> | undefined
 let hostRegistrySequence = 0
 
 export function createHostModuleRegistry(
@@ -156,17 +154,28 @@ export function createHostModuleRegistry(
   }
 }
 
+let lexerModulePromise: Promise<typeof import("es-module-lexer")> | undefined
+
+async function loadLexer(): Promise<typeof import("es-module-lexer")> {
+  if (!lexerModulePromise) {
+    lexerModulePromise = import("es-module-lexer")
+      .then(async (mod) => {
+        await (typeof mod.init === "function" ? mod.init() : mod.init)
+        return mod
+      })
+      .catch((error) => {
+        lexerModulePromise = undefined
+        throw error
+      })
+  }
+  return lexerModulePromise
+}
+
 export async function analyzeModuleImports(
   source: string,
   name?: string
 ): Promise<readonly ModuleImportReference[]> {
-  if (!lexerReady) {
-    lexerReady = initializeLexer().catch((error) => {
-      lexerReady = undefined
-      throw error
-    })
-  }
-  await lexerReady
+  const { parse: parseModule } = await loadLexer()
 
   let imports: readonly LexerImport[]
   try {

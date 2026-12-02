@@ -1,7 +1,17 @@
-import Ajv from "ajv"
+import Ajv, { type ValidateFunction } from "ajv"
 import type { CompositionSource, PluginConfig, PluginManifest } from "@orahako/sdk"
 
 const ajv = new Ajv({ allErrors: true, useDefaults: true, strict: false })
+const validatorCache = new WeakMap<Record<string, unknown>, ValidateFunction>()
+
+function getCompiledValidator(schema: Record<string, unknown>): ValidateFunction {
+  let validate = validatorCache.get(schema)
+  if (!validate) {
+    validate = ajv.compile(schema)
+    validatorCache.set(schema, validate)
+  }
+  return validate
+}
 
 export function validatePluginConfig(
   manifest: Pick<PluginManifest, "id" | "configSchema">,
@@ -12,7 +22,7 @@ export function validatePluginConfig(
   }
   const resolved = structuredClone(config)
   if (!manifest.configSchema) return resolved
-  const validate = ajv.compile(manifest.configSchema)
+  const validate = getCompiledValidator(manifest.configSchema)
   if (!validate(resolved)) {
     const details = validate.errors
       ?.map((error) => `${error.instancePath || "/"} ${error.message}`)

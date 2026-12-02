@@ -1,6 +1,6 @@
 "use client"
 
-import { PluginHost } from "@orahako/kernel"
+import type { PluginHost } from "@orahako/kernel"
 import { KernelRecovery, OrahakoApp } from "@orahako/runtime-slots"
 import { useCallback, useEffect, useState } from "react"
 
@@ -50,10 +50,12 @@ export function AppComposition() {
         await waitForFirstPaint()
         if (cancelled) return
 
-        const [{ officialCompositionSource }, { platformModules }] = await Promise.all([
-          import("./source"),
-          import("./platform-modules"),
-        ])
+        const [{ PluginHost }, { officialCompositionSource }, { platformModules }] =
+          await Promise.all([
+            import("@orahako/kernel"),
+            import("./source"),
+            import("./platform-modules"),
+          ])
         if (cancelled) return
 
         instance = new PluginHost(officialCompositionSource, { platformModules })

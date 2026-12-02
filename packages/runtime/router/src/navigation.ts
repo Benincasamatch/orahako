@@ -42,6 +42,14 @@ export class NavigationRuntimeService
   private readonly stateSource = createObservableSource<number>(0)
   private readonly filters = new Set<NavigationFilter>()
   private readonly unsubscribeUI: () => void
+  private cacheRevision = -1
+  private scopeCache = new Map<string, readonly PluginNavigationContribution[]>()
+  private resolveCache = new Map<string, NavigationTarget | undefined>()
+  private cachedSources: SemanticNavSources | null = null
+  private cachedPageByKey: Map<
+    string,
+    PluginUIService["state"] extends never ? never : SemanticNavSources["pages"][number]
+  > | null = null
 
   constructor(
     private readonly ui: NavigationUISource,
@@ -80,17 +88,24 @@ export class NavigationRuntimeService
   }
 
   resolve = (id: string): NavigationTarget | undefined => {
+    this.ensureCacheFresh()
+    if (this.resolveCache.has(id)) {
+      return this.resolveCache.get(id)
+    }
     const internalSources = this.internalSources()
     const target = resolveSemanticTarget(id, internalSources)
-    if (!target) return undefined
-    const page = internalSources.pages.find(
-      (candidate) => candidate.pluginId === target.pluginId && candidate.id === target.pageId
-    )
-    return {
+    if (!target) {
+      this.resolveCache.set(id, undefined)
+      return undefined
+    }
+    const page = this.cachedPageByKey?.get(`${target.pluginId}:${target.pageId}`)
+    const result: NavigationTarget = {
       pluginId: target.pluginId,
       pageId: target.pageId,
       source: page?.route === id ? "page" : "navigation",
     }
+    this.resolveCache.set(id, result)
+    return result
   }
 
   primary = (): NavigationTarget | undefined => {
@@ -119,14 +134,22 @@ export class NavigationRuntimeService
     scope: PluginNavigationScope,
     pluginId?: string
   ): readonly PluginNavigationContribution[] {
-    const { pages, navigation } = this.ui.getSnapshot()
+    this.ensureCacheFresh()
+    const cacheKey = `${scope}:${pluginId ?? ""}`
+    const cached = this.scopeCache.get(cacheKey)
+    if (cached) return cached
+    const { navigation } = this.ui.getSnapshot()
+    const sources = this.internalSources()
     const filterSources = {
-      pages,
-      filters: Array.from(this.filters),
+      pages: sources.pages,
+      filters: sources.filters,
     }
-    return scope === "app"
-      ? navigationForScope(navigation, "app", filterSources, pluginId)
-      : navigationForScope(navigation, "plugin", filterSources, pluginId)
+    const result =
+      scope === "app"
+        ? navigationForScope(navigation, "app", filterSources, pluginId)
+        : navigationForScope(navigation, "plugin", filterSources, pluginId)
+    this.scopeCache.set(cacheKey, result)
+    return result
   }
 
   registerFilter = (filter: NavigationFilter): (() => void) => {
@@ -147,14 +170,32 @@ export class NavigationRuntimeService
     this.filters.clear()
   }
 
+  private ensureCacheFresh(): void {
+    const rev = this.stateSource.getSnapshot()
+    if (this.cacheRevision === rev) return
+    this.cacheRevision = rev
+    this.scopeCache.clear()
+    this.resolveCache.clear()
+    this.cachedSources = null
+    this.cachedPageByKey = null
+  }
+
   private internalSources(): SemanticNavSources {
+    this.ensureCacheFresh()
+    if (this.cachedSources) return this.cachedSources
     const { pages, navigation } = this.ui.getSnapshot()
-    return {
+    const pageByKey = new Map<string, SemanticNavSources["pages"][number]>()
+    for (const page of pages) {
+      pageByKey.set(`${page.pluginId}:${page.id}`, page)
+    }
+    this.cachedPageByKey = pageByKey
+    this.cachedSources = {
       pages,
       navigation,
       filters: Array.from(this.filters),
       ...(this.fallbackHref !== undefined ? { fallbackHref: this.fallbackHref } : {}),
     }
+    return this.cachedSources
   }
 
   private bump(): void {

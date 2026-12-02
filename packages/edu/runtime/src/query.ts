@@ -1527,23 +1527,51 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     }
   }
 
+  private flushScheduled = false
+
   private enqueuePersistence(task: () => Promise<void>): void {
     this.persistenceQueue = this.persistenceQueue.then(task).catch(() => {})
   }
 
+  private prunePersistentCache(now: number): void {
+    const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+    const MAX_ENTRIES = 120
+    for (const [key, value] of this.memoryCache) {
+      if (now - value.updatedAt > MAX_AGE_MS) {
+        this.memoryCache.delete(key)
+      }
+    }
+    if (this.memoryCache.size > MAX_ENTRIES) {
+      const sorted = Array.from(this.memoryCache.entries()).sort(
+        (a, b) => a[1].updatedAt - b[1].updatedAt
+      )
+      const excess = sorted.length - MAX_ENTRIES
+      for (let i = 0; i < excess; i++) {
+        this.memoryCache.delete(sorted[i]![0])
+      }
+    }
+  }
+
   private flushPersistentCache(): void {
-    this.enqueuePersistence(async () => {
+    if (this.flushScheduled || this.disposed) return
+    this.flushScheduled = true
+    queueMicrotask(() => {
+      this.flushScheduled = false
       if (this.disposed) return
-      const entries: Record<string, PersistentQueryValue<unknown>> = {}
-      for (const [key, value] of this.memoryCache.entries()) {
-        entries[key] = value
-      }
-      const payload = JSON.stringify({ version: 1, entries })
-      try {
-        await this.storage.local.setItem(PERSISTENT_CACHE_STORAGE_KEY, payload)
-      } catch {
-        // Storage quota errors must never crash active queries.
-      }
+      this.enqueuePersistence(async () => {
+        if (this.disposed) return
+        this.prunePersistentCache(Date.now())
+        const entries: Record<string, PersistentQueryValue<unknown>> = {}
+        for (const [key, value] of this.memoryCache.entries()) {
+          entries[key] = value
+        }
+        const payload = JSON.stringify({ version: 1, entries })
+        try {
+          await this.storage.local.setItem(PERSISTENT_CACHE_STORAGE_KEY, payload)
+        } catch {
+          // Storage quota errors must never crash active queries.
+        }
+      })
     })
   }
 }

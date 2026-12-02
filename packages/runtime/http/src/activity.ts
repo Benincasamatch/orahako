@@ -76,6 +76,9 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
   private history: readonly NetworkActivityRecord[] = []
   private snapshot: NetworkActivitySnapshot = emptySnapshot()
   private disposed = false
+  private bytesFlushTimer: ReturnType<typeof setTimeout> | null = null
+  private lastBytesPublishAt = 0
+  private bytesDirty = false
 
   constructor() {
     this.state = {
@@ -114,7 +117,13 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
     }
   }
 
-  getSnapshot = (): NetworkActivitySnapshot => this.snapshot
+  getSnapshot = (): NetworkActivitySnapshot => {
+    if (this.bytesDirty) {
+      this.bytesDirty = false
+      this.snapshot = this.buildSnapshot()
+    }
+    return this.snapshot
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     if (this.disposed) return () => {}
@@ -162,17 +171,36 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
 
   /** Removes an open task without waiting for its remaining requests. */
   cancelTask = (id: number): void => {
-    if (this.tasks.delete(id)) this.publish()
+    if (this.tasks.delete(id)) {
+      this.clearBytesFlushTimer()
+      this.bytesDirty = false
+      this.publish()
+    }
   }
 
   /** Counts a settled request toward `id`; unknown or finished tasks are ignored. */
   reportTask = (id: number, outcome: NetworkActivityOutcome = "ok"): void => {
     const task = this.tasks.get(id)
     if (!task || task.done + task.failed >= task.total) return
+    if (this.bytesDirty) {
+      this.clearBytesFlushTimer()
+      this.bytesDirty = false
+      this.publish()
+    }
     if (outcome === "ok") task.done += 1
     else task.failed += 1
-    if (task.done + task.failed >= task.total) this.tasks.delete(id)
+    if (task.done + task.failed >= task.total) {
+      this.tasks.delete(id)
+      this.clearBytesFlushTimer()
+    }
     this.publish()
+  }
+
+  private clearBytesFlushTimer(): void {
+    if (this.bytesFlushTimer !== null) {
+      clearTimeout(this.bytesFlushTimer)
+      this.bytesFlushTimer = null
+    }
   }
 
   private reportTaskBytes(id: number, received: number, byteTotal?: number): void {
@@ -182,7 +210,26 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
     if (task.received === next && task.byteTotal === byteTotal) return
     task.received = next
     if (byteTotal !== undefined && byteTotal > 0) task.byteTotal = byteTotal
-    this.publish()
+    const now = performance.now()
+    const elapsed = now - this.lastBytesPublishAt
+    const completed = byteTotal !== undefined && byteTotal > 0 && next >= byteTotal
+    if (completed || elapsed >= 60) {
+      this.clearBytesFlushTimer()
+      this.bytesDirty = false
+      this.lastBytesPublishAt = now
+      this.publish()
+      return
+    }
+    this.bytesDirty = true
+    if (this.bytesFlushTimer === null) {
+      this.bytesFlushTimer = setTimeout(() => {
+        this.bytesFlushTimer = null
+        if (this.disposed) return
+        this.bytesDirty = false
+        this.lastBytesPublishAt = performance.now()
+        this.publish()
+      }, 60 - elapsed)
+    }
   }
 
   beginRequest = (url: string, method: "GET" | "POST"): FinishRequest => {
@@ -311,15 +358,19 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
     return this.session
   }
 
-  private publish(): void {
+  private buildSnapshot(): NetworkActivitySnapshot {
     this.revision += 1
-    this.snapshot = {
+    return {
       active: Array.from(this.active.values()),
       history: this.history,
       session: this.session ? this.snapshotSession(this.session) : null,
       tasks: Array.from(this.tasks.values(), (task) => ({ ...task })),
       revision: this.revision,
     }
+  }
+
+  private publish(): void {
+    this.snapshot = this.buildSnapshot()
     for (const listener of Array.from(this.listeners)) {
       try {
         listener()
