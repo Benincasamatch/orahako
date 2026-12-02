@@ -739,7 +739,7 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
       ) : (
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field>
                 <FieldLabel>{t("campus")}</FieldLabel>
                 <ResponsiveSelect
@@ -771,26 +771,6 @@ export const FreeRoomsPage: SlotComponent<FreeRoomsPageProps> = (props) => {
                   ]}
                 />
               </Field>
-              {hasBuilding && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0"
-                  disabled={scan.status === "scanning" || !scopeKey || rooms.length === 0}
-                  onClick={() => {
-                    if (scopeKey && rooms.length > 0) {
-                      props.triggerBuildingScan({ scopeKey, rooms, forceRefresh: true })
-                    }
-                  }}
-                  aria-label={t("refresh")}
-                  title={t("refresh")}
-                >
-                  <RefreshCw
-                    className={cn("size-4", scan.status === "scanning" && "animate-spin")}
-                  />
-                </Button>
-              )}
             </div>
 
             {/* Time preset chips */}
