@@ -833,16 +833,26 @@ export class PluginHost {
   }
 
   private async mountGroup(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return
     const ordered = this.orderByPackageRequires(ids)
-    const results = await Promise.allSettled(
-      ordered.map(async (id) => {
+    const pendingIds: string[] = []
+    this.runtime.batch(() => {
+      for (const id of ordered) {
         markPluginStarted(id)
-        await this.runtime.startAndWait(id, this.pluginStartTimeoutMs)
-      })
+        try {
+          this.runtime.start(id)
+          pendingIds.push(id)
+        } catch (error) {
+          this.loadErrors.set(id, errorMessage(error))
+        }
+      }
+    })
+    const results = await Promise.allSettled(
+      pendingIds.map((id) => this.runtime.startAndWait(id, this.pluginStartTimeoutMs))
     )
     for (const [index, result] of results.entries()) {
       if (result.status === "rejected") {
-        this.loadErrors.set(ordered[index]!, errorMessage(result.reason))
+        this.loadErrors.set(pendingIds[index]!, errorMessage(result.reason))
       }
     }
     for (const id of ordered) {
@@ -873,16 +883,7 @@ export class PluginHost {
         const plugin = this.compositionPlugins.get(entry.id)
         if (!plugin) throw new Error(`Composition module is not available: ${entry.id}`)
         if (!this.runtime.get(entry.id)) {
-          const schema =
-            "configSchema" in plugin && plugin.configSchema !== undefined
-              ? plugin.configSchema
-              : plugin.manifest.configSchema
-          this.runtime.register(
-            plugin.manifest,
-            plugin,
-            "builtin",
-            validatePluginConfig({ id: plugin.manifest.id, configSchema: schema }, entry.config)
-          )
+          this.runtime.register(plugin.manifest, plugin, "builtin", entry.config)
         }
         const disabled = entry.disabled || this.preferences.isPluginDisabled(plugin.manifest.id)
         if (disabled) this.runtime.stop(plugin.manifest.id)
@@ -923,17 +924,24 @@ export class PluginHost {
   }
 
   private async loadInstalled(): Promise<void> {
-    const installed = await this.packages.list()
+    const installed = await this.packages.listSnapshots()
     const enabled = installed.filter(
-      (summary) => !this.preferences.isPluginDisabled(summary.manifest.id)
+      (snapshot) => !this.preferences.isPluginDisabled(snapshot.manifest.id)
     )
+    if (enabled.length === 0) return
     const loadedIds: string[] = []
-    for (const summary of enabled) {
-      try {
-        await this.load(summary.manifest.id, false, false)
-        loadedIds.push(summary.manifest.id)
-      } catch (error) {
-        this.loadErrors.set(summary.manifest.id, errorMessage(error))
+    const results = await Promise.allSettled(
+      enabled.map(async (snapshot) => {
+        await this.loadSnapshot(snapshot, false, false)
+        return snapshot.manifest.id
+      })
+    )
+    for (const [index, result] of results.entries()) {
+      const id = enabled[index]!.manifest.id
+      if (result.status === "fulfilled") {
+        loadedIds.push(result.value)
+      } else {
+        this.loadErrors.set(id, errorMessage(result.reason))
       }
     }
     await this.mountGroup(loadedIds)
@@ -943,6 +951,16 @@ export class PluginHost {
     this.loadErrors.delete(id)
     const snapshot = await this.packages.read(id)
     if (!snapshot) throw new Error(`Installed plugin not found: ${id}`)
+    await this.loadSnapshot(snapshot, replaceActive, start)
+  }
+
+  private async loadSnapshot(
+    snapshot: PluginPackageSnapshot,
+    replaceActive: boolean,
+    start = true
+  ): Promise<void> {
+    const id = snapshot.manifest.id
+    this.loadErrors.delete(id)
     if (this.compositionPlugins.has(id) || this.runtime.get(id)?.source === "builtin") {
       throw new Error(`External plugin cannot shadow a composition module: ${id}`)
     }

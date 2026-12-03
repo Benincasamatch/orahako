@@ -108,23 +108,25 @@ export class PluginPackageStore {
     await this.storageAction("install", () => this.resolveBackend().put(snapshot))
   }
 
-  async list(): Promise<readonly InstalledPluginSummary[]> {
+  async listSnapshots(): Promise<readonly PluginPackageSnapshot[]> {
     const snapshots = await this.storageAction("list", () => this.resolveBackend().getAll())
-    return snapshots
-      .map((snapshot): InstalledPluginSummary => {
-        const byteSize = snapshot.files.reduce((total, file) => total + file.data.byteLength, 0)
-        return {
-          manifest: snapshot.manifest,
-          installedAt: snapshot.installedAt,
-          fileCount: snapshot.files.length,
-          byteSize,
-        }
-      })
-      .sort(
-        (a, b) =>
-          a.manifest.name.localeCompare(b.manifest.name) ||
-          a.manifest.id.localeCompare(b.manifest.id)
-      )
+    return [...snapshots].sort(
+      (a, b) =>
+        a.manifest.name.localeCompare(b.manifest.name) || a.manifest.id.localeCompare(b.manifest.id)
+    )
+  }
+
+  async list(): Promise<readonly InstalledPluginSummary[]> {
+    const snapshots = await this.listSnapshots()
+    return snapshots.map((snapshot): InstalledPluginSummary => {
+      const byteSize = snapshot.files.reduce((total, file) => total + file.data.byteLength, 0)
+      return {
+        manifest: snapshot.manifest,
+        installedAt: snapshot.installedAt,
+        fileCount: snapshot.files.length,
+        byteSize,
+      }
+    })
   }
 
   async read(id: string): Promise<PluginPackageSnapshot | undefined> {

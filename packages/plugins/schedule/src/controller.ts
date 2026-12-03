@@ -315,6 +315,8 @@ export class ClassReminderAndWidgetController {
   private lastWidgetHash = ""
   private lastCalendarHash = ""
   private calendarDebounceTimer: ReturnType<typeof setTimeout> | null = null
+  private alarmDebounceTimer: ReturnType<typeof setTimeout> | null = null
+  private widgetDebounceTimer: ReturnType<typeof setTimeout> | null = null
   private latestExplicitSchedule: ScheduleSyncInput | null = null
 
   private previousSettings: {
@@ -796,15 +798,61 @@ export class ClassReminderAndWidgetController {
     return true
   }
 
+  private cancelAlarmDebounce(): void {
+    if (this.alarmDebounceTimer !== null) {
+      clearTimeout(this.alarmDebounceTimer)
+      this.alarmDebounceTimer = null
+    }
+  }
+
+  private cancelWidgetDebounce(): void {
+    if (this.widgetDebounceTimer !== null) {
+      clearTimeout(this.widgetDebounceTimer)
+      this.widgetDebounceTimer = null
+    }
+  }
+
+  private scheduleAlarmRefresh(): void {
+    if (this.disposed) return
+    this.cancelAlarmDebounce()
+    this.alarmDebounceTimer = setTimeout(() => {
+      this.alarmDebounceTimer = null
+      void this.refreshAlarms()
+    }, 120)
+  }
+
+  private scheduleWidgetRefresh(): void {
+    if (this.disposed) return
+    this.cancelWidgetDebounce()
+    this.widgetDebounceTimer = setTimeout(() => {
+      this.widgetDebounceTimer = null
+      void this.refreshWidgets()
+    }, 120)
+  }
+
   refreshAlarms(options: { propagateError?: boolean } = {}): Promise<void> {
     if (this.disposed) return Promise.resolve()
+    this.cancelAlarmDebounce()
     const revision = ++this.alarmRevision
 
     const task = this.enqueueNative(async () => {
       if (this.disposed || !this.native.isNative || revision !== this.alarmRevision) return
       const sessionSnap = this.session.getSnapshot()
       const settingsHydrated = this.settingsStore.hydrated.getSnapshot()
-      if (!sessionSnap.hasHydrated || !settingsHydrated) return
+      const patchesHydrated =
+        this.latestExplicitSchedule !== null || this.patchesStore.hydrated.getSnapshot()
+      const customizationsHydrated =
+        this.latestExplicitSchedule !== null ||
+        !this.customizationsStore ||
+        this.customizationsStore.hydrated.getSnapshot()
+      if (
+        !sessionSnap.hasHydrated ||
+        !settingsHydrated ||
+        !patchesHydrated ||
+        !customizationsHydrated
+      ) {
+        return
+      }
 
       const settings = this.settingsStore.source.getSnapshot()
       const isValid = (): boolean =>
@@ -824,16 +872,6 @@ export class ClassReminderAndWidgetController {
       const schedule = this.resolveCurrentScheduleInput()
       const extraEntries = this.scheduleStateSource?.getSnapshot().entries ?? []
       if (!schedule && extraEntries.length === 0) return
-
-      if (!(await this.checkNotificationPermission())) {
-        if (!isValid()) return
-        this.settingsStore.actions.setClassReminderEnabled(false)
-        await this.cancelNativeAlarms()
-        this.lastAlarmHash = ""
-        this.scheduledAlarmsSource.set([])
-        return
-      }
-      if (!isValid()) return
 
       const rawPeriods = this.periodsSource?.getSnapshot().data ?? []
       const fallbackPeriods = rawPeriods.filter(periodIsInUse).sort((a, b) => a.section - b.section)
@@ -857,10 +895,20 @@ export class ClassReminderAndWidgetController {
         alarm.vibrationEnabled = settings.classVibrationEnabled
       }
       alarms.sort((a, b) => a.alarmTime - b.alarmTime || a.alarmId.localeCompare(b.alarmId))
-      this.scheduledAlarmsSource.set(alarms)
-
       const hash = JSON.stringify(alarms)
-      if (hash === this.lastAlarmHash) return
+      if (hash === this.lastAlarmHash && this.lastAlarmHash !== "") return
+
+      if (!(await this.checkNotificationPermission())) {
+        if (!isValid()) return
+        this.settingsStore.actions.setClassReminderEnabled(false)
+        await this.cancelNativeAlarms()
+        this.lastAlarmHash = ""
+        this.scheduledAlarmsSource.set([])
+        return
+      }
+      if (!isValid()) return
+
+      this.scheduledAlarmsSource.set(alarms)
 
       if (alarms.length === 0) {
         await this.cancelNativeAlarms()
@@ -885,13 +933,27 @@ export class ClassReminderAndWidgetController {
 
   refreshWidgets(): Promise<void> {
     if (this.disposed) return Promise.resolve()
+    this.cancelWidgetDebounce()
     const revision = ++this.widgetRevision
 
     const task = this.enqueueNative(async () => {
       if (this.disposed || !this.native.isNative || revision !== this.widgetRevision) return
       const sessionSnap = this.session.getSnapshot()
       const settingsHydrated = this.settingsStore.hydrated.getSnapshot()
-      if (!sessionSnap.hasHydrated || !settingsHydrated) return
+      const patchesHydrated =
+        this.latestExplicitSchedule !== null || this.patchesStore.hydrated.getSnapshot()
+      const customizationsHydrated =
+        this.latestExplicitSchedule !== null ||
+        !this.customizationsStore ||
+        this.customizationsStore.hydrated.getSnapshot()
+      if (
+        !sessionSnap.hasHydrated ||
+        !settingsHydrated ||
+        !patchesHydrated ||
+        !customizationsHydrated
+      ) {
+        return
+      }
 
       if (this.stopped || !sessionSnap.isAuthenticated || !this.isFeatureSupported()) {
         return
@@ -989,6 +1051,8 @@ export class ClassReminderAndWidgetController {
   dispose(): Promise<void> {
     if (this.disposed) return Promise.resolve()
     this.cancelCalendarDebounce()
+    this.cancelAlarmDebounce()
+    this.cancelWidgetDebounce()
     for (const unsubscribe of this.unsubscribers.splice(0)) {
       unsubscribe()
     }
@@ -1036,14 +1100,14 @@ export class ClassReminderAndWidgetController {
         }
 
         if (alarmChanged) {
-          void this.refreshAlarms()
+          this.scheduleAlarmRefresh()
         }
         if (calendarSettingsChanged) {
           this.scheduleCalendarSync()
         }
         if (widgetSettingsChanged) {
           if (this.resolveCurrentScheduleInput()) {
-            void this.refreshWidgets()
+            this.scheduleWidgetRefresh()
           } else {
             void this.syncWidgetSettings()
           }
@@ -1062,21 +1126,21 @@ export class ClassReminderAndWidgetController {
             error: null,
           })
         }
-        void this.refreshAlarms()
-        void this.refreshWidgets()
+        this.scheduleAlarmRefresh()
+        this.scheduleWidgetRefresh()
         this.scheduleCalendarSync()
       }),
       this.patchesStore.source.subscribe(() => {
         if (this.latestExplicitSchedule === null) {
-          void this.refreshAlarms()
-          void this.refreshWidgets()
+          this.scheduleAlarmRefresh()
+          this.scheduleWidgetRefresh()
           this.scheduleCalendarSync()
         }
       }),
       this.patchesStore.hydrated.subscribe(() => {
         if (this.latestExplicitSchedule === null) {
-          void this.refreshAlarms()
-          void this.refreshWidgets()
+          this.scheduleAlarmRefresh()
+          this.scheduleWidgetRefresh()
           this.scheduleCalendarSync()
         }
       }),
@@ -1084,15 +1148,15 @@ export class ClassReminderAndWidgetController {
         ? [
             this.customizationsStore.source.subscribe(() => {
               if (this.latestExplicitSchedule === null) {
-                void this.refreshAlarms()
-                void this.refreshWidgets()
+                this.scheduleAlarmRefresh()
+                this.scheduleWidgetRefresh()
                 this.scheduleCalendarSync()
               }
             }),
             this.customizationsStore.hydrated.subscribe(() => {
               if (this.latestExplicitSchedule === null) {
-                void this.refreshAlarms()
-                void this.refreshWidgets()
+                this.scheduleAlarmRefresh()
+                this.scheduleWidgetRefresh()
                 this.scheduleCalendarSync()
               }
             }),
@@ -1102,8 +1166,8 @@ export class ClassReminderAndWidgetController {
         ? [
             this.scheduleStateSource.subscribe(() => {
               if (this.latestExplicitSchedule === null) {
-                void this.refreshAlarms()
-                void this.refreshWidgets()
+                this.scheduleAlarmRefresh()
+                this.scheduleWidgetRefresh()
                 this.scheduleCalendarSync()
               }
             }),
@@ -1115,8 +1179,8 @@ export class ClassReminderAndWidgetController {
           void this.clearAlarmsAndWidgets()
           return
         }
-        void this.refreshAlarms()
-        void this.refreshWidgets()
+        this.scheduleAlarmRefresh()
+        this.scheduleWidgetRefresh()
         this.scheduleCalendarSync()
       }),
       this.session.state.subscribe(() => {
@@ -1147,8 +1211,8 @@ export class ClassReminderAndWidgetController {
           current.username !== prev.username ||
           current.hasHydrated !== prev.hasHydrated
         ) {
-          void this.refreshAlarms()
-          void this.refreshWidgets()
+          this.scheduleAlarmRefresh()
+          this.scheduleWidgetRefresh()
           this.scheduleCalendarSync()
         }
       })
@@ -1157,8 +1221,8 @@ export class ClassReminderAndWidgetController {
     if (this.native.isNative) {
       const onDataChange = (): void => {
         this.latestExplicitSchedule = null
-        void this.refreshAlarms()
-        void this.refreshWidgets()
+        this.scheduleAlarmRefresh()
+        this.scheduleWidgetRefresh()
         this.scheduleCalendarSync()
       }
       if (this.scheduleSource) {

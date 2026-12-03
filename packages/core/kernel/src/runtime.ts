@@ -645,7 +645,8 @@ export class PluginRuntime {
         }
       }
 
-      const resolvedConfig = validatePluginConfig(plugin.manifest, plugin.config)
+      const resolvedConfig =
+        plugin.resolvedConfig ?? validatePluginConfig(plugin.manifest, plugin.config)
       plugin.resolvedConfig = resolvedConfig
       plugin.generation += 1
       plugin.pendingCount = 0
