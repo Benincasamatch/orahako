@@ -118,6 +118,11 @@ export class LocalMediaController {
     }
   }
 
+  async saveBlob(blob: Blob): Promise<string> {
+    const dataUrl = await encodeBlobToDataUrl(blob)
+    return this.save(dataUrl)
+  }
+
   async save(dataUrl: string): Promise<string> {
     const targetKey = resolveStorageKey(this.fileKey, dataUrl)
     const previousKey =

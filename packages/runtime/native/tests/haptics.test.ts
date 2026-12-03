@@ -91,6 +91,55 @@ describe("semantic haptics service", () => {
       expect(() => service.perform("reject")).not.toThrow()
       await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce())
     } finally {
+      service.dispose()
+      store.dispose()
+    }
+  })
+
+  it("triggers and cleans up the iOS Web switch fallback when native haptics is unavailable", () => {
+    const { native } = createNative({ capability: false })
+    const webNative: PluginNativeService = { ...native, isNative: false }
+    const store = hapticsStore.create()
+    const service = createHapticsService(webNative, store)
+
+    const clicked = vi.fn()
+    const removed = vi.fn()
+    const appended: unknown[] = []
+    const fakeLabel = {
+      isConnected: true,
+      style: {} as Record<string, string>,
+      setAttribute: vi.fn(),
+      appendChild: vi.fn(),
+      click: clicked,
+      remove: removed,
+    }
+    const fakeInput = {
+      type: "",
+      tabIndex: 0,
+      setAttribute: vi.fn(),
+    }
+
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+      platform: "iPhone",
+      maxTouchPoints: 5,
+    })
+    vi.stubGlobal("document", {
+      body: {
+        appendChild: (node: unknown) => appended.push(node),
+      },
+      createElement: (tag: string) => (tag === "label" ? fakeLabel : fakeInput),
+    })
+
+    try {
+      service.perform("confirm")
+      expect(appended).toHaveLength(1)
+      expect(clicked).toHaveBeenCalledOnce()
+
+      service.dispose()
+      expect(removed).toHaveBeenCalledOnce()
+    } finally {
+      vi.unstubAllGlobals()
       store.dispose()
     }
   })

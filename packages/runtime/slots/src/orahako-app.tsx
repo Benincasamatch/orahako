@@ -455,6 +455,39 @@ export function OrahakoApp({
   )
 
   const rootContributions = slots ? slots.select("root") : []
+  const shells = uiSnapshot.shells
+  const defaultShell =
+    shells.find((item) => shellQualifiedKey(item) === host.composition.defaults.shell) ?? shells[0]
+  const selectedShell = preferredShellId
+    ? shells.find(
+        (item) => shellQualifiedKey(item) === preferredShellId || item.id === preferredShellId
+      )
+    : undefined
+  const activeShellEntry = selectedShell ?? defaultShell
+
+  const effectiveForcedColorMode =
+    rootContributions.length > 0
+      ? (activeThemeEntry?.forcedColorMode ?? null)
+      : (activeShellEntry?.forcedColorMode ??
+        (activeShellEntry?.supportsThemes === true
+          ? activeThemeEntry?.forcedColorMode
+          : undefined) ??
+        null)
+
+  const appearanceService = isPluginAppearanceService(appearanceCandidate)
+    ? appearanceCandidate
+    : undefined
+
+  useEffect(() => {
+    appearanceService?.setForcedColorMode?.(effectiveForcedColorMode)
+  }, [appearanceService, effectiveForcedColorMode])
+
+  useEffect(() => {
+    return () => {
+      appearanceService?.setForcedColorMode?.(null)
+    }
+  }, [appearanceService])
+
   if (rootContributions.length > 0) {
     const rootEntry = rootContributions[0]!
     return (
@@ -471,16 +504,6 @@ export function OrahakoApp({
       </Fragment>
     )
   }
-
-  const shells = uiSnapshot.shells
-  const defaultShell =
-    shells.find((item) => shellQualifiedKey(item) === host.composition.defaults.shell) ?? shells[0]
-  const selectedShell = preferredShellId
-    ? shells.find(
-        (item) => shellQualifiedKey(item) === preferredShellId || item.id === preferredShellId
-      )
-    : undefined
-  const activeShellEntry = selectedShell ?? defaultShell
 
   if (!activeShellEntry) {
     return (

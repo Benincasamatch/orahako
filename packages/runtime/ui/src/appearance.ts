@@ -3,6 +3,7 @@ import {
   definePlugin,
   PLUGIN_API_VERSION,
   type AppearanceColorMode,
+  type AppearanceResolvedColorMode,
   type AppearanceSnapshot,
   type ObservableSource,
   type PluginAppearanceService,
@@ -34,13 +35,18 @@ const DEFAULT_PULL_REFRESH_INDICATOR: PullRefreshIndicatorConfig = { mode: "defa
 function resolveSnapshot(
   colorMode: AppearanceColorMode,
   systemDark: boolean,
-  pullRefreshIndicator: PullRefreshIndicatorConfig
+  pullRefreshIndicator: PullRefreshIndicatorConfig,
+  forcedColorMode: AppearanceResolvedColorMode | null
 ): AppearanceSnapshot {
-  const isDark = colorMode === "dark" || (colorMode === "system" && systemDark)
+  const resolvedColorMode: AppearanceResolvedColorMode =
+    forcedColorMode ??
+    (colorMode === "dark" || (colorMode === "system" && systemDark) ? "dark" : "light")
+  const isDark = resolvedColorMode === "dark"
   return {
     colorMode,
-    resolvedColorMode: isDark ? "dark" : "light",
+    resolvedColorMode,
     isDark,
+    ...(forcedColorMode ? { forcedColorMode } : {}),
     pullRefreshIndicator,
   }
 }
@@ -68,6 +74,7 @@ export class AppearanceRegistry implements PluginAppearanceService {
   private colorMode: AppearanceColorMode
   private mutatedBeforeHydration = false
   private systemDark: boolean
+  private forcedColorMode: AppearanceResolvedColorMode | null = null
   private pullRefreshIndicator: PullRefreshIndicatorConfig = DEFAULT_PULL_REFRESH_INDICATOR
   private disposed = false
   private detachMedia: (() => void) | null = null
@@ -79,7 +86,12 @@ export class AppearanceRegistry implements PluginAppearanceService {
   ) {
     this.colorMode = initialColorMode
     this.systemDark = detectSystemPrefersDark()
-    const initial = resolveSnapshot(this.colorMode, this.systemDark, this.pullRefreshIndicator)
+    const initial = resolveSnapshot(
+      this.colorMode,
+      this.systemDark,
+      this.pullRefreshIndicator,
+      this.forcedColorMode
+    )
     this.stateSource = createObservableSource<AppearanceSnapshot>(initial)
     this.state = {
       getSnapshot: this.stateSource.getSnapshot,
@@ -111,6 +123,14 @@ export class AppearanceRegistry implements PluginAppearanceService {
   toggleDark = (): void => {
     const current = this.stateSource.getSnapshot()
     this.setColorMode(current.isDark ? "light" : "dark")
+  }
+
+  setForcedColorMode = (mode: AppearanceResolvedColorMode | null): void => {
+    if (this.disposed) return
+    const next = mode === "light" || mode === "dark" ? mode : null
+    if (this.forcedColorMode === next) return
+    this.forcedColorMode = next
+    this.publish()
   }
 
   setPullRefreshIndicator = (config: PullRefreshIndicatorConfig): void => {
@@ -178,7 +198,12 @@ export class AppearanceRegistry implements PluginAppearanceService {
   }
 
   private publish(): void {
-    const next = resolveSnapshot(this.colorMode, this.systemDark, this.pullRefreshIndicator)
+    const next = resolveSnapshot(
+      this.colorMode,
+      this.systemDark,
+      this.pullRefreshIndicator,
+      this.forcedColorMode
+    )
     syncDocumentDarkClass(next.isDark, this.native)
     this.stateSource.set(next)
   }

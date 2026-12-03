@@ -2,12 +2,14 @@ import {
   definePlugin,
   defineStore,
   getHapticsCapabilities,
+  NATIVE_HAPTICS_CAPABILITY,
   performHaptic,
   PLUGIN_API_VERSION,
+  type HapticEffect,
   type NativeHapticsCapabilities,
+  type ObservableSource,
   type PluginHapticsService,
   type PluginNativeService,
-  type ObservableSource,
 } from "@orahako/sdk"
 
 export const HAPTICS_RUNTIME_PLUGIN_ID = "orahako.runtime.haptics"
@@ -39,11 +41,77 @@ export const hapticsStore = defineStore({
   },
 })
 
-/** Wraps the semantic haptics capability with an app-level preference. */
+function isIosSafariWeb(): boolean {
+  if (typeof navigator === "undefined" || typeof document === "undefined") return false
+  const ua = navigator.userAgent || ""
+  if (/iPhone|iPad|iPod/i.test(ua)) return true
+  return navigator.platform === "MacIntel" && (navigator.maxTouchPoints ?? 0) > 1
+}
+
+interface WebHapticsFallback {
+  trigger(effect: HapticEffect): void
+  dispose(): void
+}
+
+/**
+ * Lightweight iOS 17.4+ Safari Web haptic fallback using a hidden native switch
+ * control. Scoped to the haptics service instance and removed on `dispose()`.
+ */
+function createIosWebHapticsFallback(): WebHapticsFallback {
+  let labelEl: HTMLLabelElement | null = null
+  let disposed = false
+
+  function ensureControl(): HTMLLabelElement | null {
+    if (disposed || !isIosSafariWeb() || !document.body) return null
+    if (labelEl?.isConnected) return labelEl
+
+    const label = document.createElement("label")
+    label.setAttribute("aria-hidden", "true")
+    label.style.position = "fixed"
+    label.style.width = "1px"
+    label.style.height = "1px"
+    label.style.overflow = "hidden"
+    label.style.opacity = "0"
+    label.style.pointerEvents = "none"
+    label.style.left = "-9999px"
+
+    const input = document.createElement("input")
+    input.type = "checkbox"
+    input.setAttribute("switch", "")
+    input.tabIndex = -1
+    label.appendChild(input)
+    document.body.appendChild(label)
+    labelEl = label
+    return label
+  }
+
+  return {
+    trigger(_effect: HapticEffect): void {
+      try {
+        ensureControl()?.click()
+      } catch {
+        // Best-effort feedback; ignore DOM or Safari restrictions.
+      }
+    },
+    dispose(): void {
+      if (disposed) return
+      disposed = true
+      labelEl?.remove()
+      labelEl = null
+    },
+  }
+}
+
+export interface DisposableHapticsService extends PluginHapticsService {
+  dispose(): void
+}
+
+/** Wraps the semantic haptics capability with an app-level preference and iOS Web fallback. */
 export function createHapticsService(
   native: PluginNativeService,
   store: HapticsStore
-): PluginHapticsService {
+): DisposableHapticsService {
+  const webFallback = createIosWebHapticsFallback()
   const enabled: ObservableSource<boolean> = {
     getSnapshot: () => store.source.getSnapshot().enabled,
     subscribe: (listener) => store.source.subscribe(listener),
@@ -51,12 +119,16 @@ export function createHapticsService(
   return {
     enabled,
     isEnabled: () => store.source.getSnapshot().enabled,
-    setEnabled: (enabled) => store.actions.setEnabled(enabled),
+    setEnabled: (nextEnabled) => store.actions.setEnabled(nextEnabled),
     perform: (effect) => {
       if (!store.source.getSnapshot().enabled) return
-      void performHaptic(native, effect).catch(() => {
-        // Feedback is best-effort; system rejection must not affect interaction.
-      })
+      if (native.isNative && native.capabilities.has(NATIVE_HAPTICS_CAPABILITY)) {
+        void performHaptic(native, effect).catch(() => {
+          // Feedback is best-effort; system rejection must not affect interaction.
+        })
+        return
+      }
+      webFallback.trigger(effect)
     },
     getCapabilities: async (): Promise<NativeHapticsCapabilities | null> => {
       try {
@@ -64,6 +136,9 @@ export function createHapticsService(
       } catch {
         return null
       }
+    },
+    dispose: () => {
+      webFallback.dispose()
     },
   }
 }
@@ -83,7 +158,11 @@ export const hapticsRuntimePlugin = definePlugin({
   inject: ["native", "storage"] as const,
   apply(ctx) {
     const store = hapticsStore.create(ctx.storage)
-    ctx.effect(() => () => store.dispose())
-    ctx.set("haptics", createHapticsService(ctx.native, store))
+    const service = createHapticsService(ctx.native, store)
+    ctx.effect(() => () => {
+      service.dispose()
+      store.dispose()
+    })
+    ctx.set("haptics", service)
   },
 })

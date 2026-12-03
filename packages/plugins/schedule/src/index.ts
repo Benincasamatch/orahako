@@ -354,7 +354,7 @@ export const schedulePlugin = definePlugin({
     ctx.set("schedule", registry)
 
     const settingsStore = scheduleSettingsStore.create(storage)
-    const assistantMedia = new AssistantMediaController()
+    const assistantMedia = new AssistantMediaController(storage.mediaFs)
     let lastAssistantImage = settingsStore.source.getSnapshot().widgetAssistantImage
     const unsubscribeAssistantMedia = settingsStore.source.subscribe(() => {
       const nextImage = settingsStore.source.getSnapshot().widgetAssistantImage

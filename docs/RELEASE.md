@@ -30,10 +30,14 @@
 
 - **标题加粗**：描述改动了什么、带来了什么好处
 
+### Breaking Changes / 插件迁移速查
+
+- **旧写法 → 新写法**（`minAppVersion: >= v0.x.y`）：说明变更的公共接口或推荐替代能力，方便社区插件按 `minAppVersion` 跟进
+
 **Full Changelog**: https://github.com/Youwenqwq/orahako/compare/v{PREV}...v{CURR}
 ```
 
-- 分类顺序固定为：新功能 → Bug 修复 → 改进；没有内容时省略该分类。
+- 分类顺序固定为：新功能 → Bug 修复 → 改进 → Breaking Changes / 插件迁移速查；没有内容时省略该分类。
 - Bug 修复写清技术根因；功能与改进写清用户可见行为。
 - 末尾保留 `**Full Changelog**` 链接。
 

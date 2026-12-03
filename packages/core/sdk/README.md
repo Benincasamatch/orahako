@@ -220,6 +220,8 @@ must not keep duplicate preference stores. When `activeTheme` is unset or empty,
 injected; there is no fallback to the first registered non-empty theme. Disabling a plugin clears
 its owned `activeShell` and `activeTheme` preferences; policy-only suspension preserves them.
 
+Shells and themes that only support a single palette (such as a classic light-only shell) may declare `forcedColorMode: "light" | "dark"` on `registerShell` / `registerTheme`. The host `appearance` runtime enforces the declared mode while that shell/theme is active and restores the user's saved preference when switching away—avoid manipulating `document.documentElement.classList` directly.
+
 Custom shells and `root`-slot applications do not have to render `props.children` for every route:
 they can consume shared domain engines such as `schedule` (`allEntries`, `calendar`, `refresh`) or
 academic runtime services (`provider`, `session`, `query`) to draw bespoke views for selected
@@ -243,6 +245,11 @@ In `apply`, use `const instance = store.create(ctx.storage)` and bind disposal
 with `ctx.effect(() => () => instance.dispose())`. Pass `instance` as `store` in
 the UI registration. The storage runtime adds the `orahako-plugin:<plugin-id>:`
 prefix; use plugin-local keys, not global storage keys.
+
+For local binary media (such as user-selected images), use `LocalMediaController`
+from `@orahako/sdk` (`new LocalMediaController({ dbName, fileKey, isNative: isCapacitor, nativeFs: ctx.storage.mediaFs })`)
+with `save(dataUrl)` / `saveBlob(blob)` instead of hand-rolling IndexedDB or Capacitor
+Filesystem adapters. Bind `controller.dispose()` in `ctx.effect`.
 
 `defineDictionary({ zh, en })` checks the bilingual message shape and narrows
 dot-path translation keys when passed as `dictionary` to a UI registration.
@@ -356,6 +363,16 @@ schema-v1 index to EdgeOne `STATS_KV` (authenticated by `REGISTRY_TOKEN`). The
 app reads `https://orahako.welain.com/api/plugins` first with GitHub Raw
 fallback, and downloads ZIPs directly from the R2 `zipUrl`. Third-party GitHub
 indexes retain jsDelivr-first behavior with Raw fallback.
+
+## 0.x Versioning, `minAppVersion`, and Plugin Hygiene
+
+Orahako is in active **0.x** development: host APIs evolve cleanly without carrying legacy compatibility shims.
+
+- **Use `minAppVersion` instead of legacy host hacks**: `plugin-registry` keeps immutable release history, and the client marketplace's `selectCompatibleRelease` automatically serves older app versions the highest release whose `minAppVersion` matches. When adopting new host capabilities (such as `pullRefresh`, `ctx.profile.avatarUrl`, `ctx.storage.mediaFs`, or `forcedColorMode`), simply bump `minAppVersion` instead of probing host internals (`window.Capacitor.Plugins.*`, host IndexedDBs, etc.).
+- **Three core hygiene baselines**:
+  1. Never read or mutate other plugins' or host-internal storage keys, cookies, or credentials.
+  2. Declare every contacted external hostname in `hosts`; avoid obfuscated code or hidden build scripts.
+  3. Clean up any global DOM nodes, timers, or event listeners inside `ctx.effect` so disabling/uninstalling leaves no residue.
 
 ## Verification
 

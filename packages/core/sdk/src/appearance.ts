@@ -13,6 +13,7 @@ export interface AppearanceSnapshot {
   readonly colorMode: AppearanceColorMode
   readonly resolvedColorMode: AppearanceResolvedColorMode
   readonly isDark: boolean
+  readonly forcedColorMode?: AppearanceResolvedColorMode
   readonly pullRefreshIndicator?: PullRefreshIndicatorConfig
 }
 
@@ -22,5 +23,6 @@ export interface PluginAppearanceService {
   subscribe(listener: () => void): () => void
   setColorMode(colorMode: AppearanceColorMode): void
   toggleDark(): void
+  setForcedColorMode?(mode: AppearanceResolvedColorMode | null): void
   setPullRefreshIndicator?(config: PullRefreshIndicatorConfig): void
 }

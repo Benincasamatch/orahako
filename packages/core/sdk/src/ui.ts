@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react"
+import type { AppearanceResolvedColorMode } from "./appearance"
 import type { ObservableSource } from "./observable"
 import type { ChildrenSpec, DerivedComponentProps, SlotComponent, ValidInject } from "./slots"
 
@@ -133,6 +134,8 @@ export interface PluginThemeDefinition {
   readonly id: string
   readonly name: string
   readonly css: string
+  /** Optional forced light/dark mode while this theme is active. */
+  readonly forcedColorMode?: AppearanceResolvedColorMode
 }
 
 export type PluginThemeContribution = PluginThemeDefinition & {
@@ -169,6 +172,12 @@ export interface ShellSpec<
    * Defaults to false so self-styled third-party shells are isolated from host themes.
    */
   readonly supportsThemes?: boolean
+  /**
+   * Optional forced light/dark mode while this shell is active (for example,
+   * light-only retro shells). Host appearance respects this without overwriting
+   * the user's saved color mode preference.
+   */
+  readonly forcedColorMode?: AppearanceResolvedColorMode
   readonly dictionary?: Dict
   readonly children?: Children
   /**
@@ -187,6 +196,7 @@ export interface PluginShellContribution {
   readonly pluginId: string
   readonly name: string
   readonly supportsThemes?: boolean
+  readonly forcedColorMode?: AppearanceResolvedColorMode
   readonly dictionary?: unknown
   readonly children?: ChildrenSpec
   readonly store?: unknown

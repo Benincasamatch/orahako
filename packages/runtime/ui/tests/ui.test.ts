@@ -418,7 +418,25 @@ describe("@orahako/runtime-ui", () => {
       customSrc: "blob:custom-ptr",
     })
 
-    await vi.waitFor(() => expect(storageMap.get("color-mode")).toBe("light"))
+    // Forced color mode overrides resolved mode without overwriting saved user preference
+    appearance.setColorMode("dark")
+    appearance.setForcedColorMode?.("light")
+    expect(appearance.getSnapshot()).toMatchObject({
+      colorMode: "dark",
+      resolvedColorMode: "light",
+      isDark: false,
+      forcedColorMode: "light",
+    })
+
+    appearance.setForcedColorMode?.(null)
+    expect(appearance.getSnapshot()).toMatchObject({
+      colorMode: "dark",
+      resolvedColorMode: "dark",
+      isDark: true,
+    })
+    expect(appearance.getSnapshot().forcedColorMode).toBeUndefined()
+
+    await vi.waitFor(() => expect(storageMap.get("color-mode")).toBe("dark"))
     await runtime.dispose()
   })
 })
