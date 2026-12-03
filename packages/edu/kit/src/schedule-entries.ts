@@ -138,11 +138,14 @@ export function formatMinuteRange(startMinute: number, endMinute: number): strin
 export function mapTimeRangeToSections(
   startMinute: number,
   endMinute: number,
-  timeMap: Record<number, [number, number]>
+  timeMap: Record<number, [number, number]>,
+  sortedSections?: readonly number[]
 ): { readonly start: number; readonly end: number } | null {
-  const sections = Object.keys(timeMap)
-    .map(Number)
-    .sort((a, b) => a - b)
+  const sections =
+    sortedSections ??
+    Object.keys(timeMap)
+      .map(Number)
+      .sort((a, b) => a - b)
   if (sections.length === 0) return null
 
   const overlapping = sections.filter((section) => {
@@ -293,6 +296,10 @@ export function computeOverlayBlocks(
   const timeMap = buildSectionTimeMap(periods)
   const blocks: ScheduleOverlayBlock[] = []
 
+  const sortedSections = Object.keys(timeMap)
+    .map(Number)
+    .sort((a, b) => a - b)
+
   for (const entry of entries) {
     let day: number | null = null
     if (entry.date) {
@@ -311,7 +318,12 @@ export function computeOverlayBlocks(
     const mapped = entry.sections
       ? { start: entry.sections.startSection, end: entry.sections.endSection }
       : entry.time
-        ? mapTimeRangeToSections(entry.time.startMinute, entry.time.endMinute, timeMap)
+        ? mapTimeRangeToSections(
+            entry.time.startMinute,
+            entry.time.endMinute,
+            timeMap,
+            sortedSections
+          )
         : null
     if (!mapped) continue
 

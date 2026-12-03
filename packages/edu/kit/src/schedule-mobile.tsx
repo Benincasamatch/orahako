@@ -358,7 +358,7 @@ export function ScheduleMobile({
                 currentWeek={currentWeek}
                 weekAnchor={weekAnchor}
                 termStartDate={termStartDate}
-                nowMinutes={nowMinutes}
+                nowMinutes={week === currentWeek?.week ? nowMinutes : -1}
                 compact={compact}
                 showGridWhenEmpty={showGridWhenEmpty}
                 weekCornerLabel={weekCornerLabel}

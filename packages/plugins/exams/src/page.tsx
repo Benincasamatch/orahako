@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { CalendarOff, CheckCircle2, Clock, MapPin, Search } from "lucide-react"
 import { toast } from "sonner"
 import { compareExamStartTime, formatExamTime, isExamCompleted } from "@orahako/academic-kit"
@@ -66,9 +66,9 @@ export const ExamsPage: SlotComponent<ExamsPageProps> = (props) => {
   useEffect(() => {
     return () => setFilterDrawerOpen(false)
   }, [setFilterDrawerOpen])
-  const exams = examsQuery.data ?? []
+  const exams = useMemo(() => examsQuery.data ?? [], [examsQuery.data])
   const loading = examsQuery.isLoading || examsQuery.isRefreshing
-  const now = new Date()
+  const now = useMemo(() => new Date(), [])
 
   useEffect(() => {
     if (!examsQuery.error) return
@@ -110,12 +110,17 @@ export const ExamsPage: SlotComponent<ExamsPageProps> = (props) => {
     </FilterDrawer>
   )
 
-  const upcomingExams = exams
-    .filter((exam) => !isExamCompleted(exam, now, timeZone))
-    .sort((a, b) => compareExamStartTime(a, b, timeZone))
-  const completedExams = exams
-    .filter((exam) => isExamCompleted(exam, now, timeZone))
-    .sort((a, b) => compareExamStartTime(a, b, timeZone))
+  const { upcomingExams, completedExams } = useMemo(() => {
+    const upcoming: Exam[] = []
+    const completed: Exam[] = []
+    for (const exam of exams) {
+      if (isExamCompleted(exam, now, timeZone)) completed.push(exam)
+      else upcoming.push(exam)
+    }
+    upcoming.sort((a, b) => compareExamStartTime(a, b, timeZone))
+    completed.sort((a, b) => compareExamStartTime(a, b, timeZone))
+    return { upcomingExams: upcoming, completedExams: completed }
+  }, [exams, now, timeZone])
 
   if (loading && exams.length === 0) {
     return (

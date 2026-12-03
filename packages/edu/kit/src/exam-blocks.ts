@@ -37,11 +37,9 @@ function mondayOfWeek(
 function mapExamToSections(
   startMin: number,
   endMin: number,
-  timeMap: Record<number, [number, number]>
+  timeMap: Record<number, [number, number]>,
+  sections: readonly number[]
 ): { start: number; end: number } | null {
-  const sections = Object.keys(timeMap)
-    .map(Number)
-    .sort((a, b) => a - b)
   if (sections.length === 0) return null
 
   const overlapping = sections.filter((s) => {
@@ -78,6 +76,9 @@ export function computeExamBlocks(
   if (monday === null) return []
 
   const timeMap = buildSectionTimeMap(periods)
+  const sortedSections = Object.keys(timeMap)
+    .map(Number)
+    .sort((a, b) => a - b)
   const blocks: ExamBlock[] = []
   for (const exam of exams) {
     const date = getExamStartTime(exam, timeZone)
@@ -90,7 +91,8 @@ export function computeExamBlocks(
     const sections = mapExamToSections(
       start.minutes,
       getAcademicClock(end, timeZone).minutes,
-      timeMap
+      timeMap,
+      sortedSections
     )
     if (!sections) continue
     blocks.push({ exam, day: dayDiff + 1, ...sections })

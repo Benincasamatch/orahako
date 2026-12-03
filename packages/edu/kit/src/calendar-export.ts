@@ -121,6 +121,15 @@ export function buildCalendarSyncEvents(input: BuildCalendarSyncEventsInput): Ca
     byUid.set(event.uid, event)
   }
 
+  const dayStartCache = new Map<string, number | null>()
+  const getDayStartMs = (date: string): number | null => {
+    const cached = dayStartCache.get(date)
+    if (cached !== undefined) return cached
+    const computed = computeDayStartMs(date, timeZone)
+    dayStartCache.set(date, computed)
+    return computed
+  }
+
   // 1. Courses (occurrences already carry concrete dates; raw courses expand across the term).
   for (const course of input.courses) {
     const range = resolveCourseRange(course, timeMap)
@@ -129,7 +138,7 @@ export function buildCalendarSyncEvents(input: BuildCalendarSyncEventsInput): Ca
     const location = course.classroom?.trim() || undefined
 
     if (isScheduleOccurrence(course)) {
-      const dayStart = computeDayStartMs(course.date, timeZone)
+      const dayStart = getDayStartMs(course.date)
       if (dayStart === null) continue
       pushEvent({
         uid: `course:${course.occurrenceId}`,
@@ -151,7 +160,7 @@ export function buildCalendarSyncEvents(input: BuildCalendarSyncEventsInput): Ca
       if (!isCourseActiveInWeek(course, week)) continue
       const date = scheduleDate(term.termStartDate, week, weekday)
       if (!date) continue
-      const dayStart = computeDayStartMs(date, timeZone)
+      const dayStart = getDayStartMs(date)
       if (dayStart === null) continue
       const key = course.scheduleId || course.code || course.name
       pushEvent({
@@ -186,7 +195,7 @@ export function buildCalendarSyncEvents(input: BuildCalendarSyncEventsInput): Ca
         for (let weekday = 1; weekday <= 7; weekday += 1) {
           const date = scheduleDate(term.termStartDate, week, weekday)
           if (!date) continue
-          const dayStart = computeDayStartMs(date, timeZone)
+          const dayStart = getDayStartMs(date)
           if (dayStart === null) continue
           recurringDates.push({ date, weekday, academicWeek: week, dayStart })
         }
@@ -195,7 +204,7 @@ export function buildCalendarSyncEvents(input: BuildCalendarSyncEventsInput): Ca
       for (let offset = 0; offset < standaloneDays; offset += 1) {
         const date = scheduleDate(todayIso, 1, offset + 1)
         if (!date) continue
-        const dayStart = computeDayStartMs(date, timeZone)
+        const dayStart = getDayStartMs(date)
         if (dayStart === null) continue
         const weekday = getAcademicClock(new Date(dayStart + 43_200_000), timeZone).weekday
         recurringDates.push({ date, weekday, dayStart })

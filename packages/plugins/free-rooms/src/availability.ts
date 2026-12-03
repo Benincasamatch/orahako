@@ -209,6 +209,23 @@ export function resolveTimePreset(
 /**
  * Compute real-time availability of a single classroom for the requested `(week, day, startSection..endSection)`.
  */
+interface PreparedPeriods {
+  readonly sorted: readonly ClassPeriod[]
+  readonly bySection: ReadonlyMap<number, ClassPeriod>
+}
+
+const PREPARED_PERIODS_CACHE = new WeakMap<readonly ClassPeriod[], PreparedPeriods>()
+
+function getPreparedPeriods(periods: readonly ClassPeriod[]): PreparedPeriods {
+  const cached = PREPARED_PERIODS_CACHE.get(periods)
+  if (cached) return cached
+  const sorted = [...periods].sort((a, b) => a.section - b.section)
+  const bySection = new Map<number, ClassPeriod>(sorted.map((p) => [p.section, p]))
+  const prepared: PreparedPeriods = { sorted, bySection }
+  PREPARED_PERIODS_CACHE.set(periods, prepared)
+  return prepared
+}
+
 export function computeRoomAvailability(
   room: ClassroomInfo,
   courses: readonly Course[] | undefined,
@@ -228,8 +245,7 @@ export function computeRoomAvailability(
     }
   }
 
-  const sortedPeriods = [...periods].sort((a, b) => a.section - b.section)
-  const periodMap = new Map(sortedPeriods.map((p) => [p.section, p]))
+  const { sorted: sortedPeriods, bySection: periodMap } = getPreparedPeriods(periods)
   const minSection = sortedPeriods[0]?.section ?? 1
   const maxSection = sortedPeriods.at(-1)?.section ?? 12
   const startSection = clampSection(slot.startSection, minSection, maxSection)

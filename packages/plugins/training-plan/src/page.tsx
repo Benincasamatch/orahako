@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react"
 import { AlertTriangle, CheckCircle2, RefreshCw, RotateCcw, Search } from "lucide-react"
 import { toast } from "sonner"
 import type {
@@ -211,15 +211,17 @@ export const TrainingPlanPage: SlotComponent<TrainingPlanPageProps> = (props) =>
 
   const activeWarnings = useMemo(() => filterActiveWarnings(warnings.data ?? []), [warnings.data])
 
+  const deferredSearch = useDeferredValue(search)
+
   const filtered = useMemo(
     () =>
       filterTrainingPlanCourses(plans.data ?? [], {
-        search,
+        search: deferredSearch,
         requiredFilter,
         termFilter,
         groupFilter,
       }),
-    [plans.data, search, requiredFilter, termFilter, groupFilter]
+    [plans.data, deferredSearch, requiredFilter, termFilter, groupFilter]
   )
 
   const hasActiveFilters =

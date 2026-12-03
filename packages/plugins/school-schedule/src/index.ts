@@ -187,40 +187,69 @@ export const schoolSchedulePlugin = definePlugin({
       },
     })
 
-    const gradeYearsSource = query.source<CodeItem[], "schoolSchedule">({
-      feature: "school-grade-years",
-      slice: "schoolSchedule",
-      enabled: isSchoolScheduleEnabled,
-      fetcher: (activeProvider) =>
-        requireSlice(activeProvider, "schoolSchedule").getSchoolGradeYears(),
+    const gradeYearsSource = createParameterizedQuerySource<
+      SchoolSchedulePrefsState,
+      boolean,
+      CodeItem[]
+    >({
+      state: prefsStore.source,
+      selectKey: (state) => state.tab === "class",
+      serializeKey: (active) => (active ? "1" : "0"),
+      resolveSource: (active) =>
+        active
+          ? query.source<CodeItem[], "schoolSchedule">({
+              feature: "school-grade-years",
+              slice: "schoolSchedule",
+              enabled: isSchoolScheduleEnabled,
+              fetcher: (activeProvider) =>
+                requireSlice(activeProvider, "schoolSchedule").getSchoolGradeYears(),
+            })
+          : null,
     })
 
-    const departmentsSource = query.source<CodeItem[], "schoolSchedule">({
-      feature: "school-departments",
-      slice: "schoolSchedule",
-      enabled: isSchoolScheduleEnabled,
-      fetcher: (activeProvider) =>
-        requireSlice(activeProvider, "schoolSchedule").getSchoolDepartments(),
+    const departmentsSource = createParameterizedQuerySource<
+      SchoolSchedulePrefsState,
+      boolean,
+      CodeItem[]
+    >({
+      state: prefsStore.source,
+      selectKey: (state) => state.tab === "class",
+      serializeKey: (active) => (active ? "1" : "0"),
+      resolveSource: (active) =>
+        active
+          ? query.source<CodeItem[], "schoolSchedule">({
+              feature: "school-departments",
+              slice: "schoolSchedule",
+              enabled: isSchoolScheduleEnabled,
+              fetcher: (activeProvider) =>
+                requireSlice(activeProvider, "schoolSchedule").getSchoolDepartments(),
+            })
+          : null,
     })
 
     const majorsSource = createParameterizedQuerySource<
       SchoolSchedulePrefsState,
-      string | undefined,
+      { readonly active: boolean; readonly department: string | undefined },
       MajorInfo[]
     >({
       state: prefsStore.source,
-      selectKey: (state) => (state.department === FILTER_ALL ? undefined : state.department),
-      serializeKey: (department) => department ?? "",
-      resolveSource: (department) =>
-        query.source<MajorInfo[], "schoolSchedule">({
-          feature: "school-majors",
-          slice: "schoolSchedule",
-          params: department,
-          releaseOnInactive: true,
-          enabled: isSchoolScheduleEnabled,
-          fetcher: (activeProvider) =>
-            requireSlice(activeProvider, "schoolSchedule").getSchoolMajors(department),
-        }),
+      selectKey: (state) => ({
+        active: state.tab === "class",
+        department: state.department === FILTER_ALL ? undefined : state.department,
+      }),
+      serializeKey: ({ active, department }) => `${active ? "1" : "0"}:${department ?? ""}`,
+      resolveSource: ({ active, department }) =>
+        active
+          ? query.source<MajorInfo[], "schoolSchedule">({
+              feature: "school-majors",
+              slice: "schoolSchedule",
+              params: department,
+              releaseOnInactive: true,
+              enabled: isSchoolScheduleEnabled,
+              fetcher: (activeProvider) =>
+                requireSlice(activeProvider, "schoolSchedule").getSchoolMajors(department),
+            })
+          : null,
     })
 
     const classesSource = createParameterizedQuerySource<
@@ -230,7 +259,7 @@ export const schoolSchedulePlugin = definePlugin({
     >({
       state: combinedState,
       selectKey: ({ prefs, filter }) => {
-        if (filter.selectedClass !== null) return null
+        if (prefs.tab !== "class" || filter.selectedClass !== null) return null
         const hasFilter =
           prefs.grade !== FILTER_ALL ||
           prefs.department !== FILTER_ALL ||
@@ -258,12 +287,13 @@ export const schoolSchedulePlugin = definePlugin({
     })
 
     const classScheduleSource = createParameterizedQuerySource<
-      SchoolScheduleFilterState,
+      { readonly prefs: SchoolSchedulePrefsState; readonly filter: SchoolScheduleFilterState },
       string | null,
       Course[]
     >({
-      state: filterStore.source,
-      selectKey: (state) => state.selectedClass?.classId ?? null,
+      state: combinedState,
+      selectKey: ({ prefs, filter }) =>
+        prefs.tab === "class" ? (filter.selectedClass?.classId ?? null) : null,
       serializeKey: (classId) => classId ?? "",
       resolveSource: (classId) => {
         if (!classId) return null
@@ -279,32 +309,49 @@ export const schoolSchedulePlugin = definePlugin({
       },
     })
 
-    const campusesSource = query.source<CodeItem[], "schoolSchedule">({
-      feature: "school-campuses",
-      slice: "schoolSchedule",
-      enabled: isSchoolScheduleEnabled,
-      fetcher: (activeProvider) =>
-        requireSlice(activeProvider, "schoolSchedule").getSchoolCampuses(),
+    const campusesSource = createParameterizedQuerySource<
+      SchoolSchedulePrefsState,
+      boolean,
+      CodeItem[]
+    >({
+      state: prefsStore.source,
+      selectKey: (state) => state.tab === "room",
+      serializeKey: (active) => (active ? "1" : "0"),
+      resolveSource: (active) =>
+        active
+          ? query.source<CodeItem[], "schoolSchedule">({
+              feature: "school-campuses",
+              slice: "schoolSchedule",
+              enabled: isSchoolScheduleEnabled,
+              fetcher: (activeProvider) =>
+                requireSlice(activeProvider, "schoolSchedule").getSchoolCampuses(),
+            })
+          : null,
     })
 
     const buildingsSource = createParameterizedQuerySource<
       SchoolSchedulePrefsState,
-      string | undefined,
+      { readonly active: boolean; readonly campus: string | undefined },
       CodeItem[]
     >({
       state: prefsStore.source,
-      selectKey: (state) => (state.campus === FILTER_ALL ? undefined : state.campus),
-      serializeKey: (campus) => campus ?? "",
-      resolveSource: (campus) =>
-        query.source<CodeItem[], "schoolSchedule">({
-          feature: "school-buildings",
-          slice: "schoolSchedule",
-          params: campus,
-          releaseOnInactive: true,
-          enabled: isSchoolScheduleEnabled,
-          fetcher: (activeProvider) =>
-            requireSlice(activeProvider, "schoolSchedule").getSchoolBuildings(campus),
-        }),
+      selectKey: (state) => ({
+        active: state.tab === "room",
+        campus: state.campus === FILTER_ALL ? undefined : state.campus,
+      }),
+      serializeKey: ({ active, campus }) => `${active ? "1" : "0"}:${campus ?? ""}`,
+      resolveSource: ({ active, campus }) =>
+        active
+          ? query.source<CodeItem[], "schoolSchedule">({
+              feature: "school-buildings",
+              slice: "schoolSchedule",
+              params: campus,
+              releaseOnInactive: true,
+              enabled: isSchoolScheduleEnabled,
+              fetcher: (activeProvider) =>
+                requireSlice(activeProvider, "schoolSchedule").getSchoolBuildings(campus),
+            })
+          : null,
     })
 
     const roomsSource = createParameterizedQuerySource<
@@ -314,7 +361,7 @@ export const schoolSchedulePlugin = definePlugin({
     >({
       state: combinedState,
       selectKey: ({ prefs, filter }) => {
-        if (filter.selectedRoom !== null) return null
+        if (prefs.tab !== "room" || filter.selectedRoom !== null) return null
         const hasFilter =
           filter.searchedRoomName !== "" ||
           prefs.campus !== FILTER_ALL ||
@@ -342,12 +389,13 @@ export const schoolSchedulePlugin = definePlugin({
     })
 
     const roomScheduleSource = createParameterizedQuerySource<
-      SchoolScheduleFilterState,
+      { readonly prefs: SchoolSchedulePrefsState; readonly filter: SchoolScheduleFilterState },
       string | null,
       Course[]
     >({
-      state: filterStore.source,
-      selectKey: (state) => state.selectedRoom?.code ?? null,
+      state: combinedState,
+      selectKey: ({ prefs, filter }) =>
+        prefs.tab === "room" ? (filter.selectedRoom?.code ?? null) : null,
       serializeKey: (code) => code ?? "",
       resolveSource: (code) => {
         if (!code) return null

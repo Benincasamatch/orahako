@@ -338,13 +338,31 @@ export function expandScheduleCourses(
             : undefined,
         }))
 
+  const baseStart = localDate(termStartDate)
+  const dateCache = new Map<number, string>()
+  const getScheduleDate = (week: number, weekday: number): string => {
+    if (!baseStart) return ""
+    const offset = (week - 1) * 7 + weekday - 1
+    const cached = dateCache.get(offset)
+    if (cached !== undefined) return cached
+    const d = new Date(
+      baseStart.getFullYear(),
+      baseStart.getMonth(),
+      baseStart.getDate() + offset,
+      12
+    )
+    const formatted = dateString(d)
+    dateCache.set(offset, formatted)
+    return formatted
+  }
+
   const result: ScheduleOccurrence[] = []
   for (const record of applied) {
     const { course, courseKey, overridden, customItemId } = record
     if (!Number.isInteger(course.weekDay) || course.weekDay < 1 || course.weekDay > 7) continue
     for (let week = 1; week <= totalWeeks; week++) {
       if (!isCourseActiveInWeek(course, week)) continue
-      const date = scheduleDate(termStartDate, week, course.weekDay)
+      const date = getScheduleDate(week, course.weekDay)
       result.push({
         ...course,
         weeks: String(week),

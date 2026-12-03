@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react"
 import { Search, Star } from "lucide-react"
 import { ReadonlyScheduleView, type ScheduleLabels } from "@orahako/academic-kit"
 import type {
@@ -385,7 +385,8 @@ export const SchoolSchedulePage: SlotComponent<SchoolSchedulePageProps> = (props
     [prefs.favoriteRooms]
   )
 
-  const normalizedClassKeyword = classKeyword.trim().toLowerCase()
+  const deferredClassKeyword = useDeferredValue(classKeyword)
+  const normalizedClassKeyword = deferredClassKeyword.trim().toLowerCase()
   const isMobile = useIsMobile()
   const filteredClasses = useMemo(
     () =>

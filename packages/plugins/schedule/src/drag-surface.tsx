@@ -119,11 +119,37 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
     let labelKey = ""
     let lastSnappedSlot = ""
     let touchTarget: Element | null = null
+    let cachedOverlayWidth = 0
+    interface CachedGridMetrics {
+      readonly week: number
+      readonly scrollTop: number
+      readonly scrollLeft: number
+      readonly windowScrollY: number
+      readonly gridRect: DOMRect
+      readonly hostRect: DOMRect
+      readonly scrollParent: HTMLElement | null
+      readonly scrollRect: DOMRect | undefined
+      readonly columns: readonly {
+        readonly date: string
+        readonly left: number
+        readonly right: number
+        readonly entries: readonly { readonly cell: HTMLElement; readonly rect: DOMRect }[]
+      }[]
+    }
+    let cachedGrid: CachedGridMetrics | null = null
+
+    function clearDragCaches(): void {
+      cachedOverlayWidth = 0
+      cachedGrid = null
+    }
 
     function positionOverlay(g: Gesture): void {
       const node = overlay.current
       if (!node || typeof window === "undefined") return
-      const width = node.offsetWidth || 192
+      if (cachedOverlayWidth === 0) {
+        cachedOverlayWidth = node.offsetWidth || 192
+      }
+      const width = cachedOverlayWidth
       const left = Math.max(8, Math.min(g.x - width / 2, window.innerWidth - width - 8))
       const top = Math.max(8, Math.min(g.y - 76, window.innerHeight - 96))
       node.style.transform = `translate3d(${left}px, ${top}px, 0)`
@@ -134,6 +160,7 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
       if (typeof cancelAnimationFrame === "function") {
         cancelAnimationFrame(frame)
       }
+      clearDragCaches()
       if (touchTarget) {
         touchTarget.removeEventListener("touchmove", move, true)
         touchTarget.removeEventListener("touchend", end, true)
@@ -159,23 +186,91 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
       }
     }
 
+    function resolveGridMetrics(host: HTMLElement, selectedWeek: number): CachedGridMetrics | null {
+      const winScrollY = typeof window !== "undefined" ? window.scrollY : 0
+      if (
+        cachedGrid &&
+        cachedGrid.week === selectedWeek &&
+        cachedGrid.windowScrollY === winScrollY &&
+        (cachedGrid.scrollParent === null ||
+          (cachedGrid.scrollParent.scrollTop === cachedGrid.scrollTop &&
+            cachedGrid.scrollParent.scrollLeft === cachedGrid.scrollLeft))
+      ) {
+        return cachedGrid
+      }
+
+      const grid = Array.from(
+        host.querySelectorAll<HTMLElement>(`[data-schedule-grid="${selectedWeek}"]`)
+      ).find((el) => el.getBoundingClientRect().width > 0)
+      if (!grid) {
+        cachedGrid = null
+        return null
+      }
+
+      const gridRect = grid.getBoundingClientRect()
+      const hostRect = host.getBoundingClientRect()
+      let scrollParent: HTMLElement | null = grid.parentElement
+      while (
+        scrollParent &&
+        !(
+          scrollParent.scrollHeight > scrollParent.clientHeight &&
+          /auto|scroll/.test(getComputedStyle(scrollParent).overflowY)
+        )
+      ) {
+        scrollParent = scrollParent.parentElement
+      }
+      const scrollRect = scrollParent?.getBoundingClientRect()
+      const cells = grid.querySelectorAll<HTMLElement>("[data-schedule-section]")
+      const columnMap = new Map<
+        string,
+        { left: number; right: number; entries: Array<{ cell: HTMLElement; rect: DOMRect }> }
+      >()
+      for (let idx = 0; idx < cells.length; idx++) {
+        const cell = cells[idx]!
+        const cellDate = cell.dataset.scheduleDate ?? ""
+        const rect = cell.getBoundingClientRect()
+        let col = columnMap.get(cellDate)
+        if (!col) {
+          col = { left: rect.left, right: rect.right, entries: [] }
+          columnMap.set(cellDate, col)
+        }
+        col.entries.push({ cell, rect })
+      }
+      const columns = Array.from(columnMap.entries(), ([date, col]) => ({
+        date,
+        left: col.left,
+        right: col.right,
+        entries: col.entries,
+      }))
+
+      cachedGrid = {
+        week: selectedWeek,
+        scrollTop: scrollParent?.scrollTop ?? 0,
+        scrollLeft: scrollParent?.scrollLeft ?? 0,
+        windowScrollY: winScrollY,
+        gridRect,
+        hostRect,
+        scrollParent,
+        scrollRect,
+        columns,
+      }
+      return cachedGrid
+    }
+
     function update(navigate: boolean): void {
       const g = gesture.current
       const host = root.current
       if (!g?.active || !host) return
       positionOverlay(g)
       const { selectedWeek, totalWeeks } = latest.current
-      const grid = Array.from(
-        host.querySelectorAll<HTMLElement>(`[data-schedule-grid="${selectedWeek}"]`)
-      ).find((el) => el.getBoundingClientRect().width > 0)
+      const metrics = resolveGridMetrics(host, selectedWeek)
       destination = null
-      if (!grid) {
+      if (!metrics) {
         if (preview.current) preview.current.style.display = "none"
         return
       }
 
-      const gridRect = grid.getBoundingClientRect()
-      const hostRect = host.getBoundingClientRect()
+      const { gridRect, hostRect, scrollParent, scrollRect, columns } = metrics
       const left = Math.max(0, hostRect.left)
       const right = Math.min(window.innerWidth, hostRect.right)
       const withinY =
@@ -199,20 +294,10 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
           g.edgeAt = now + 250
           if (selectedWeek + edge >= 1 && selectedWeek + edge <= totalWeeks) {
             performHapticRef.current("segmentTick")
+            cachedGrid = null
             latest.current.onShiftWeek(edge)
           }
         }
-        let scrollParent: HTMLElement | null = grid.parentElement
-        while (
-          scrollParent &&
-          !(
-            scrollParent.scrollHeight > scrollParent.clientHeight &&
-            /auto|scroll/.test(getComputedStyle(scrollParent).overflowY)
-          )
-        ) {
-          scrollParent = scrollParent.parentElement
-        }
-        const scrollRect = scrollParent?.getBoundingClientRect()
         const top = Math.max(0, scrollRect?.top ?? 0)
         const bottom = Math.min(window.innerHeight, scrollRect?.bottom ?? window.innerHeight)
         if (g.x >= left && g.x <= right) {
@@ -225,23 +310,15 @@ export function ScheduleDragSurface(props: ScheduleDragSurfaceProps): ReactNode 
             const ratio = Math.min(1, Math.max(0, (g.y - (bottom - EDGE_ZONE)) / EDGE_ZONE))
             dy = 3 + ratio * 11
           }
-          if (dy) (scrollParent ?? document.scrollingElement)?.scrollBy(0, dy)
+          if (dy) {
+            ;(scrollParent ?? document.scrollingElement)?.scrollBy(0, dy)
+            cachedGrid = null
+          }
         }
       }
 
-      const cells = grid.querySelectorAll<HTMLElement>("[data-schedule-section]")
-      const column: Array<{ cell: HTMLElement; rect: DOMRect }> = []
-      let matchedDate: string | null = null
-      for (let idx = 0; idx < cells.length; idx++) {
-        const cell = cells[idx]!
-        const cellDate = cell.dataset.scheduleDate ?? ""
-        if (matchedDate !== null && cellDate !== matchedDate) continue
-        const r = cell.getBoundingClientRect()
-        if (g.x >= r.left && g.x < r.right) {
-          matchedDate = cellDate
-          column.push({ cell, rect: r })
-        }
-      }
+      const matchedCol = columns.find((col) => g.x >= col.left && g.x < col.right)
+      const column = matchedCol ? matchedCol.entries : []
       if (column.length && withinY) {
         const distance = (r: DOMRect) =>
           g.y < r.top ? r.top - g.y : g.y > r.bottom ? g.y - r.bottom : 0
