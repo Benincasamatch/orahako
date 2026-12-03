@@ -17,15 +17,7 @@ export const pluginManagerPreferencesStore = defineStore({
   persist: {
     key: "preferences",
     mode: "local",
-    version: 3,
-    migrate(persisted): PluginManagerPreferencesState {
-      const previous = persisted as Partial<PluginManagerPreferencesState> | undefined
-      return {
-        autoCheckUpdates: previous?.autoCheckUpdates ?? true,
-        lastUpdateCheck: previous?.lastUpdateCheck ?? 0,
-        showSystemPlugins: previous?.showSystemPlugins ?? false,
-      }
-    },
+    version: 1,
   },
   actions: {
     setAutoCheckUpdates(ctx, autoCheckUpdates: boolean) {

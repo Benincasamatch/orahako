@@ -51,6 +51,10 @@ interface PersistedEnvelope {
   readonly state: unknown
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
 function isPersistedEnvelope(value: unknown): value is PersistedEnvelope {
   return (
     typeof value === "object" &&
@@ -166,7 +170,18 @@ export function defineStore<S, A extends StoreActionsShape<NoInfer<S>>>(
             const parsed: unknown = JSON.parse(raw)
             if (!isPersistedEnvelope(parsed)) return
             if (parsed.version === expectedVersion) {
-              stateSource.set(parsed.state as S)
+              const initial = spec.init()
+              if (isPlainRecord(initial) && isPlainRecord(parsed.state)) {
+                const merged: Record<string, unknown> = { ...initial }
+                for (const [key, value] of Object.entries(parsed.state)) {
+                  if (value !== undefined) {
+                    merged[key] = value
+                  }
+                }
+                stateSource.set(merged as S)
+              } else {
+                stateSource.set(parsed.state as S)
+              }
             } else if (persistConfig.migrate) {
               const migrated = persistConfig.migrate(parsed.state, parsed.version)
               stateSource.set(migrated)

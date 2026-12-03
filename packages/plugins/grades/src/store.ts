@@ -140,15 +140,7 @@ export const gradesSettingsStore = defineStore({
   persist: {
     key: "grades-settings",
     mode: "local",
-    version: 2,
-    migrate(persisted): GradesSettingsState {
-      const previous = persisted as Partial<GradesSettingsState> | undefined
-      return {
-        gpaVisible: previous?.gpaVisible ?? false,
-        gpaDisplayMode: previous?.gpaDisplayMode === "highest" ? "highest" : "initial",
-        gradeGachaEnabled: previous?.gradeGachaEnabled ?? true,
-      }
-    },
+    version: 1,
   },
   actions: {
     setGpaVisible(ctx, gpaVisible: boolean) {

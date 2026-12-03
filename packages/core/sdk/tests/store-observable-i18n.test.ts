@@ -125,6 +125,16 @@ describe("defineStore", () => {
     instance.dispose()
   })
 
+  it("fills newly added fields from init() when hydrating a same-version persisted object", async () => {
+    const { service, localMap } = createMemoryStorage()
+    localMap.set("counter-state", JSON.stringify({ version: 2, state: { count: 7 } }))
+
+    const instance = counterStore.create(service)
+    await vi.waitFor(() => expect(instance.hydrated.getSnapshot()).toBe(true))
+    expect(instance.source.getSnapshot()).toEqual({ count: 7, label: "initial" })
+    instance.dispose()
+  })
+
   it("does not overwrite synchronous mutations made before hydration settles", async () => {
     const { service, localMap } = createMemoryStorage()
     localMap.set(

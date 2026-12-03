@@ -29,38 +29,7 @@ export const activitySettingsStore = defineStore({
   persist: {
     key: "settings",
     mode: "local",
-    version: 2,
-    migrate(persisted): ActivitySettingsState {
-      const previous =
-        typeof persisted === "object" && persisted !== null && !Array.isArray(persisted)
-          ? (persisted as Partial<ActivitySettingsState>)
-          : undefined
-      return {
-        density: isActivityDensity(previous?.density)
-          ? previous.density
-          : DEFAULT_ACTIVITY_SETTINGS.density,
-        showRequestLabel:
-          typeof previous?.showRequestLabel === "boolean"
-            ? previous.showRequestLabel
-            : DEFAULT_ACTIVITY_SETTINGS.showRequestLabel,
-        showTiming:
-          typeof previous?.showTiming === "boolean"
-            ? previous.showTiming
-            : DEFAULT_ACTIVITY_SETTINGS.showTiming,
-        showCompletionCheck:
-          typeof previous?.showCompletionCheck === "boolean"
-            ? previous.showCompletionCheck
-            : DEFAULT_ACTIVITY_SETTINGS.showCompletionCheck,
-        showMascots:
-          typeof previous?.showMascots === "boolean"
-            ? previous.showMascots
-            : DEFAULT_ACTIVITY_SETTINGS.showMascots,
-        longMascots:
-          typeof previous?.longMascots === "boolean"
-            ? previous.longMascots
-            : DEFAULT_ACTIVITY_SETTINGS.longMascots,
-      }
-    },
+    version: 1,
   },
   actions: {
     setDensity(ctx, density: ActivityDensity) {
