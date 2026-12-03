@@ -369,6 +369,7 @@ indexes retain jsDelivr-first behavior with Raw fallback.
 Orahako is in active **0.x** development: host APIs evolve cleanly without carrying legacy compatibility shims.
 
 - **Use `minAppVersion` instead of legacy host hacks**: `plugin-registry` keeps immutable release history, and the client marketplace's `selectCompatibleRelease` automatically serves older app versions the highest release whose `minAppVersion` matches. When adopting new host capabilities (such as `pullRefresh`, `ctx.profile.avatarUrl`, `ctx.storage.mediaFs`, or `forcedColorMode`), simply bump `minAppVersion` instead of probing host internals (`window.Capacitor.Plugins.*`, host IndexedDBs, etc.).
+- **Use SemVer prereleases for internal iterations**: `plugin-registry` only accepts stable `MAJOR.MINOR.PATCH` releases (prereleases such as `1.0.2-beta.1` are rejected by CI). Use prereleases for internal/sideload testing, then cut a stable version when submitting to the registry; if a submission skips intermediate numbers (e.g. `1.0.1` → `1.0.4`), summarize all user-visible changes since the previous registry release in `changelog`.
 - **Three core hygiene baselines**:
   1. Never read or mutate other plugins' or host-internal storage keys, cookies, or credentials.
   2. Declare every contacted external hostname in `hosts`; avoid obfuscated code or hidden build scripts.
