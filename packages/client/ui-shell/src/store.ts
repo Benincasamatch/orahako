@@ -49,17 +49,35 @@ export function computeCardBgOpacity(
   return "0.7"
 }
 
+const SCHEDULE_BG_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8] as const
+const MIN_SCHEDULE_BLOCK_OPACITY = 84
+
+function buildScheduleBlockTranslucentCss(opacity: number): string {
+  return SCHEDULE_BG_SLOTS.map(
+    (slot) =>
+      `.bg-schedule-${slot} { background-color: color-mix(in oklch, var(--schedule-${slot}) ${opacity}%, transparent) !important; }`
+  ).join("\n")
+}
+
 export function buildCardStyleCss(cardStyle: CardStyle, cardOpacity: number): string {
   if (cardStyle === "translucent") {
-    return `.bg-card { background-color: color-mix(in oklch, var(--card) ${cardOpacity}%, transparent) !important; }`
+    const scheduleOpacity = Math.max(MIN_SCHEDULE_BLOCK_OPACITY, cardOpacity)
+    return [
+      `.bg-card { background-color: color-mix(in oklch, var(--card) ${cardOpacity}%, transparent) !important; }`,
+      buildScheduleBlockTranslucentCss(scheduleOpacity),
+    ].join("\n")
   }
   if (cardStyle === "glass") {
-    return `.bg-card {
+    const scheduleOpacity = Math.max(MIN_SCHEDULE_BLOCK_OPACITY, Math.min(cardOpacity, 86))
+    return [
+      `.bg-card {
       background-color: color-mix(in oklch, var(--card) ${Math.min(cardOpacity, 85)}%, transparent) !important;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-color: color-mix(in oklch, var(--border) 60%, transparent) !important;
-    }`
+    }`,
+      buildScheduleBlockTranslucentCss(scheduleOpacity),
+    ].join("\n")
   }
   return ""
 }

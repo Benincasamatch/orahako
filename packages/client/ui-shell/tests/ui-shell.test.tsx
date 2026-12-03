@@ -387,8 +387,16 @@ describe("@orahako/ui-shell unit helpers", () => {
     expect(computeCardBgOpacity(true, "solid", 80)).toBe("1")
     expect(computeCardBgOpacity(true, "translucent", 80)).toBe("0.8")
     expect(computeCardBgOpacity(true, "glass", 80)).toBe("0.7")
-    expect(buildCardStyleCss("glass", 90)).toContain("backdrop-filter: blur(12px)")
-    expect(buildCardStyleCss("translucent", 75)).toContain("75%")
+    const glassCss = buildCardStyleCss("glass", 90)
+    expect(glassCss).toContain("backdrop-filter: blur(12px)")
+    expect(glassCss).toContain(
+      ".bg-schedule-1 { background-color: color-mix(in oklch, var(--schedule-1) 86%, transparent) !important; }"
+    )
+    const translucentCss = buildCardStyleCss("translucent", 75)
+    expect(translucentCss).toContain("75%")
+    expect(translucentCss).toContain(
+      ".bg-schedule-8 { background-color: color-mix(in oklch, var(--schedule-8) 84%, transparent) !important; }"
+    )
     expect(buildCardStyleCss("solid", 100)).toBe("")
     store.dispose()
 
