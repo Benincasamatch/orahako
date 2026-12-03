@@ -305,6 +305,7 @@ export function createJWMobile(ctx: YSUContext, cas: CasAuthorizer): JWMobilePro
   let hydrationDone: Promise<void> = Promise.resolve()
   let mobileAuthorized = false
   let inflightMobileAuth: Promise<unknown> | null = null
+  let lastMobileSessionJson: string | null = null
 
   function syncEndpoint(): void {
     const currentApiBase = ctx.urls.mobile.apiBase
@@ -337,6 +338,7 @@ export function createJWMobile(ctx: YSUContext, cas: CasAuthorizer): JWMobilePro
     hydrationDone = Promise.resolve()
     mobileAuthorized = false
     inflightMobileAuth = null
+    lastMobileSessionJson = null
   }
 
   async function captureMobileToken(): Promise<string | null> {
@@ -400,7 +402,10 @@ export function createJWMobile(ctx: YSUContext, cas: CasAuthorizer): JWMobilePro
   async function persistSession(): Promise<void> {
     const session = await MobileSession.fromJar(mobileJar, ctx.urls.jwxtCookieDomain)
     if (!session.isEmpty()) {
-      ctx.session.setArtifact(YSU_SESSION_ARTIFACT_MOBILE, session.toJSON(), ctx.config.id)
+      const serialized = session.toJSON()
+      if (serialized === lastMobileSessionJson) return
+      lastMobileSessionJson = serialized
+      ctx.session.setArtifact(YSU_SESSION_ARTIFACT_MOBILE, serialized, ctx.config.id)
     }
   }
 

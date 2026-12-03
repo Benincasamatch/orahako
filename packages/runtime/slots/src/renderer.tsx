@@ -590,6 +590,16 @@ export class ShellErrorBoundary extends Component<
 > {
   state: ShellErrorBoundaryState = { failedKey: null }
 
+  private cachedOwner: {
+    readonly children?: ReactNode
+    readonly selectShell: (id?: string) => void
+    readonly renderPage: (
+      pluginId: string,
+      pageId: string,
+      options?: RenderPageOptions
+    ) => ReactNode
+  } | null = null
+
   static getDerivedStateFromError(): Partial<ShellErrorBoundaryState> {
     return { failedKey: "__failed__" }
   }
@@ -631,15 +641,25 @@ export class ShellErrorBoundary extends Component<
       )
     }
 
+    const resolvedRenderPage = this.props.renderPage ?? NOOP_RENDER_PAGE
+    if (
+      !this.cachedOwner ||
+      this.cachedOwner.children !== this.props.children ||
+      this.cachedOwner.selectShell !== this.props.selectShell ||
+      this.cachedOwner.renderPage !== resolvedRenderPage
+    ) {
+      this.cachedOwner = {
+        children: this.props.children,
+        selectShell: this.props.selectShell,
+        renderPage: resolvedRenderPage,
+      }
+    }
+
     return (
       <ContributionBody
         key={key}
         entry={this.props.shell}
-        owner={{
-          children: this.props.children,
-          selectShell: this.props.selectShell,
-          renderPage: this.props.renderPage ?? NOOP_RENDER_PAGE,
-        }}
+        owner={this.cachedOwner}
         slots={this.props.slots}
         i18n={this.props.i18n}
       />

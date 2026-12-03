@@ -88,6 +88,23 @@ const STATIC_ROOT_LOCATION_SOURCE: ObservableSource<RouteLocation> = {
   subscribe: NOOP_SUBSCRIBE,
 }
 
+const selectPullRefreshIndicator = (snapshot: AppearanceSnapshot | null) =>
+  snapshot?.pullRefreshIndicator
+
+const selectRootSlotSignature = (snapshot: PluginSlotRegistrySnapshot): string => {
+  let sig = ""
+  for (const c of snapshot.contributions) {
+    if (c.slot === "root") {
+      sig += `${c.pluginId}:${c.id}:${c.generation}:${c.priority ?? ""};`
+    }
+  }
+  return sig
+}
+
+const selectActiveShell = (s: PluginHostPreferenceSnapshot) => s.activeShell
+const selectActiveTheme = (s: PluginHostPreferenceSnapshot) => s.activeTheme
+const selectStartupPage = (s: PluginHostPreferenceSnapshot) => s.startupPage
+
 const EMPTY_OWNER: Record<string, never> = {}
 
 function isObservableSource<T = unknown>(value: unknown): value is ObservableSource<T> {
@@ -226,22 +243,11 @@ export function OrahakoApp({
     isPluginAppearanceService(appearanceCandidate)
       ? appearanceCandidate.state
       : STATIC_NULL_APPEARANCE_SOURCE
-  const pullRefreshIndicator = useObservable(
-    appearanceStateSource,
-    (snapshot) => snapshot?.pullRefreshIndicator
-  )
+  const pullRefreshIndicator = useObservable(appearanceStateSource, selectPullRefreshIndicator)
 
   const rootSlotSignature = useObservable(
     slots ? slots.state : STATIC_EMPTY_SLOTS_SOURCE,
-    (snapshot) => {
-      let sig = ""
-      for (const c of snapshot.contributions) {
-        if (c.slot === "root") {
-          sig += `${c.pluginId}:${c.id}:${c.generation}:${c.priority ?? ""};`
-        }
-      }
-      return sig
-    }
+    selectRootSlotSignature
   )
   const uiSnapshot = useObservable(ui ? ui.state : STATIC_EMPTY_UI_SOURCE)
   const routeLocation = useObservable(router ? router.current : STATIC_ROOT_LOCATION_SOURCE)
@@ -266,15 +272,15 @@ export function OrahakoApp({
   const preferenceState = preferences?.state
   const activeShellPref = useObservable(
     preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE,
-    (s) => s.activeShell
+    selectActiveShell
   )
   const activeThemePref = useObservable(
     preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE,
-    (s) => s.activeTheme
+    selectActiveTheme
   )
   const startupPagePref = useObservable(
     preferenceState ?? STATIC_EMPTY_PREFERENCE_SOURCE,
-    (s) => s.startupPage
+    selectStartupPage
   )
   const preferenceSnapshot = useMemo(
     () => ({
@@ -406,6 +412,22 @@ export function OrahakoApp({
     Boolean(host.runtime) &&
     (runtimeStates.length === 0 || runtimeStates.some((entry) => isStartingPluginState(entry)))
 
+  const pageErrorFallback = useMemo(
+    () => <PageStatusView kind="error" locale={locale} i18n={i18n} />,
+    [i18n, locale]
+  )
+
+  const rootErrorFallback = useMemo(
+    () => <KernelRecovery message={host.bootstrapError} />,
+    [host.bootstrapError]
+  )
+
+  const handleShellFailure = useCallback(() => {
+    if (preferredShellId) {
+      selectShell(undefined)
+    }
+  }, [preferredShellId, selectShell])
+
   const renderPage = useCallback(
     (pluginId: string, pageId: string, options?: RenderPageOptions): ReactNode => {
       void navRevision
@@ -434,9 +456,7 @@ export function OrahakoApp({
           i18n={i18n}
           performHaptic={performHaptic}
           pullRefreshIndicator={pullRefreshIndicator}
-          errorFallback={
-            options?.fallback ?? <PageStatusView kind="error" locale={locale} i18n={i18n} />
-          }
+          errorFallback={options?.fallback ?? pageErrorFallback}
         />
       )
     },
@@ -446,6 +466,7 @@ export function OrahakoApp({
       locale,
       navRevision,
       navigation,
+      pageErrorFallback,
       performHaptic,
       pullRefreshIndicator,
       slots,
@@ -499,7 +520,7 @@ export function OrahakoApp({
           owner={EMPTY_OWNER}
           slots={slots}
           i18n={i18n}
-          errorFallback={<KernelRecovery message={host.bootstrapError} />}
+          errorFallback={rootErrorFallback}
         />
       </Fragment>
     )
@@ -528,12 +549,12 @@ export function OrahakoApp({
       <ContributionOutlet
         key={`${activePage.pluginId}:${activePage.id}:${activePage.generation}`}
         entry={activePage}
-        owner={{}}
+        owner={EMPTY_OWNER}
         slots={slots}
         i18n={i18n}
         performHaptic={performHaptic}
         pullRefreshIndicator={pullRefreshIndicator}
-        errorFallback={<PageStatusView kind="error" locale={locale} i18n={i18n} />}
+        errorFallback={pageErrorFallback}
       />
     ) : (
       <PageStatusView
@@ -555,11 +576,7 @@ export function OrahakoApp({
         selectShell={selectShell}
         renderPage={renderPage}
         recoveryMessage={host.bootstrapError}
-        onFailure={() => {
-          if (preferredShellId) {
-            selectShell(undefined)
-          }
-        }}
+        onFailure={handleShellFailure}
       >
         {resolvedChildren}
       </ShellErrorBoundary>

@@ -491,6 +491,10 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     sameActivity
   )
 
+  private batchDepth = 0
+  private activityDirty = false
+  private flushTimer: ReturnType<typeof setTimeout> | null = null
+  private detachLifecycleFlush: (() => void) | null = null
   private disposed = false
 
   constructor({ ctx, provider, session, storage, policies = {} }: QueryRuntimeServiceOptions) {
@@ -503,11 +507,20 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
       getSnapshot: this.activitySource.getSnapshot,
       subscribe: this.activitySource.subscribe,
     }
+    this.attachLifecycleFlush()
     this.hydrated = this.hydratePersistentCache()
   }
 
   dispose(): void {
     if (this.disposed) return
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+      this.flushScheduled = false
+      void this.writePersistentCachePayload()
+    }
+    this.detachLifecycleFlush?.()
+    this.detachLifecycleFlush = null
     this.disposed = true
     this.teardownUpstreamSubscriptions()
     this.activeHandles.clear()
@@ -515,6 +528,32 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     this.latestHandleKeys.clear()
     this.records.clear()
     this.activitySource.set({ loadingCount: 0, refreshingCount: 0, staleCount: 0 })
+  }
+
+  private attachLifecycleFlush(): void {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return
+    const flushNow = () => {
+      if (this.disposed || this.flushTimer === null) return
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+      this.flushScheduled = false
+      this.enqueuePersistentCacheWrite()
+    }
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        flushNow()
+      }
+    }
+    window.addEventListener("pagehide", flushNow)
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", onVisibilityChange)
+    }
+    this.detachLifecycleFlush = () => {
+      window.removeEventListener("pagehide", flushNow)
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", onVisibilityChange)
+      }
+    }
   }
 
   key = (identity: ProviderQueryIdentity): readonly unknown[] => {
@@ -1326,17 +1365,36 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
     const previous = this.lastSessionSnapshot
     const snapshot = this.session.getSnapshot()
     this.lastSessionSnapshot = snapshot
+    if (
+      previous !== null &&
+      previous.activeSchoolId === snapshot.activeSchoolId &&
+      previous.username === snapshot.username &&
+      previous.credential === snapshot.credential &&
+      previous.isAuthenticated === snapshot.isAuthenticated &&
+      previous.sessionExpired === snapshot.sessionExpired &&
+      previous.hasHydrated === snapshot.hasHydrated
+    ) {
+      return
+    }
     const recovered = previous !== null && this.hasSessionRecovered(previous, snapshot)
     if (recovered) this.recoverCurrentIdentityRecords()
     this.reconcileHandles(recovered)
   }
 
   private reconcileHandles(forceRefresh: boolean): void {
-    for (const handle of Array.from(this.activeHandles)) {
-      this.reconcileHandle(handle, forceRefresh)
+    this.batchDepth += 1
+    try {
+      for (const handle of Array.from(this.activeHandles)) {
+        this.reconcileHandle(handle, forceRefresh)
+      }
+      this.evictStaleState()
+    } finally {
+      this.batchDepth -= 1
+      if (this.batchDepth === 0) {
+        this.activityDirty = false
+        this.recomputeActivity()
+      }
     }
-    this.evictStaleState()
-    this.recomputeActivity()
   }
 
   private hasSessionRecovered(previous: SessionSnapshot, next: SessionSnapshot): boolean {
@@ -1406,16 +1464,38 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
 
   private recomputeActivity(): void {
     if (this.disposed) return
+    if (this.batchDepth > 0) {
+      this.activityDirty = true
+      return
+    }
     let loadingCount = 0
     let refreshingCount = 0
     let staleCount = 0
 
+    const providerSnap = this.provider.getSnapshot()
+    const sessionSnap = this.session.getSnapshot()
+    const currentProviderId = providerSnap.provider?.id ?? providerSnap.schoolId ?? "none"
+    const currentScope = `${providerSnap.schoolId ?? "none"}:${providerSnap.generation}`
+    const currentUsername = sessionSnap.username ?? null
+
     const observedRecords = new Set<QueryIdentityRecord>(this.records.values())
-    for (const handle of this.activeHandles) observedRecords.add(handle.currentRecord)
+    const enabledRecords = new Set<QueryIdentityRecord>()
+    for (const handle of this.activeHandles) {
+      observedRecords.add(handle.currentRecord)
+      if (evaluateEnabled(handle.descriptor.enabled)) {
+        enabledRecords.add(handle.currentRecord)
+      }
+    }
 
     for (const record of observedRecords) {
-      if (!this.isRecordMatchingCurrentEnv(record)) continue
-      const isObserved = this.hasEnabledActiveHandle(record)
+      if (
+        record.providerId !== currentProviderId ||
+        record.providerScope !== currentScope ||
+        record.username !== currentUsername
+      ) {
+        continue
+      }
+      const isObserved = enabledRecords.has(record)
       const isActivelyFetching = isObserved || record.manualRefreshCount > 0
       if (isActivelyFetching && record.fields.isLoading) {
         loadingCount += 1
@@ -1561,26 +1641,35 @@ export class QueryRuntimeService implements QueryService, ScopedPluginService<Qu
   }
 
   private flushPersistentCache(): void {
-    if (this.flushScheduled || this.disposed) return
+    if (this.disposed) return
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer)
+    }
     this.flushScheduled = true
-    queueMicrotask(() => {
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null
       this.flushScheduled = false
       if (this.disposed) return
-      this.enqueuePersistence(async () => {
-        if (this.disposed) return
-        this.prunePersistentCache(Date.now())
-        const entries: Record<string, PersistentQueryValue<unknown>> = {}
-        for (const [key, value] of this.memoryCache.entries()) {
-          entries[key] = value
-        }
-        const payload = JSON.stringify({ version: 1, entries })
-        try {
-          await this.storage.local.setItem(PERSISTENT_CACHE_STORAGE_KEY, payload)
-        } catch {
-          // Storage quota errors must never crash active queries.
-        }
-      })
-    })
+      this.enqueuePersistentCacheWrite()
+    }, 200)
+  }
+
+  private writePersistentCachePayload(): Promise<void> {
+    this.prunePersistentCache(Date.now())
+    const entries: Record<string, PersistentQueryValue<unknown>> = {}
+    for (const [key, value] of this.memoryCache.entries()) {
+      entries[key] = value
+    }
+    const payload = JSON.stringify({ version: 1, entries })
+    return Promise.resolve(this.storage.local.setItem(PERSISTENT_CACHE_STORAGE_KEY, payload)).catch(
+      () => {
+        // Storage quota errors must never crash active queries.
+      }
+    )
+  }
+
+  private enqueuePersistentCacheWrite(): void {
+    this.enqueuePersistence(() => this.writePersistentCachePayload())
   }
 }
 

@@ -75,6 +75,9 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
   private session: MutableSession | null = null
   private history: readonly NetworkActivityRecord[] = []
   private snapshot: NetworkActivitySnapshot = emptySnapshot()
+  private snapshotDirty = false
+  private notifyScheduled = false
+  private notifyRafId: number | null = null
   private disposed = false
   private bytesFlushTimer: ReturnType<typeof setTimeout> | null = null
   private lastBytesPublishAt = 0
@@ -118,8 +121,9 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
   }
 
   getSnapshot = (): NetworkActivitySnapshot => {
-    if (this.bytesDirty) {
+    if (this.bytesDirty || this.snapshotDirty) {
       this.bytesDirty = false
+      this.snapshotDirty = false
       this.snapshot = this.buildSnapshot()
     }
     return this.snapshot
@@ -196,6 +200,16 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
     this.publish()
   }
 
+  private clearNotifySchedule(): void {
+    this.notifyScheduled = false
+    if (this.notifyRafId !== null) {
+      if (typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this.notifyRafId)
+      }
+      this.notifyRafId = null
+    }
+  }
+
   private clearBytesFlushTimer(): void {
     if (this.bytesFlushTimer !== null) {
       clearTimeout(this.bytesFlushTimer)
@@ -252,7 +266,7 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
         startedAt,
       }
       this.active.set(id, entry)
-      this.publish()
+      this.schedulePublish()
 
       const generation = this.generation
       let finished = false
@@ -278,20 +292,23 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
           if (outcome !== "ok") current.failed += 1
           current.lastEndedAt = endedAt
           current.endedAt = endedAt
-          this.history = [
-            ...this.history,
-            {
-              id,
-              category: entry.category,
-              ...(entry.label !== undefined ? { label: entry.label } : {}),
-              method: entry.method,
-              startedAt,
-              endedAt,
-              durationMs: Math.max(0, endedAt - startedAt),
-              outcome,
-            },
-          ].slice(-MAX_HISTORY)
-          this.publish()
+          const record: NetworkActivityRecord = {
+            id,
+            category: entry.category,
+            ...(entry.label !== undefined ? { label: entry.label } : {}),
+            method: entry.method,
+            startedAt,
+            endedAt,
+            durationMs: Math.max(0, endedAt - startedAt),
+            outcome,
+          }
+          const nextHistory =
+            this.history.length >= MAX_HISTORY
+              ? this.history.slice(this.history.length - MAX_HISTORY + 1)
+              : this.history.slice()
+          nextHistory.push(record)
+          this.history = nextHistory
+          this.schedulePublish()
         } catch {
           // Keep instrumentation failure isolated from the transport.
         }
@@ -303,7 +320,9 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
 
   reset(): void {
     this.clearBytesFlushTimer()
+    this.clearNotifySchedule()
     this.bytesDirty = false
+    this.snapshotDirty = false
     this.lastBytesPublishAt = 0
     this.generation += 1
     this.active.clear()
@@ -373,7 +392,38 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
   }
 
   private publish(): void {
+    this.clearNotifySchedule()
+    this.bytesDirty = false
+    this.snapshotDirty = false
     this.snapshot = this.buildSnapshot()
+    this.notifyListeners()
+  }
+
+  private schedulePublish(): void {
+    this.snapshotDirty = true
+    if (this.listeners.size === 0 || this.notifyScheduled) return
+    this.notifyScheduled = true
+    const generation = this.generation
+    const flush = () => {
+      this.notifyRafId = null
+      if (!this.notifyScheduled) return
+      this.notifyScheduled = false
+      if (this.disposed || generation !== this.generation) return
+      if (this.snapshotDirty || this.bytesDirty) {
+        this.bytesDirty = false
+        this.snapshotDirty = false
+        this.snapshot = this.buildSnapshot()
+      }
+      this.notifyListeners()
+    }
+    if (typeof requestAnimationFrame === "function") {
+      this.notifyRafId = requestAnimationFrame(flush)
+    } else {
+      queueMicrotask(flush)
+    }
+  }
+
+  private notifyListeners(): void {
     for (const listener of Array.from(this.listeners)) {
       try {
         listener()

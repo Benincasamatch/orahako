@@ -298,7 +298,13 @@ export class ScopedSessionService implements SessionService {
       schoolId ?? this.activeSchoolId,
       `store session artifact "${key}"`
     )
-    const nextSchoolArtifacts: StoredArtifacts = { ...(this.artifactsBySchool[school] ?? {}) }
+    const existingSchoolArtifacts = this.artifactsBySchool[school]
+    const hasKey = existingSchoolArtifacts !== undefined && key in existingSchoolArtifacts
+    const currentValue = hasKey ? existingSchoolArtifacts[key] : null
+    if ((value === null && !hasKey) || (value !== null && currentValue === value)) {
+      return
+    }
+    const nextSchoolArtifacts: StoredArtifacts = { ...(existingSchoolArtifacts ?? {}) }
     if (value === null) {
       delete nextSchoolArtifacts[key]
     } else {
