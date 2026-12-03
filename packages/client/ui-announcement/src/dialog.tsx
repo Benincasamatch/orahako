@@ -72,7 +72,7 @@ export function AnnouncementDialog(props: AnnouncementDialogProps): ReactNode {
         if (!nextOpen) handleClose()
       }}
     >
-      <DialogContent className="flex max-h-[85vh] flex-col" showCloseButton={false}>
+      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden" showCloseButton={false}>
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Badge className={LEVEL_BADGE_CLASS[announcementInfo.level]}>
@@ -85,9 +85,9 @@ export function AnnouncementDialog(props: AnnouncementDialogProps): ReactNode {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="my-4 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <div className="my-4 min-h-0 min-w-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none">
           {announcementInfo.content ? (
-            <div className="max-w-full min-w-0 space-y-2 text-sm wrap-break-word">
+            <div className="max-w-full min-w-0 space-y-2 overflow-x-clip text-sm wrap-anywhere">
               <Suspense
                 fallback={<p className="whitespace-pre-wrap">{announcementInfo.content}</p>}
               >

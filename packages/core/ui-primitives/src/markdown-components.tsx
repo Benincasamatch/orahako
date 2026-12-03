@@ -29,7 +29,7 @@ export const markdownComponents = {
   a: ({ children, href }: { children?: ReactNode; href?: string }) => (
     <a
       href={href}
-      className="text-primary underline underline-offset-2"
+      className="wrap-anywhere text-primary underline underline-offset-2"
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -37,10 +37,12 @@ export const markdownComponents = {
     </a>
   ),
   code: ({ children }: { children?: ReactNode }) => (
-    <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>
+    <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs wrap-anywhere">{children}</code>
   ),
   pre: ({ children }: { children?: ReactNode }) => (
-    <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs">{children}</pre>
+    <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs">
+      {children}
+    </pre>
   ),
   strong: ({ children }: { children?: ReactNode }) => (
     <strong className="font-semibold text-foreground">{children}</strong>
