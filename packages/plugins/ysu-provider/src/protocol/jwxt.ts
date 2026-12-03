@@ -1781,13 +1781,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
 
   async function queryGpaStats(opts?: { studentId?: string }): Promise<GPAStats> {
     return runWithReauth(async () => {
-      let studentId = opts?.studentId
-      if (studentId === undefined) {
-        const info = await queryStudentInfo()
-        studentId = info.studentId
-      }
-
-      await ensureWeu(appIds.cjcx)
+      const [studentId] = await Promise.all([
+        opts?.studentId !== undefined
+          ? Promise.resolve(opts.studentId)
+          : queryStudentInfo().then((info) => info.studentId),
+        ensureWeu(appIds.cjcx),
+      ])
 
       const data: Record<string, string> = {}
       for (let i = 1; i <= 6; i++) data[`XH${i}`] = studentId
@@ -1807,11 +1806,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
     courseCode?: string
   }): Promise<GradeStatistics> {
     return runWithReauth(async () => {
-      await ensureWeu(appIds.cjcx)
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [, term] = await Promise.all([
+        ensureWeu(appIds.cjcx),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const payload = buildGradeStatsRequest({
         term,
         classId: opts?.classId,
@@ -1832,11 +1832,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
     courseCode?: string
   }): Promise<GradeDistribution[]> {
     return runWithReauth(async () => {
-      await ensureWeu(appIds.cjcx)
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [, term] = await Promise.all([
+        ensureWeu(appIds.cjcx),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const payload: Record<string, string> = buildGradeStatsRequest({
         term,
         classId: opts?.classId,
@@ -1855,18 +1856,15 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
     courseCode?: string
   }): Promise<GradeRanking> {
     return runWithReauth(async () => {
-      let studentId = opts?.studentId
-      if (studentId === undefined) {
-        const info = await queryStudentInfo()
-        studentId = info.studentId
-      }
-
-      await ensureWeu(appIds.cjcx)
-
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [studentId, , term] = await Promise.all([
+        opts?.studentId !== undefined
+          ? Promise.resolve(opts.studentId)
+          : queryStudentInfo().then((info) => info.studentId),
+        ensureWeu(appIds.cjcx),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const payload: Record<string, string> = buildGradeStatsRequest({
         term,
         classId: opts?.classId,
@@ -1884,11 +1882,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
 
   async function querySchedule(opts?: { term?: string }): Promise<Course[]> {
     return runWithReauth(async () => {
-      await ensureWeu(appIds.wdkb)
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [, term] = await Promise.all([
+        ensureWeu(appIds.wdkb),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const datas = await post(apiPaths.wdkb, { XNXQDM: term }, appIds.wdkb)
       return extractRows(datas, "cxxszhxqkb").map(parseCourse)
     })
@@ -1903,17 +1902,15 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
   }): Promise<Course[]> {
     const { pathKey, rowKey, courseCategory } = args
     return runWithReauth(async () => {
-      let term = args.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
-      let studentId = args.studentId
-      if (studentId === undefined) {
-        const info = await queryStudentInfo()
-        studentId = info.studentId
-      }
-
-      await ensureWeu(appIds.wdkb_sy)
+      const [term, studentId] = await Promise.all([
+        args.term !== undefined
+          ? Promise.resolve(args.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+        args.studentId !== undefined
+          ? Promise.resolve(args.studentId)
+          : queryStudentInfo().then((info) => info.studentId),
+        ensureWeu(appIds.wdkb_sy),
+      ])
 
       const kblb = COURSE_CATEGORY_TO_KBLB[courseCategory] ?? "0"
       const datas = await post(
@@ -1973,11 +1970,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
 
   async function queryTermCalendar(opts?: { term?: string }): Promise<TermCalendar> {
     return runWithReauth(async () => {
-      await ensureWeu(appIds.wdkb)
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [, term] = await Promise.all([
+        ensureWeu(appIds.wdkb),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const { xn, xq } = splitTerm(term)
       const datas = await post(apiPaths.cxxljc, { XN: xn, XQ: xq }, appIds.wdkb)
       const rows = extractRows(datas, "cxxljc")
@@ -1990,11 +1988,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
 
   async function queryCurrentWeek(opts?: { term?: string; date?: string }): Promise<CurrentWeek> {
     return runWithReauth(async () => {
-      await ensureWeu(appIds.wdkb)
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [, term] = await Promise.all([
+        ensureWeu(appIds.wdkb),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const date = opts?.date ?? todayDate()
       const cacheKey = `${term}|${date}`
       if (cachedCurrentWeek?.key === cacheKey) return cachedCurrentWeek.value
@@ -2225,8 +2224,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
     pageSize?: number
   }): Promise<SchoolClassInfo[]> {
     return runWithReauth(async () => {
-      const term = opts?.term ?? (await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"))
-      await ensureWeu(appIds.kcbcx)
+      const [term] = await Promise.all([
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+        ensureWeu(appIds.kcbcx),
+      ])
       const form: Record<string, string> = {
         XNXQDM: term,
         SFSY: "1",
@@ -2249,8 +2252,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
     idValue: string
     term?: string
   }): Promise<Record<string, unknown>[]> {
-    const term = args.term ?? (await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"))
-    await ensureWeu(appIds.kcbcx)
+    const [term] = await Promise.all([
+      args.term !== undefined
+        ? Promise.resolve(args.term)
+        : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ensureWeu(appIds.kcbcx),
+    ])
     const payload: Record<string, string> = { XNXQDM: term }
     payload[args.idParam] = args.idValue
     const datas = await post(
@@ -2306,8 +2313,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
     pageNumber?: number
   }): Promise<ClassroomInfo[]> {
     return runWithReauth(async () => {
-      const term = opts?.term ?? (await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"))
-      await ensureWeu(appIds.kcbcx)
+      const [term] = await Promise.all([
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+        ensureWeu(appIds.kcbcx),
+      ])
 
       const query: Array<Record<string, string>> = []
       if (opts?.name) {
@@ -2502,11 +2513,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
 
   async function queryEvaluationTypes(opts?: { term?: string }): Promise<EvaluationType[]> {
     return runWithReauth(async () => {
-      await ensureWeu(appIds.pjapp)
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [, term] = await Promise.all([
+        ensureWeu(appIds.pjapp),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const datas = await post(apiPaths.pjlx, { XNXQDM: term }, appIds.pjapp)
       return extractRows(datas, "getPjlx").map(parseEvaluationType)
     })
@@ -2517,11 +2529,12 @@ export function createJWXT(ctx: YSUContext, cas: CasAuthorizer): JWXTProtocol {
     opts?: { term?: string }
   ): Promise<EvaluationTask[]> {
     return runWithReauth(async () => {
-      await ensureWeu(appIds.pjapp)
-      let term = opts?.term
-      if (term === undefined) {
-        term = await getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq")
-      }
+      const [, term] = await Promise.all([
+        ensureWeu(appIds.pjapp),
+        opts?.term !== undefined
+          ? Promise.resolve(opts.term)
+          : getCurrentTerm(appIds.studentWdksapApp, "wdksap_dqxnxq"),
+      ])
       const query = [
         {
           name: "XNXQDM",

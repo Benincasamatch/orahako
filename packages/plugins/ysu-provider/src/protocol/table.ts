@@ -54,9 +54,19 @@ function extractClassAttr(attrText: string): Record<string, string> {
   return attrs
 }
 
+function isTagNameChar(code: number): boolean {
+  return (
+    (code >= 97 && code <= 122) || // a-z
+    (code >= 65 && code <= 90) || // A-Z
+    (code >= 48 && code <= 57) || // 0-9
+    code === 45 // -
+  )
+}
+
 function tokenize(html: string): Token[] {
   const tokens: Token[] = []
   const n = html.length
+  let lowerHtml: string | null = null
   let i = 0
   let depth = 0
 
@@ -95,7 +105,7 @@ function tokenize(html: string): Token[] {
     const isEnd = html[lt + 1] === "/"
     let j = lt + (isEnd ? 2 : 1)
     const nameStart = j
-    while (j < n && /[a-zA-Z0-9-]/.test(html[j]!)) j++
+    while (j < n && isTagNameChar(html.charCodeAt(j))) j++
     const name = html.slice(nameStart, j).toLowerCase()
 
     let gt = j
@@ -114,7 +124,8 @@ function tokenize(html: string): Token[] {
 
     if (!isEnd && (name === "script" || name === "style")) {
       const closeTag = `</${name}`
-      const closeIdx = html.toLowerCase().indexOf(closeTag, gt + 1)
+      if (lowerHtml === null) lowerHtml = html.toLowerCase()
+      const closeIdx = lowerHtml.indexOf(closeTag, gt + 1)
       if (closeIdx === -1) break
       const closeEnd = html.indexOf(">", closeIdx + closeTag.length)
       i = closeEnd === -1 ? n : closeEnd + 1

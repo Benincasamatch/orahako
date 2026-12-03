@@ -166,7 +166,6 @@ function mapGrade(row: JWXTGrade): Grade {
     specialReason: row.specialReason || undefined,
     isDegreeCourse: row.isDegreeCourse,
     projectName: row.projectName || undefined,
-    metadata: row.raw,
   }
 }
 
@@ -187,7 +186,6 @@ function mapCourse(row: JWXTCourse): Course {
     syxzdm: row.syxzdm || undefined,
     scheduleId: row.scheduleId || undefined,
     classType: row.classType || undefined,
-    raw: row.raw,
   }
 }
 
@@ -240,7 +238,6 @@ function mapCreditRecord(row: ScxtCreditRecord): CreditRecord {
     grade: row.grade || undefined,
     batch: row.batch || undefined,
     status: row.status || undefined,
-    raw: row.raw,
   }
 }
 
@@ -429,7 +426,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         startMinute: row.startMinute,
         endMinute: row.endMinute,
         isInUse: row.isInUse,
-        raw: row.raw,
       }))
     },
     async getTermCalendar(options?: TermCalendarQueryOptions): Promise<TermCalendar> {
@@ -440,7 +436,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         totalWeeks: calendar.totalWeeks,
         teachingWeeks: calendar.teachingWeeks,
         isInUse: calendar.isInUse,
-        raw: calendar.raw,
       }
     },
     async getCurrentWeek(options?: CurrentWeekQueryOptions): Promise<CurrentWeek> {
@@ -456,7 +451,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         weekStartDate: week.weekStartDate,
         weekEndDate: week.weekEndDate,
         weekDates: week.weekDates ? [...week.weekDates] : undefined,
-        raw: week.raw,
       }
     },
     async getCurrentWeekNumber(options?: CurrentWeekQueryOptions): Promise<number> {
@@ -598,7 +592,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         highestScore: stats.highestScore,
         lowestScore: stats.lowestScore,
         averageScore: stats.averageScore,
-        metadata: stats.raw,
       }
     },
     async getGradeDistribution(options?: GradeAnalyticsQueryOptions): Promise<GradeDistribution[]> {
@@ -615,7 +608,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         levelCode: row.levelCode || undefined,
         levelName: row.levelName || undefined,
         count: row.count,
-        metadata: row.raw,
       }))
     },
     async getGradeRanking(options?: GradeRankingQueryOptions): Promise<GradeRanking> {
@@ -635,7 +627,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         rank: ranking.rank,
         total: ranking.total,
         rankingType: ranking.rankingType || undefined,
-        metadata: ranking.raw,
       }
     },
     gradeScale: YSU_GRADE_SCALE,
@@ -656,7 +647,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         timeText: row.timeText || undefined,
         examLocation: row.examLocation || undefined,
         seatNumber: row.seatNumber || undefined,
-        raw: row.raw,
       }))
     },
   }
@@ -672,7 +662,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         signupEnd: row.signupEnd || undefined,
         availableCount: row.availableCount,
         registeredCount: row.registeredCount,
-        raw: row.raw,
       }))
     },
     async getMakeupExamCourses(
@@ -697,7 +686,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         batchId: row.batchId || undefined,
         taskId: row.taskId || undefined,
         note: row.note || undefined,
-        raw: row.raw,
       }))
     },
     async signupMakeupExam(input: MakeupExamSignupInput): Promise<void> {
@@ -843,7 +831,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         teacher: row.teacher || undefined,
         hours: row.hours ?? undefined,
         status: row.status || undefined,
-        raw: row.raw,
       }))
     },
     async getLaborSummary(): Promise<LaborSummary> {
@@ -858,7 +845,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         schooling: row.schooling || undefined,
         totalHours: row.totalHours ?? undefined,
         totalCredits: row.totalCredits ?? undefined,
-        raw: row.raw,
       }
     },
     async getLaborActivities(): Promise<EnrollableActivity[]> {
@@ -876,7 +862,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         enrollEnd: row.enrollEnd || undefined,
         isEnrolled: row.isEnrolled,
         operation: row.operation || undefined,
-        raw: row.raw,
       }))
     },
   }
@@ -900,7 +885,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         batch: row.batch || undefined,
         status: row.status || undefined,
         operation: row.operation || undefined,
-        raw: row.raw,
       }))
     },
     async getCreditRecords(options?: CreditQueryOptions): Promise<CreditRecord[]> {
@@ -925,7 +909,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
         gradeYear: row.gradeYear || undefined,
         grade: row.grade || undefined,
         totalCredits: row.totalCredits ?? undefined,
-        raw: row.raw,
       }
     },
     async getCreditCompetitions(options?: CatalogQueryOptions): Promise<CatalogPage<Competition>> {
@@ -941,7 +924,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
           categoryMinor: row.categoryMinor || undefined,
           isEnabled: row.isEnabled,
           status: row.status || undefined,
-          raw: row.raw,
         })),
         pageIndex: page.pageIndex,
         totalPages: page.totalPages,
@@ -961,7 +943,6 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
           organizer: row.organizer || undefined,
           category: row.category || undefined,
           detail: row.detail || undefined,
-          raw: row.raw,
         })),
         pageIndex: page.pageIndex,
         totalPages: page.totalPages,
