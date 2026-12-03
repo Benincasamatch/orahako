@@ -52,7 +52,7 @@ import type {
 import "./slots-declare"
 import type { ShellDictionary } from "./dictionary"
 import type { ShellMobileTab, ShellSidebarGroup, ShellSidebarItem } from "./nav-helpers"
-import { buildDynamicColorCss } from "./dynamic-color"
+import { buildDynamicColorCss, parseHexToDynamicColorSeed } from "./dynamic-color"
 import { PAGE_TRANSITION_STYLE, resolvePageOutletTransitionMode } from "./page-transition"
 import {
   buildCardStyleCss,
@@ -223,7 +223,6 @@ function BackgroundLayer({
   blurAmount,
   cardStyle,
   cardOpacity,
-  dynamicColorCss,
 }: {
   readonly backgroundUrl: string | null
   readonly hasBackground: boolean
@@ -232,7 +231,6 @@ function BackgroundLayer({
   readonly blurAmount: number
   readonly cardStyle: CardStyle
   readonly cardOpacity: number
-  readonly dynamicColorCss: string
 }) {
   useEffect(() => {
     if (typeof document === "undefined" || !document.documentElement?.style) return
@@ -246,6 +244,43 @@ function BackgroundLayer({
     }
   }, [])
 
+  const [lockedHeight, setLockedHeight] = useState<number | null>(() => {
+    if (typeof window === "undefined" || typeof window.innerHeight !== "number") return null
+    const isCoarse =
+      typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches
+    return isCoarse && window.innerHeight > 0 ? window.innerHeight : null
+  })
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return
+    const isCoarsePointer = () =>
+      typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches
+
+    let lastWidth = window.innerWidth
+    const syncHeight = () => {
+      if (!isCoarsePointer()) {
+        setLockedHeight(null)
+        lastWidth = window.innerWidth
+        return
+      }
+      const nextWidth = window.innerWidth
+      const nextHeight = window.innerHeight
+      if (nextHeight <= 0) return
+      if (nextWidth !== lastWidth) {
+        lastWidth = nextWidth
+        setLockedHeight(nextHeight)
+        return
+      }
+      setLockedHeight((prev) => (prev === null || nextHeight > prev ? nextHeight : prev))
+    }
+
+    syncHeight()
+    window.addEventListener("resize", syncHeight)
+    return () => {
+      window.removeEventListener("resize", syncHeight)
+    }
+  }, [])
+
   const backgroundStyleObj = useMemo<CSSProperties | undefined>(
     () =>
       backgroundUrl
@@ -253,9 +288,10 @@ function BackgroundLayer({
             backgroundImage: `url(${backgroundUrl})`,
             backgroundSize: "cover",
             backgroundPosition: "center",
+            ...(lockedHeight !== null ? { height: `${lockedHeight}px` } : {}),
           }
         : undefined,
-    [backgroundUrl]
+    [backgroundUrl, lockedHeight]
   )
 
   if (!backgroundUrl) return null
@@ -278,13 +314,12 @@ function BackgroundLayer({
       <div
         aria-hidden="true"
         data-shell-background=""
-        className="fixed inset-0 -z-10"
+        className="fixed inset-x-0 top-0 -z-10 h-lvh min-h-full"
         style={backgroundStyleObj}
       >
         <div className="absolute inset-0" style={overlayStyle} />
       </div>
       {cardCss && <style data-shell-card-style={cardStyle}>{cardCss}</style>}
-      {dynamicColorCss && <style data-shell-dynamic-color="">{dynamicColorCss}</style>}
     </>
   )
 }
@@ -419,7 +454,7 @@ function MobileBottomNav({
             }}
             className={cn(
               "group flex flex-col items-center justify-center gap-0.5 py-0.5 text-[11px] transition-colors",
-              tab.isActive ? "font-semibold text-foreground" : "font-medium text-muted-foreground"
+              tab.isActive ? "font-semibold text-primary" : "font-medium text-muted-foreground"
             )}
             aria-current={tab.isActive ? "page" : undefined}
           >
@@ -427,8 +462,8 @@ function MobileBottomNav({
               className={cn(
                 "relative flex h-7 w-13 items-center justify-center rounded-full transition-colors duration-200",
                 tab.isActive
-                  ? "bg-foreground/[0.08] text-foreground dark:bg-foreground/14"
-                  : "group-active:bg-foreground/[0.05]"
+                  ? "bg-primary/12 text-primary dark:bg-primary/18"
+                  : "group-active:bg-primary/[0.06]"
               )}
             >
               <Icon
@@ -461,6 +496,8 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   const cardStyle = useStore((s) => s.cardStyle)
   const cardOpacity = useStore((s) => s.cardOpacity)
   const dynamicColorEnabled = useStore((s) => s.dynamicColorEnabled)
+  const dynamicColorSource = useStore((s) => s.dynamicColorSource)
+  const customDynamicColor = useStore((s) => s.customDynamicColor)
   const backgroundPalette = useStore((s) => s.backgroundPalette)
   const backgroundSeedIndex = useStore((s) => s.backgroundSeedIndex)
   const sidebarWidth = useStore((s) => s.sidebarWidth)
@@ -616,10 +653,25 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   }, [chrome.routeKey, useLargeMobileTitle])
 
   const hasBackground = Boolean(backgroundImage || backgroundUrl)
-  const activeDynamicSeed =
-    dynamicColorEnabled && hasBackground
-      ? (backgroundPalette[backgroundSeedIndex] ?? backgroundPalette[0])
+  const activeDynamicSeed = useMemo(() => {
+    if (!dynamicColorEnabled) return undefined
+    if (dynamicColorSource === "custom" && customDynamicColor) {
+      return parseHexToDynamicColorSeed(customDynamicColor) ?? undefined
+    }
+    if (hasBackground) {
+      return backgroundPalette[backgroundSeedIndex] ?? backgroundPalette[0]
+    }
+    return customDynamicColor
+      ? (parseHexToDynamicColorSeed(customDynamicColor) ?? undefined)
       : undefined
+  }, [
+    dynamicColorEnabled,
+    dynamicColorSource,
+    customDynamicColor,
+    hasBackground,
+    backgroundPalette,
+    backgroundSeedIndex,
+  ])
   const dynamicColorCss = useMemo(
     () => buildDynamicColorCss(activeDynamicSeed),
     [activeDynamicSeed]
@@ -971,6 +1023,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
       <HapticsProvider perform={props.performHaptic}>
         <TooltipProvider>
           <style data-shell-page-transition="">{PAGE_TRANSITION_STYLE}</style>
+          {dynamicColorCss && <style data-shell-dynamic-color="">{dynamicColorCss}</style>}
           <BackgroundLayer
             backgroundUrl={backgroundUrl}
             hasBackground={hasBackground}
@@ -979,7 +1032,6 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
             blurAmount={blurAmount}
             cardStyle={cardStyle}
             cardOpacity={cardOpacity}
-            dynamicColorCss={dynamicColorCss}
           />
           {renderSlotChain("shell.gate", shellBody)}
           {overlayNode}

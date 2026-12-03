@@ -215,62 +215,163 @@ export function extractPaletteFromImageSource(
   })
 }
 
+export const PRESET_DYNAMIC_COLORS: readonly string[] = [
+  "#e46b8e",
+  "#e06d53",
+  "#d99326",
+  "#4b9c6e",
+  "#2c9898",
+  "#3b82d6",
+  "#7c6be0",
+  "#b85499",
+]
+
+function linearToSrgbChannel(value: number): number {
+  const clamped = clamp(value, 0, 1)
+  const srgb = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055
+  return Math.round(clamp(srgb, 0, 1) * 255)
+}
+
+/**
+ * Convert an OKLCH color into a gamut-clamped `#rrggbb` hex string.
+ */
+export function oklchToHex(l: number, c: number, h: number): string {
+  const rad = (normalizeHue(h) * Math.PI) / 180
+  const okA = c * Math.cos(rad)
+  const okB = c * Math.sin(rad)
+
+  const l_ = l + 0.3963377774 * okA + 0.2158037573 * okB
+  const m_ = l - 0.1055613458 * okA - 0.0638541728 * okB
+  const s_ = l - 0.0894841775 * okA - 1.291485548 * okB
+
+  const l3 = l_ * l_ * l_
+  const m3 = m_ * m_ * m_
+  const s3 = s_ * s_ * s_
+
+  const lr = +4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+  const lg = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+  const lb = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3
+
+  const r = linearToSrgbChannel(lr)
+  const g = linearToSrgbChannel(lg)
+  const b = linearToSrgbChannel(lb)
+
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`
+}
+
 export function formatDynamicSwatchColor(seed: DynamicColorSeed): string {
   const normalized = normalizeDynamicColorSeed(seed)
   const swatchC = round(clamp(normalized.c, 0.08, 0.18), 4)
   return `oklch(0.56 ${swatchC} ${normalized.h})`
 }
 
+export function normalizeHexColor(value: string): string | null {
+  const trimmed = value.trim()
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase()
+  }
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const r = trimmed[1]!
+    const g = trimmed[2]!
+    const b = trimmed[3]!
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase()
+  }
+  return null
+}
+
+export function parseHexToDynamicColorSeed(hex: string): DynamicColorSeed | null {
+  const normalized = normalizeHexColor(hex)
+  if (!normalized) return null
+  const r = Number.parseInt(normalized.slice(1, 3), 16)
+  const g = Number.parseInt(normalized.slice(3, 5), 16)
+  const b = Number.parseInt(normalized.slice(5, 7), 16)
+  const { c, h } = srgbToOklch(r, g, b)
+  return normalizeDynamicColorSeed({ h, c })
+}
+
 /**
- * Synthesize light (`:root`) and dark (`.dark`) OKLCH theme tokens from a seed.
- * Primary & ring follow the seed hue with safe, WCAG-friendly lightness;
- * secondary, muted, accent, and border receive a subtle atmospheric tint.
+ * Compute an adaptive light-mode primary lightness so pink/red/blue/purple hues
+ * stay fresh and luminous instead of muddy dark maroon, while yellow/lime hues
+ * stay deep enough to keep white foreground text legible.
+ */
+function lightPrimaryLightnessForHue(hue: number): number {
+  const h = normalizeHue(hue)
+  if (h >= 65 && h <= 145) return 0.5
+  if (h > 45 && h < 65) return 0.54
+  if (h > 145 && h < 170) return 0.54
+  return 0.58
+}
+
+/**
+ * Synthesize light (`:root`) and dark (`.dark`) Material You OKLCH theme tokens from a seed.
  */
 export function buildDynamicColorCss(seed: DynamicColorSeed | null | undefined): string {
   if (!seed || !isDynamicColorSeed(seed)) return ""
   const { h, c } = normalizeDynamicColorSeed(seed)
 
-  const lightPrimaryC = round(clamp(c, 0.08, 0.165), 4)
-  const lightRingC = round(clamp(lightPrimaryC * 0.85, 0.07, 0.14), 4)
+  const lightPrimaryL = lightPrimaryLightnessForHue(h)
+  const lightPrimaryC = round(clamp(c * 1.05, 0.09, 0.175), 4)
+  const lightRingC = round(clamp(lightPrimaryC * 0.85, 0.075, 0.145), 4)
+  const lightTonalInkC = round(clamp(c * 0.65, 0.065, 0.115), 4)
+  const lightInkC = round(clamp(c * 0.2, 0.02, 0.032), 4)
+  const lightMutedInkC = round(clamp(c * 0.16, 0.014, 0.024), 4)
+
   const darkPrimaryC = round(clamp(c * 0.9, 0.075, 0.15), 4)
   const darkRingC = round(clamp(darkPrimaryC * 0.85, 0.065, 0.13), 4)
+  const darkTonalInkC = round(clamp(c * 0.45, 0.045, 0.08), 4)
 
   return [
     ":root {",
-    `  --primary: oklch(0.48 ${lightPrimaryC} ${h});`,
-    `  --primary-foreground: oklch(0.985 0.004 ${h});`,
-    `  --secondary: oklch(0.945 0.014 ${h});`,
-    `  --secondary-foreground: oklch(0.24 0.03 ${h});`,
-    `  --muted: oklch(0.948 0.01 ${h});`,
-    `  --muted-foreground: oklch(0.5 0.018 ${h});`,
-    `  --accent: oklch(0.935 0.022 ${h});`,
-    `  --accent-foreground: oklch(0.24 0.035 ${h});`,
-    `  --border: oklch(0.9 0.012 ${h});`,
-    `  --input: oklch(0.9 0.012 ${h});`,
-    `  --ring: oklch(0.58 ${lightRingC} ${h});`,
-    `  --sidebar-primary: oklch(0.48 ${lightPrimaryC} ${h});`,
-    `  --sidebar-primary-foreground: oklch(0.985 0.004 ${h});`,
-    `  --sidebar-accent: oklch(0.94 0.018 ${h});`,
-    `  --sidebar-accent-foreground: oklch(0.24 0.03 ${h});`,
-    `  --sidebar-border: oklch(0.91 0.012 ${h});`,
-    `  --sidebar-ring: oklch(0.58 ${lightRingC} ${h});`,
+    `  --background: oklch(0.97 0.008 ${h});`,
+    `  --foreground: oklch(0.285 ${lightInkC} ${h});`,
+    `  --card: oklch(0.992 0.004 ${h});`,
+    `  --card-foreground: oklch(0.285 ${lightInkC} ${h});`,
+    `  --popover: oklch(0.992 0.004 ${h});`,
+    `  --popover-foreground: oklch(0.285 ${lightInkC} ${h});`,
+    `  --primary: oklch(${lightPrimaryL} ${lightPrimaryC} ${h});`,
+    `  --primary-foreground: oklch(0.988 0.004 ${h});`,
+    `  --secondary: oklch(0.94 0.03 ${h});`,
+    `  --secondary-foreground: oklch(0.45 ${lightTonalInkC} ${h});`,
+    `  --muted: oklch(0.95 0.014 ${h});`,
+    `  --muted-foreground: oklch(0.51 ${lightMutedInkC} ${h});`,
+    `  --accent: oklch(0.93 0.034 ${h});`,
+    `  --accent-foreground: oklch(0.42 ${lightTonalInkC} ${h});`,
+    `  --border: oklch(0.9 0.016 ${h});`,
+    `  --input: oklch(0.9 0.016 ${h});`,
+    `  --ring: oklch(0.64 ${lightRingC} ${h});`,
+    `  --sidebar: oklch(0.984 0.006 ${h});`,
+    `  --sidebar-foreground: oklch(0.285 ${lightInkC} ${h});`,
+    `  --sidebar-primary: oklch(${lightPrimaryL} ${lightPrimaryC} ${h});`,
+    `  --sidebar-primary-foreground: oklch(0.988 0.004 ${h});`,
+    `  --sidebar-accent: oklch(0.935 0.028 ${h});`,
+    `  --sidebar-accent-foreground: oklch(0.44 ${lightTonalInkC} ${h});`,
+    `  --sidebar-border: oklch(0.91 0.016 ${h});`,
+    `  --sidebar-ring: oklch(0.64 ${lightRingC} ${h});`,
     "}",
     ".dark {",
+    `  --background: oklch(0.14 0.008 ${h});`,
+    `  --foreground: oklch(0.945 0.012 ${h});`,
+    `  --card: oklch(0.195 0.012 ${h});`,
+    `  --card-foreground: oklch(0.945 0.012 ${h});`,
+    `  --popover: oklch(0.195 0.012 ${h});`,
+    `  --popover-foreground: oklch(0.945 0.012 ${h});`,
     `  --primary: oklch(0.78 ${darkPrimaryC} ${h});`,
     `  --primary-foreground: oklch(0.18 0.02 ${h});`,
-    `  --secondary: oklch(0.265 0.018 ${h});`,
-    `  --secondary-foreground: oklch(0.96 0.008 ${h});`,
-    `  --muted: oklch(0.26 0.014 ${h});`,
-    `  --muted-foreground: oklch(0.71 0.018 ${h});`,
-    `  --accent: oklch(0.285 0.026 ${h});`,
-    `  --accent-foreground: oklch(0.96 0.01 ${h});`,
+    `  --secondary: oklch(0.27 0.03 ${h});`,
+    `  --secondary-foreground: oklch(0.88 ${darkTonalInkC} ${h});`,
+    `  --muted: oklch(0.26 0.016 ${h});`,
+    `  --muted-foreground: oklch(0.72 0.022 ${h});`,
+    `  --accent: oklch(0.29 0.036 ${h});`,
+    `  --accent-foreground: oklch(0.9 ${darkTonalInkC} ${h});`,
     `  --border: oklch(0.92 0.018 ${h} / 12%);`,
     `  --input: oklch(0.92 0.018 ${h} / 16%);`,
     `  --ring: oklch(0.68 ${darkRingC} ${h});`,
+    `  --sidebar: oklch(0.205 0.012 ${h});`,
+    `  --sidebar-foreground: oklch(0.945 0.012 ${h});`,
     `  --sidebar-primary: oklch(0.78 ${darkPrimaryC} ${h});`,
     `  --sidebar-primary-foreground: oklch(0.18 0.02 ${h});`,
-    `  --sidebar-accent: oklch(0.275 0.022 ${h});`,
-    `  --sidebar-accent-foreground: oklch(0.96 0.008 ${h});`,
+    `  --sidebar-accent: oklch(0.28 0.032 ${h});`,
+    `  --sidebar-accent-foreground: oklch(0.89 ${darkTonalInkC} ${h});`,
     `  --sidebar-border: oklch(0.92 0.018 ${h} / 12%);`,
     `  --sidebar-ring: oklch(0.68 ${darkRingC} ${h});`,
     "}",

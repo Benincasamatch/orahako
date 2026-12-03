@@ -26,6 +26,8 @@ import {
   extractPaletteFromRgba,
   formatDynamicSwatchColor,
   isDynamicColorSeed,
+  normalizeHexColor,
+  parseHexToDynamicColorSeed,
   srgbToOklch,
   type DynamicColorSeed,
 } from "./dynamic-color"
@@ -55,6 +57,7 @@ import {
   type AppearanceStoreState,
   type BackgroundStyle,
   type CardStyle,
+  type DynamicColorSource,
 } from "./store"
 
 export {
@@ -76,7 +79,9 @@ export {
   isRenderableBackgroundUrl,
   MAX_SIDEBAR_WIDTH,
   MIN_SIDEBAR_WIDTH,
+  normalizeHexColor,
   PAGE_TRANSITION_STYLE,
+  parseHexToDynamicColorSeed,
   resolveActivePageForLocation,
   resolveActiveScopedNavId,
   resolvePageOutletTransitionMode,
@@ -88,6 +93,7 @@ export {
   type BackgroundStyle,
   type CardStyle,
   type DynamicColorSeed,
+  type DynamicColorSource,
   type ResolvedShellChrome,
   type ShellMobileTab,
   type ShellSidebarGroup,

@@ -804,7 +804,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                 type="button"
                 size="lg"
                 onClick={() => setStep("agreement")}
-                className="group h-12 w-full rounded-xl bg-foreground text-background transition-all duration-200 hover:bg-foreground/90 active:scale-[0.985]"
+                className="group h-12 w-full rounded-xl bg-primary text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[0.985]"
               >
                 <span className="tracking-wide">{t("getStarted")}</span>
                 <ArrowRight
@@ -831,7 +831,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                 aria-hidden="true"
               >
                 <div
-                  className="h-full rounded-full bg-foreground transition-[width] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="h-full rounded-full bg-primary transition-[width] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -917,7 +917,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                 <Button
                   type="button"
                   onClick={acceptTermsAndContinue}
-                  className="group mt-7 h-11 w-full rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
+                  className="group mt-7 h-11 w-full rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.985]"
                 >
                   <span>{t("agreeAndContinue")}</span>
                   <ArrowRight
@@ -977,7 +977,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                     type="button"
                     data-onboarding-market-enable=""
                     onClick={() => chooseMarketAndContinue(true)}
-                    className="group h-11 w-full rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
+                    className="group h-11 w-full rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.985]"
                   >
                     <span>{t("enableMarket")}</span>
                     <ArrowRight
@@ -1016,7 +1016,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                         className={cn(
                           "group relative flex h-14 w-full items-center justify-between rounded-xl border px-4 text-left transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985] disabled:opacity-50",
                           isSelected
-                            ? "border-foreground bg-foreground text-background"
+                            ? "border-primary bg-primary text-primary-foreground"
                             : "border-border hover:border-foreground/40 hover:bg-muted/50"
                         )}
                         aria-pressed={isSelected}
@@ -1025,7 +1025,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                           <span
                             className={cn(
                               "font-mono text-[11px] tabular-nums",
-                              isSelected ? "text-background/70" : "text-muted-foreground"
+                              isSelected ? "text-primary-foreground/75" : "text-muted-foreground"
                             )}
                           >
                             {String(index + 1).padStart(2, "0")}
@@ -1040,7 +1040,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                               variant="secondary"
                               className={cn(
                                 "text-[10px]",
-                                isSelected && "bg-background/20 text-background"
+                                isSelected && "bg-primary-foreground/20 text-primary-foreground"
                               )}
                             >
                               {t("online")}
@@ -1113,7 +1113,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                 <p className="mt-5 text-xs text-muted-foreground">{t("schoolLocked")}</p>
 
                 <Button
-                  className="mt-2.5 h-11 w-full rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
+                  className="mt-2.5 h-11 w-full rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.985]"
                   disabled={installing || exiting || !activeSchoolId}
                   onClick={() => void selectSchoolAndContinue()}
                 >
@@ -1188,7 +1188,7 @@ export const OnboardingWizard: SlotComponent<OnboardingWizardProps> = (props) =>
                     {t("skip")}
                   </Button>
                   <Button
-                    className="group h-11 flex-1 rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
+                    className="group h-11 flex-1 rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.985]"
                     disabled={exiting}
                     onClick={finish}
                   >

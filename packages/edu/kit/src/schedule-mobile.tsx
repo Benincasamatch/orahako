@@ -663,7 +663,7 @@ const WeekGrid = memo(function WeekGrid({
             className={cn(
               "relative flex flex-col items-center justify-center border-b border-border/50 text-[10px] font-medium",
               compact ? "gap-0.5 py-1" : "gap-1 py-1.5",
-              isToday ? "bg-foreground/[0.025] text-foreground" : "text-muted-foreground"
+              isToday ? "bg-primary/[0.05] text-primary" : "text-muted-foreground"
             )}
           >
             <ScheduleDayLabel day={d} weekdayShort={labels.weekdayShort} />
@@ -671,7 +671,7 @@ const WeekGrid = memo(function WeekGrid({
               <span
                 className={cn(
                   "rounded-full px-1.5 py-px text-[9px] tabular-nums",
-                  isToday ? "bg-foreground font-semibold text-background" : "opacity-70"
+                  isToday ? "bg-primary font-semibold text-primary-foreground" : "opacity-70"
                 )}
               >
                 {weekDates[d - 1]}
@@ -753,7 +753,7 @@ const WeekGrid = memo(function WeekGrid({
               className={cn(
                 row < totalRows && "border-b border-b-border/40",
                 d < 7 && "border-r border-r-border/25",
-                isCurrentWeek && d === currentWeekday && "bg-foreground/[0.025]",
+                isCurrentWeek && d === currentWeekday && "bg-primary/[0.04]",
                 onEmptyCellPress && !editor.editing && "cursor-pointer active:bg-accent/40"
               )}
               style={{ gridRow: row, gridColumn: d + 1 }}

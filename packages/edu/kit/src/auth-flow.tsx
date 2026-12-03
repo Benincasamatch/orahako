@@ -150,7 +150,7 @@ export interface AuthCredentialFieldsProps {
 const focusLine = (
   <span
     aria-hidden="true"
-    className="pointer-events-none absolute right-0 -bottom-px left-0 h-[1.5px] origin-left scale-x-0 bg-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:scale-x-100"
+    className="pointer-events-none absolute right-0 -bottom-px left-0 h-[1.5px] origin-left scale-x-0 bg-primary transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:scale-x-100"
   />
 )
 
@@ -284,7 +284,7 @@ export function AuthSubmitButton({ t, loading, disabled, countdown = 0 }: AuthSu
     <Button
       type="submit"
       disabled={disabled || loading || countdown > 0}
-      className="group h-12 w-full rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
+      className="group h-12 w-full rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.985]"
     >
       {loading && <Spinner data-icon="inline-start" />}
       <span>
@@ -479,7 +479,7 @@ export function VerificationCodeForm({
       <Button
         type="submit"
         disabled={!code || submitDisabled || submitting}
-        className="group h-12 w-full rounded-xl bg-foreground text-background transition-all hover:bg-foreground/90 active:scale-[0.985]"
+        className="group h-12 w-full rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.985]"
       >
         {submitting && <Spinner data-icon="inline-start" />}
         <span>{submitting ? t("login.mfaVerifying") : t("login.mfaVerify")}</span>
@@ -727,7 +727,7 @@ export function MfaFlow({
                 className={cn(
                   "h-9 rounded-lg text-xs font-medium transition-colors",
                   active
-                    ? "bg-foreground text-background"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                 )}
               >
@@ -744,7 +744,7 @@ export function MfaFlow({
             <Button
               type="button"
               onClick={() => void handleWechatOpen()}
-              className="h-11 w-full rounded-xl bg-foreground text-background hover:bg-foreground/90"
+              className="h-11 w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {t("login.mfaWechatOpen")}
             </Button>

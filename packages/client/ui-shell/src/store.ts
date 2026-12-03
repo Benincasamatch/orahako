@@ -1,8 +1,13 @@
 import { defineStore, type PullRefreshIndicatorMode } from "@orahako/sdk"
-import { normalizeDynamicColorPalette, type DynamicColorSeed } from "./dynamic-color"
+import {
+  normalizeDynamicColorPalette,
+  normalizeHexColor,
+  type DynamicColorSeed,
+} from "./dynamic-color"
 
 export type CardStyle = "solid" | "translucent" | "glass"
 export type BackgroundStyle = "overlay" | "blur-overlay"
+export type DynamicColorSource = "background" | "custom"
 
 export const DEFAULT_SIDEBAR_WIDTH = 288
 export const MIN_SIDEBAR_WIDTH = 208
@@ -16,6 +21,8 @@ export interface AppearanceStoreState {
   readonly cardStyle: CardStyle
   readonly cardOpacity: number
   readonly dynamicColorEnabled: boolean
+  readonly dynamicColorSource: DynamicColorSource
+  readonly customDynamicColor: string
   readonly backgroundPalette: readonly DynamicColorSeed[]
   readonly backgroundSeedIndex: number
   readonly sidebarWidth: number
@@ -65,6 +72,8 @@ const initialAppearanceState = (): AppearanceStoreState => ({
   cardStyle: "solid",
   cardOpacity: 100,
   dynamicColorEnabled: false,
+  dynamicColorSource: "background",
+  customDynamicColor: "",
   backgroundPalette: [],
   backgroundSeedIndex: 0,
   sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
@@ -77,33 +86,7 @@ export const appearanceStore = defineStore({
   persist: {
     key: "appearance",
     mode: "local",
-    version: 2,
-    migrate(persisted): AppearanceStoreState {
-      const defaults = initialAppearanceState()
-      const previous =
-        typeof persisted === "object" && persisted !== null && !Array.isArray(persisted)
-          ? (persisted as Partial<AppearanceStoreState>)
-          : undefined
-      const palette = Array.isArray(previous?.backgroundPalette)
-        ? normalizeDynamicColorPalette(previous.backgroundPalette)
-        : defaults.backgroundPalette
-      const rawIndex =
-        typeof previous?.backgroundSeedIndex === "number" &&
-        Number.isFinite(previous.backgroundSeedIndex)
-          ? Math.round(previous.backgroundSeedIndex)
-          : defaults.backgroundSeedIndex
-      return {
-        ...defaults,
-        ...previous,
-        dynamicColorEnabled:
-          typeof previous?.dynamicColorEnabled === "boolean"
-            ? previous.dynamicColorEnabled
-            : defaults.dynamicColorEnabled,
-        backgroundPalette: palette,
-        backgroundSeedIndex:
-          palette.length === 0 ? 0 : Math.min(palette.length - 1, Math.max(0, rawIndex)),
-      }
-    },
+    version: 1,
   },
   actions: {
     setBackgroundImage(ctx, backgroundImage: string) {
@@ -136,6 +119,16 @@ export const appearanceStore = defineStore({
         prev.dynamicColorEnabled === dynamicColorEnabled ? prev : { ...prev, dynamicColorEnabled }
       )
     },
+    setCustomDynamicColor(ctx, color: string) {
+      const normalized = normalizeHexColor(color)
+      if (!normalized) return
+      ctx.set((prev) => ({
+        ...prev,
+        customDynamicColor: normalized,
+        dynamicColorSource: "custom",
+        dynamicColorEnabled: true,
+      }))
+    },
     setBackgroundPalette(ctx, palette: readonly DynamicColorSeed[], seedIndex = 0) {
       const normalized = normalizeDynamicColorPalette(palette)
       const clampedIndex =
@@ -152,9 +145,9 @@ export const appearanceStore = defineStore({
       ctx.set((prev) => {
         if (prev.backgroundPalette.length === 0) return prev
         const clamped = Math.min(prev.backgroundPalette.length - 1, Math.max(0, Math.round(index)))
-        return prev.backgroundSeedIndex === clamped
+        return prev.backgroundSeedIndex === clamped && prev.dynamicColorSource === "background"
           ? prev
-          : { ...prev, backgroundSeedIndex: clamped }
+          : { ...prev, backgroundSeedIndex: clamped, dynamicColorSource: "background" }
       })
     },
     setSidebarWidth(ctx, width: number) {
@@ -179,6 +172,8 @@ export const appearanceStore = defineStore({
         cardStyle: "solid",
         cardOpacity: 100,
         dynamicColorEnabled: false,
+        dynamicColorSource: "background",
+        customDynamicColor: "",
         backgroundPalette: [],
         backgroundSeedIndex: 0,
       }))

@@ -49,7 +49,7 @@ function GroupedListIcon({ className, ...props }: React.ComponentProps<"span">) 
     <span
       data-slot="grouped-list-icon"
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-foreground/75",
+        "flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary/85 dark:bg-primary/14 dark:text-primary/90",
         className
       )}
       {...props}

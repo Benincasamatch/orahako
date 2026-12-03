@@ -40,6 +40,7 @@ import {
   formatDynamicSwatchColor,
   manifest,
   PAGE_TRANSITION_STYLE,
+  parseHexToDynamicColorSeed,
   resolvePageOutletTransitionMode,
   SHELL_PLUGIN_ID,
   srgbToOklch,
@@ -840,7 +841,8 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     expect(router.current.getSnapshot().href).toBe("/?plugin=orahako.shell&page=background")
     expect(dom.container.textContent).toContain("背景图设置")
     expect(dom.container.textContent).toContain("毛玻璃遮罩")
-    expect(dom.container.textContent).toContain("跟随背景动态配色")
+    expect(dom.container.textContent).toContain("动态配色")
+    expect(dom.container.findByAttr("data-dynamic-color-custom")).toBeDefined()
 
     await act(async () => {
       router.push({ route: "me" })
@@ -1242,10 +1244,13 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     const css = buildDynamicColorCss(palette[0])
     expect(css).toContain(":root {")
     expect(css).toContain(".dark {")
-    expect(css).toContain("--primary: oklch(0.48 ")
+    expect(css).toContain("--foreground: oklch(0.285 ")
+    expect(css).toContain("--primary: oklch(0.58 ")
     expect(css).toContain("--primary: oklch(0.78 ")
-    expect(css).toContain("--accent: oklch(0.935 ")
-    expect(css).toContain("--sidebar-primary: oklch(0.48 ")
+    expect(css).toContain("--secondary: oklch(0.94 ")
+    expect(css).toContain("--secondary-foreground: oklch(0.45 ")
+    expect(css).toContain("--accent: oklch(0.93 ")
+    expect(css).toContain("--sidebar-primary: oklch(0.58 ")
     expect(css).not.toContain("--destructive")
 
     // Store actions default off, clamp indices, and clear palette when background is removed/reset
@@ -1275,15 +1280,28 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     store.actions.setDynamicColorEnabled(true)
     store.actions.setBackgroundSeedIndex(1)
     expect(store.source.getSnapshot().dynamicColorEnabled).toBe(true)
+    expect(store.source.getSnapshot().dynamicColorSource).toBe("background")
     expect(store.source.getSnapshot().backgroundSeedIndex).toBe(1)
+
+    const customSeed = parseHexToDynamicColorSeed("#EC4899")
+    expect(customSeed).not.toBeNull()
+    store.actions.setCustomDynamicColor("#EC4899")
+    expect(store.source.getSnapshot().customDynamicColor).toBe("#ec4899")
+    expect(store.source.getSnapshot().dynamicColorSource).toBe("custom")
+    expect(store.source.getSnapshot().dynamicColorEnabled).toBe(true)
 
     store.actions.setBackgroundImage("")
     expect(store.source.getSnapshot().backgroundPalette).toEqual([])
     expect(store.source.getSnapshot().backgroundSeedIndex).toBe(0)
+    // Removing background preserves custom dynamic color selection
+    expect(store.source.getSnapshot().customDynamicColor).toBe("#ec4899")
+    expect(store.source.getSnapshot().dynamicColorSource).toBe("custom")
 
     store.actions.setBackgroundPalette(palette, 0)
     store.actions.resetBackground()
     expect(store.source.getSnapshot().dynamicColorEnabled).toBe(false)
+    expect(store.source.getSnapshot().dynamicColorSource).toBe("background")
+    expect(store.source.getSnapshot().customDynamicColor).toBe("")
     expect(store.source.getSnapshot().backgroundPalette).toEqual([])
     store.dispose()
 
@@ -1328,6 +1346,8 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
       backgroundImage: "data:image/png;base64,OLD",
       cardStyle: "glass",
       dynamicColorEnabled: false,
+      dynamicColorSource: "background",
+      customDynamicColor: "",
       backgroundPalette: [],
       backgroundSeedIndex: 0,
     })

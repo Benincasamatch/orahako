@@ -639,7 +639,7 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
                     aria-hidden="true"
                     className={cn(
                       "w-1 shrink-0 self-stretch rounded-full",
-                      isCurrent ? "bg-primary" : isPast ? "bg-border/70" : "bg-foreground/20"
+                      isCurrent ? "bg-primary" : isPast ? "bg-border/70" : "bg-primary/30"
                     )}
                   />
                   {range && (
@@ -699,7 +699,7 @@ export const TodayCoursesWidget: SlotComponent<TodayCoursesWidgetProps> = (props
                   aria-hidden="true"
                   className={cn(
                     "w-1 shrink-0 self-stretch rounded-full",
-                    isCurrent ? "bg-primary" : isPast ? "bg-border/70" : "bg-foreground/20"
+                    isCurrent ? "bg-primary" : isPast ? "bg-border/70" : "bg-primary/30"
                   )}
                 />
                 {range && (

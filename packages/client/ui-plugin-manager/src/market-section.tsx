@@ -149,7 +149,9 @@ export function PluginIcon({
   const [failedSrc, setFailedSrc] = useState<string | undefined>()
   const FallbackIcon = CATEGORY_ICONS[category]
   const tone =
-    category === "system" ? "bg-muted/70 text-muted-foreground" : "bg-muted text-foreground/75"
+    category === "system"
+      ? "bg-muted/70 text-muted-foreground"
+      : "bg-primary/10 text-primary/85 dark:bg-primary/14 dark:text-primary/90"
   const boxSize =
     size === "sm"
       ? "size-8 rounded-lg"
@@ -503,7 +505,7 @@ export function MarketSection(props: MarketSectionProps) {
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary/85 dark:bg-primary/14 dark:text-primary/90"
                       >
                         <Layers className="size-4.5" />
                       </span>

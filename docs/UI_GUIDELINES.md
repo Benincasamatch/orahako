@@ -16,6 +16,13 @@
 - **复杂画布上的浮层**：悬浮在地图、图片等复杂背景之上的控件，优先用柔和磨砂面 + 极弱阴影（如 `bg-card/85 backdrop-blur-md shadow-sm`），避免生硬的实色白描边。
 - **分组与分割线**：设置项、信息列表、评论区优先用 `GroupedList`（仿 iOS 图标后缩进断线），避免手写通栏实线分割。
 - **克制与光学对齐**：去掉无信息增量的装饰文案、重复标题与多余图标；视觉重心与数学对齐冲突时优先光学对齐。
+- **主题色与动态取色语义分工（避免把 `foreground` 与 `primary` 混用）**：
+  - 默认黑白主题下 `--foreground` 与 `--primary` 视觉相近，但开启彩色主题或自定义背景图动态取色后会明显分化，因此必须按视觉角色严格区分：
+    1. **主操作 / 强激活 / 唯一焦点 → `bg-primary text-primary-foreground`**（主按钮、`Switch` 开启、`Slider` 进度条、`FilterChips` 选中、日程“今天”徽章、步骤进度条等）；禁止用 `bg-foreground text-background` 充当主操作或选中态。
+    2. **轻激活 / 带底盒的图标容器 → `bg-primary/10 text-primary/85 dark:bg-primary/14 dark:text-primary/90`**（选中胶囊用 `bg-primary/12 text-primary dark:bg-primary/18`，适用于底栏选中胶囊、`GroupedListIcon`、`EmptyMedia(icon)`、插件市场默认图标、二级选中标签等）；禁止在带底色的图标容器内使用 `bg-muted text-foreground`（彩色主题下会产生“彩底死黑图标”）。
+    3. **正文 / 副文案 / 无底盒辅助图标 → `text-foreground`、`text-muted-foreground`**（标题正文、列表右箭头、待机小图标等），不随意染成 `text-primary` 抢焦点。
+    4. **必须与 `primary` 拉开对比的叠层 → 才使用 `bg-foreground`**（`Tooltip` 浮层、叠加在 `bg-primary` 进度条之上的指针圆点或均分刻度线）。
+  - 优先通过 `@orahako/ui-primitives` 统一承载选中态与图标容器（`Switch`、`Slider`、`Tabs`、`Toggle`、`FilterChips`、`GroupedListIcon`、`EmptyMedia`），减少各插件手写。
 
 ---
 
@@ -81,7 +88,7 @@
 
 ## 7. 交付前自检
 
-1. 常规表面均用语义 Token，无意外“卡片套卡片”。
+1. 常规表面均用语义 Token，无意外“卡片套卡片”；主操作/选中态/带底盒图标容器均按 `primary` 语义分工，无误用 `bg-foreground` 或 `bg-muted text-foreground`。
 2. 全屏层与底部浮层已适配 `--safe-area-inset-*` 与 `--mobile-bottom-nav-height`。
 3. 移动端与桌面端均无溢出、挤压、裁切或异常滚动条。
 4. 下拉用 `ResponsiveSelect`、表单/详情弹层用 `ResponsiveModal`（安全/权限类二元确认可用 `Dialog`）、模式切换高度稳定、`ring` 未被裁切。

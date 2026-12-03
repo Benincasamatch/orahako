@@ -918,7 +918,7 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
           className={cn(
             "h-9 rounded-lg px-2 text-xs font-medium transition-all disabled:opacity-50",
             loginMethod === WEB_LOGIN_METHOD
-              ? "bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.06)] dark:bg-foreground/14 dark:shadow-none"
+              ? "bg-card text-primary shadow-[0_1px_2px_oklch(0_0_0/0.06)] dark:bg-primary/16 dark:shadow-none"
               : "bg-transparent text-muted-foreground hover:text-foreground"
           )}
         >
@@ -966,7 +966,7 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
                 </div>
                 <div className="h-px w-full bg-border" aria-hidden="true">
                   {step === "mfa" && (
-                    <div className="h-full w-full bg-foreground transition-all duration-300" />
+                    <div className="h-full w-full bg-primary transition-all duration-300" />
                   )}
                 </div>
               </div>
@@ -1002,7 +1002,7 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
                       {schoolDisplayName && (
                         <p className="mb-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
                           <span
-                            className="inline-block size-1.5 rounded-full bg-foreground"
+                            className="inline-block size-1.5 rounded-full bg-primary"
                             aria-hidden="true"
                           />
                           <span>{schoolDisplayName}</span>
