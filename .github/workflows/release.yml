@@ -180,7 +180,7 @@ jobs:
             console.error('R2_BUCKET is required when not embedded in R2_ENDPOINT');
             process.exit(1);
           }
-          process.stdout.write(`${url.origin} ${bucket}`);
+          console.log(`${url.origin} ${bucket}`);
           NODE
           )
 
@@ -303,7 +303,7 @@ jobs:
             console.error('R2_BUCKET is required when not embedded in R2_ENDPOINT');
             process.exit(1);
           }
-          process.stdout.write(`${url.origin} ${bucket}`);
+          console.log(`${url.origin} ${bucket}`);
           NODE
           )
 
