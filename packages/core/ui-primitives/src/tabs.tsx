@@ -111,10 +111,6 @@ function Tabs({
       gestureRef.current = null
       return
     }
-    if (hasHorizontalScrollableAncestor(event.target, rootRef.current)) {
-      gestureRef.current = null
-      return
-    }
     const values = getTabValues()
     if (values.length < 2) return
     const touch = event.touches[0]
@@ -130,6 +126,7 @@ function Tabs({
       startTime: Date.now(),
       dx: 0,
       dragging: false,
+      target: event.target,
     }
   }
 
@@ -146,6 +143,11 @@ function Tabs({
     if (!g.dragging) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
       if (Math.abs(dy) >= Math.abs(dx)) {
+        gestureRef.current = null
+        gestureTabsRef.current = null
+        return
+      }
+      if (hasHorizontalScrollableAncestor(g.target, rootRef.current)) {
         gestureRef.current = null
         gestureTabsRef.current = null
         return
@@ -305,6 +307,7 @@ interface SwipeGestureState {
   startTime: number
   dx: number
   dragging: boolean
+  target: EventTarget | null
 }
 
 function hasHorizontalScrollableAncestor(
@@ -357,11 +360,19 @@ function SwipeableTabsPanels<T extends string = string>({
   const settleToOrigin = React.useCallback((animate: boolean) => {
     const el = contentRef.current
     if (!el) return
-    el.style.transition = animate
-      ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)"
-      : "none"
+    const alreadyAtOrigin =
+      el.style.transform === "" ||
+      el.style.transform === "translate3d(0px, 0px, 0px)" ||
+      el.style.transform === "translate3d(0, 0, 0)"
+    el.style.transition =
+      animate && !alreadyAtOrigin
+        ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)"
+        : "none"
     el.style.transform = "translate3d(0, 0, 0)"
     el.style.opacity = "1"
+    if (!animate || alreadyAtOrigin) {
+      el.style.willChange = ""
+    }
   }, [])
 
   React.useLayoutEffect(() => {
@@ -373,6 +384,7 @@ function SwipeableTabsPanels<T extends string = string>({
       settleToOrigin(false)
       return
     }
+    el.style.willChange = "transform"
     el.style.transition = "none"
     el.style.transform = `translate3d(${dir * 28}px, 0, 0)`
     el.style.opacity = "0.75"
@@ -391,10 +403,6 @@ function SwipeableTabsPanels<T extends string = string>({
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     props.onTouchStart?.(event)
     if (disabled || values.length < 2 || activeIndex < 0) return
-    if (hasHorizontalScrollableAncestor(event.target, containerRef.current)) {
-      gestureRef.current = null
-      return
-    }
     const touch = event.touches[0]
     if (!touch) return
     gestureRef.current = {
@@ -403,6 +411,7 @@ function SwipeableTabsPanels<T extends string = string>({
       startTime: Date.now(),
       dx: 0,
       dragging: false,
+      target: event.target,
     }
   }
 
@@ -422,7 +431,12 @@ function SwipeableTabsPanels<T extends string = string>({
         gestureRef.current = null
         return
       }
+      if (hasHorizontalScrollableAncestor(g.target, containerRef.current)) {
+        gestureRef.current = null
+        return
+      }
       g.dragging = true
+      el.style.willChange = "transform"
       el.style.transition = "none"
     }
 
@@ -459,8 +473,11 @@ function SwipeableTabsPanels<T extends string = string>({
 
   const handleTouchCancel = (event: React.TouchEvent<HTMLDivElement>) => {
     props.onTouchCancel?.(event)
+    const wasDragging = gestureRef.current?.dragging === true
     gestureRef.current = null
-    settleToOrigin(true)
+    if (wasDragging) {
+      settleToOrigin(true)
+    }
   }
 
   const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -486,7 +503,15 @@ function SwipeableTabsPanels<T extends string = string>({
       onTouchCancel={handleTouchCancel}
       onClickCapture={handleClickCapture}
     >
-      <div ref={contentRef} className="min-w-0 will-change-transform">
+      <div
+        ref={contentRef}
+        className="min-w-0"
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && event.propertyName === "transform") {
+            event.currentTarget.style.willChange = ""
+          }
+        }}
+      >
         {children}
       </div>
     </div>

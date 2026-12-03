@@ -281,42 +281,55 @@ function BackgroundLayer({
     }
   }, [])
 
-  const backgroundStyleObj = useMemo<CSSProperties | undefined>(
+  const containerStyle = useMemo<CSSProperties | undefined>(
+    () => (lockedHeight !== null ? { height: `${lockedHeight}px` } : undefined),
+    [lockedHeight]
+  )
+
+  const imageStyle = useMemo<CSSProperties | undefined>(
     () =>
       backgroundUrl
         ? {
             backgroundImage: `url(${backgroundUrl})`,
             backgroundSize: "cover",
             backgroundPosition: "center",
-            ...(lockedHeight !== null ? { height: `${lockedHeight}px` } : {}),
+            ...(backgroundStyle === "blur-overlay"
+              ? {
+                  filter: `blur(${blurAmount}px)`,
+                  inset: `${-blurAmount * 2}px`,
+                }
+              : {}),
           }
         : undefined,
-    [backgroundUrl, lockedHeight]
+    [backgroundUrl, backgroundStyle, blurAmount]
+  )
+
+  const overlayStyle = useMemo<CSSProperties>(
+    () => ({
+      backgroundColor: `color-mix(in oklch, var(--background) ${overlayOpacity}%, transparent)`,
+    }),
+    [overlayOpacity]
+  )
+
+  const cardCss = useMemo(
+    () =>
+      buildCardStyleCss(cardStyle, cardOpacity, {
+        skipBackdropBlur: backgroundStyle === "blur-overlay",
+      }),
+    [cardStyle, cardOpacity, backgroundStyle]
   )
 
   if (!backgroundUrl) return null
-
-  const cardCss = buildCardStyleCss(cardStyle, cardOpacity)
-  const blurPx = `${blurAmount}px`
-  const overlayStyle: CSSProperties =
-    backgroundStyle === "blur-overlay"
-      ? {
-          backgroundColor: `color-mix(in oklch, var(--background) ${overlayOpacity}%, transparent)`,
-          backdropFilter: `blur(${blurPx})`,
-          WebkitBackdropFilter: `blur(${blurPx})`,
-        }
-      : {
-          backgroundColor: `color-mix(in oklch, var(--background) ${overlayOpacity}%, transparent)`,
-        }
 
   return (
     <>
       <div
         aria-hidden="true"
         data-shell-background=""
-        className="fixed inset-x-0 top-0 -z-10 h-lvh min-h-full"
-        style={backgroundStyleObj}
+        className="fixed inset-x-0 top-0 -z-10 h-lvh min-h-full overflow-hidden"
+        style={containerStyle}
       >
+        <div className="absolute inset-0" style={imageStyle} />
         <div className="absolute inset-0" style={overlayStyle} />
       </div>
       {cardCss && <style data-shell-card-style={cardStyle}>{cardCss}</style>}
@@ -338,41 +351,34 @@ function ProgressiveScrim({
   readonly containerRef?: Ref<HTMLDivElement>
 }) {
   const gradDir = direction === "top" ? "to bottom" : "to top"
-  const tintTop = hasBackground ? "48%" : "68%"
-  const tintMid = hasBackground ? "30%" : "46%"
 
-  const layer1Style = useMemo<CSSProperties>(
-    () => ({
-      opacity: "var(--scrim-opacity, 1)",
-      backdropFilter: "blur(4px)",
-      WebkitBackdropFilter: "blur(4px)",
-      maskImage: `linear-gradient(${gradDir}, black 0%, black 60%, transparent 100%)`,
-      WebkitMaskImage: `linear-gradient(${gradDir}, black 0%, black 60%, transparent 100%)`,
-    }),
-    [gradDir]
+  const gradientStyle = useMemo<CSSProperties>(
+    () =>
+      hasBackground
+        ? {
+            opacity: "var(--scrim-opacity, 1)",
+            backgroundImage: `linear-gradient(${gradDir}, color-mix(in oklch, var(--background) 56%, transparent) 0%, color-mix(in oklch, var(--background) 32%, transparent) 55%, transparent 100%)`,
+          }
+        : {
+            opacity: "var(--scrim-opacity, 1)",
+            backgroundImage: `linear-gradient(${gradDir}, color-mix(in oklch, var(--background) 96%, transparent) 0%, color-mix(in oklch, var(--background) 88%, transparent) 44%, color-mix(in oklch, var(--background) 52%, transparent) 74%, transparent 100%)`,
+          },
+    [gradDir, hasBackground]
   )
 
-  const layer2Style = useMemo<CSSProperties>(
-    () => ({
-      opacity: "var(--scrim-opacity, 1)",
-      backdropFilter: "blur(12px)",
-      WebkitBackdropFilter: "blur(12px)",
-      maskImage: `linear-gradient(${gradDir}, black 0%, black 42%, transparent 86%)`,
-      WebkitMaskImage: `linear-gradient(${gradDir}, black 0%, black 42%, transparent 86%)`,
-    }),
-    [gradDir]
-  )
-
-  const layer3Style = useMemo<CSSProperties>(
-    () => ({
-      opacity: "var(--scrim-opacity, 1)",
-      backgroundImage: `linear-gradient(${gradDir}, color-mix(in oklch, var(--background) ${tintTop}, transparent) 0%, color-mix(in oklch, var(--background) ${tintMid}, transparent) 55%, transparent 100%)`,
-      backdropFilter: "blur(24px) saturate(1.2)",
-      WebkitBackdropFilter: "blur(24px) saturate(1.2)",
-      maskImage: `linear-gradient(${gradDir}, black 0%, black 30%, transparent 74%)`,
-      WebkitMaskImage: `linear-gradient(${gradDir}, black 0%, black 30%, transparent 74%)`,
-    }),
-    [gradDir, tintMid, tintTop]
+  const blurLayerStyle = useMemo<CSSProperties | undefined>(
+    () =>
+      hasBackground
+        ? {
+            opacity: "var(--scrim-opacity, 1)",
+            transform: "translateZ(0)",
+            backdropFilter: "blur(16px) saturate(1.2)",
+            WebkitBackdropFilter: "blur(16px) saturate(1.2)",
+            maskImage: `linear-gradient(${gradDir}, black 0%, black 48%, rgba(0, 0, 0, 0.4) 76%, transparent 100%)`,
+            WebkitMaskImage: `linear-gradient(${gradDir}, black 0%, black 48%, rgba(0, 0, 0, 0.4) 76%, transparent 100%)`,
+          }
+        : undefined,
+    [gradDir, hasBackground]
   )
 
   return (
@@ -384,9 +390,8 @@ function ProgressiveScrim({
         : { "data-shell-bottom-scrim": "" })}
       className={cn("pointer-events-none absolute -z-10", className)}
     >
-      <div className="absolute inset-0" style={layer1Style} />
-      <div className="absolute inset-0" style={layer2Style} />
-      <div className="absolute inset-0" style={layer3Style} />
+      {blurLayerStyle && <div className="absolute inset-0" style={blurLayerStyle} />}
+      <div className="absolute inset-0" style={gradientStyle} />
     </div>
   )
 }
@@ -535,9 +540,9 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   }, [locale, location, navRevision, resolveChrome, startupPage, uiSnapshot])
 
   const mainRef = useRef<HTMLElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
   const headerScrimRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const [mobileScrolled, setMobileScrolled] = useState(false)
   const [titleDissolve, setTitleDissolve] = useState<{
     readonly current: string
     readonly previous: string | null
@@ -570,14 +575,24 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     !chrome.fullscreen &&
     !chrome.showBack &&
     chrome.activePage?.mobileHeader !== "compact"
-  const isCompactMobileTitle = !useLargeMobileTitle || mobileScrolled
 
   useEffect(() => {
-    const el = titleRef.current
-    if (!el || typeof el.offsetWidth !== "number") return
-    const trim = isCompactMobileTitle ? -Math.round(el.offsetWidth * 0.385) : 0
-    el.style.setProperty("--title-scale-trim", `${trim}px`)
-  }, [chrome.pageTitle, isCompactMobileTitle])
+    const titleEl = titleRef.current
+    if (!titleEl || typeof titleEl.offsetWidth !== "number") return
+    let lastTrim = ""
+    const syncTrim = () => {
+      const nextTrim = `${-Math.round(titleEl.offsetWidth * 0.385)}px`
+      if (nextTrim !== lastTrim) {
+        lastTrim = nextTrim
+        titleEl.style.setProperty("--title-scale-trim", nextTrim)
+      }
+    }
+    syncTrim()
+    if (typeof ResizeObserver !== "function") return
+    const observer = new ResizeObserver(syncTrim)
+    observer.observe(titleEl)
+    return () => observer.disconnect()
+  }, [chrome.pageTitle, locale])
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -586,7 +601,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     if (mainRef.current) {
       mainRef.current.scrollTop = 0
     }
-    setMobileScrolled(false)
+    headerRef.current?.removeAttribute("data-scrolled")
     if (headerScrimRef.current) {
       headerScrimRef.current.style.setProperty("--scrim-opacity", useLargeMobileTitle ? "0" : "1")
     }
@@ -602,6 +617,8 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
     type ScrollEdge = "top" | "middle" | "bottom"
     let lastEdge: ScrollEdge = "top"
     let lastEdgeHapticAt = 0
+    let lastScrolled: boolean | null = null
+    let lastScrimOpacity: string | null = null
 
     const docEl = typeof document !== "undefined" ? document.documentElement : null
     let cachedMaxScroll = docEl ? docEl.scrollHeight - window.innerHeight : 0
@@ -616,15 +633,22 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
 
     const syncScroll = () => {
       const y = window.scrollY
-      setMobileScrolled((prev) => {
-        const next = y > 24
-        return prev === next ? prev : next
-      })
+      const nextScrolled = useLargeMobileTitle && y > 24
+      if (nextScrolled !== lastScrolled) {
+        lastScrolled = nextScrolled
+        if (nextScrolled) {
+          headerRef.current?.setAttribute("data-scrolled", "true")
+        } else {
+          headerRef.current?.removeAttribute("data-scrolled")
+        }
+      }
+
       if (headerScrimRef.current) {
-        headerScrimRef.current.style.setProperty(
-          "--scrim-opacity",
-          useLargeMobileTitle ? String(Math.min(1, Math.max(0, y / 24))) : "1"
-        )
+        const nextOpacity = useLargeMobileTitle ? String(Math.min(1, Math.max(0, y / 24))) : "1"
+        if (nextOpacity !== lastScrimOpacity) {
+          lastScrimOpacity = nextOpacity
+          headerScrimRef.current.style.setProperty("--scrim-opacity", nextOpacity)
+        }
       }
 
       const maxScroll = cachedMaxScroll
@@ -726,9 +750,12 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   const sidebarFooterNode = renderSlot("shell.sidebar.footer")
   const overlayNode = renderSlot("shell.overlay")
 
-  const sidebarStyle: CSSCustomProperties = {
-    "--sidebar-width": `${sidebarWidth}px`,
-  }
+  const sidebarStyle = useMemo<CSSCustomProperties>(
+    () => ({
+      "--sidebar-width": `${sidebarWidth}px`,
+    }),
+    [sidebarWidth]
+  )
 
   const shellBody = (
     <SidebarProvider defaultOpen={defaultSidebarOpen} style={sidebarStyle}>
@@ -746,8 +773,8 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
             onCommitWidth={actions.setSidebarWidth}
           />
           <SidebarHeader>
-            <div className="flex items-center gap-2 px-2 py-3 transition-all duration-200 ease-linear group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-              <GraduationCap className="size-6 shrink-0 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]" />
+            <div className="flex items-center gap-2 px-2 py-3 transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+              <GraduationCap className="size-6 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]" />
               <span className="font-semibold group-data-[collapsible=icon]:hidden">{appName}</span>
             </div>
           </SidebarHeader>
@@ -766,7 +793,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                             asChild
                             isActive={item.isActive}
                             tooltip={item.title}
-                            className="py-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
+                            className="py-3 transition-[transform,colors,opacity] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-200 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
                           >
                             <a
                               href={item.href}
@@ -799,7 +826,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                             asChild
                             isActive={item.isActive}
                             tooltip={item.title}
-                            className="py-3 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
+                            className="py-3 transition-[transform,colors,opacity] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:translate-x-1 active:scale-[0.98] data-[active=true]:shadow-sm [&_svg]:transition-transform [&_svg]:duration-200 hover:[&_svg]:scale-110 data-[active=true]:[&_svg]:scale-110"
                           >
                             <a
                               href={item.href}
@@ -848,12 +875,13 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
         {/* One header tree for both breakpoints: fixed top bar on mobile, in-flow on desktop. */}
         {!hideChromeShell && (
           <header
+            ref={headerRef}
             data-shell-header=""
             data-mobile-header={useLargeMobileTitle ? "large" : "compact"}
             className={cn(
-              "fixed inset-x-0 top-0 z-30 flex w-full items-center justify-between gap-3 px-4",
+              "group/header fixed inset-x-0 top-0 z-30 flex w-full items-center justify-between gap-3 px-4",
               "transition-[height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-              !isCompactMobileTitle
+              useLargeMobileTitle
                 ? "h-[calc(3.75rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]"
                 : "h-[calc(3rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]",
               "pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))]",
@@ -906,8 +934,10 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                 <h1
                   ref={titleRef}
                   className={cn(
-                    "relative mr-[var(--title-scale-trim,0px)] min-w-0 origin-left text-[26px] leading-tight font-bold tracking-tight transition-[scale,margin-right] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:mr-0 md:scale-100 md:text-lg md:font-semibold md:tracking-normal",
-                    isCompactMobileTitle ? "scale-[0.615]" : "scale-100"
+                    "relative min-w-0 origin-left text-[26px] leading-tight font-bold tracking-tight transition-[scale,margin-right] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:mr-0 md:scale-100 md:text-lg md:font-semibold md:tracking-normal",
+                    useLargeMobileTitle
+                      ? "mr-0 scale-100 group-data-[scrolled=true]/header:mr-[var(--title-scale-trim,0px)] group-data-[scrolled=true]/header:scale-[0.615]"
+                      : "mr-[var(--title-scale-trim,0px)] scale-[0.615]"
                   )}
                 >
                   {titleDissolve.previous && (

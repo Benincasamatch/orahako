@@ -232,10 +232,22 @@ export function PullRefreshSurface({
       }
     }
 
+    let moveListenerAttached = false
+    const attachMoveListener = (): void => {
+      if (moveListenerAttached) return
+      moveListenerAttached = true
+      root.addEventListener("touchmove", handleMove, { passive: false })
+    }
+    const detachMoveListener = (): void => {
+      if (!moveListenerAttached) return
+      moveListenerAttached = false
+      root.removeEventListener("touchmove", handleMove)
+    }
+
     const handleStart = (event: TouchEvent): void => {
       if (refreshingRef.current || event.touches.length !== 1) return
-      if (hasScrolledAncestor(event.target)) return
       if (window.scrollY > 0) return
+      if (hasScrolledAncestor(event.target)) return
       const touch = event.touches[0]
       if (!touch) return
       measureOrigin()
@@ -245,19 +257,27 @@ export function PullRefreshSurface({
         startX: touch.clientX,
         startY: touch.clientY,
       }
+      attachMoveListener()
     }
 
     const handleMove = (event: TouchEvent): void => {
       const gesture = gestureRef.current
-      if (!gesture.tracking) return
+      if (!gesture.tracking) {
+        detachMoveListener()
+        return
+      }
       const touch = event.touches[0]
       if (!touch) return
       const deltaX = touch.clientX - gesture.startX
       const deltaY = touch.clientY - gesture.startY
 
       if (!gesture.pulling) {
-        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > START_THRESHOLD_PX) {
+        if (
+          deltaY < -START_THRESHOLD_PX ||
+          (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > START_THRESHOLD_PX)
+        ) {
           gesture.tracking = false
+          detachMoveListener()
           return
         }
         if (deltaY <= START_THRESHOLD_PX || Math.abs(deltaX) > Math.abs(deltaY)) return
@@ -285,6 +305,7 @@ export function PullRefreshSurface({
     }
 
     const handleEnd = (): void => {
+      detachMoveListener()
       const gesture = gestureRef.current
       if (!gesture.tracking) return
       const wasPulling = gesture.pulling
@@ -300,6 +321,7 @@ export function PullRefreshSurface({
     }
 
     const handleCancel = (): void => {
+      detachMoveListener()
       const gesture = gestureRef.current
       if (!gesture.tracking) return
       gesture.tracking = false
@@ -316,7 +338,6 @@ export function PullRefreshSurface({
 
     bubble.addEventListener("transitionend", handleTransitionEnd)
     root.addEventListener("touchstart", handleStart, { passive: true })
-    root.addEventListener("touchmove", handleMove, { passive: false })
     root.addEventListener("touchend", handleEnd, { passive: true })
     root.addEventListener("touchcancel", handleCancel, { passive: true })
     return () => {
@@ -327,7 +348,7 @@ export function PullRefreshSurface({
       window.removeEventListener("resize", measureOrigin)
       bubble.removeEventListener("transitionend", handleTransitionEnd)
       root.removeEventListener("touchstart", handleStart)
-      root.removeEventListener("touchmove", handleMove)
+      detachMoveListener()
       root.removeEventListener("touchend", handleEnd)
       root.removeEventListener("touchcancel", handleCancel)
     }

@@ -59,7 +59,11 @@ function buildScheduleBlockTranslucentCss(opacity: number): string {
   ).join("\n")
 }
 
-export function buildCardStyleCss(cardStyle: CardStyle, cardOpacity: number): string {
+export function buildCardStyleCss(
+  cardStyle: CardStyle,
+  cardOpacity: number,
+  options?: { readonly skipBackdropBlur?: boolean }
+): string {
   if (cardStyle === "translucent") {
     const scheduleOpacity = Math.max(MIN_SCHEDULE_BLOCK_OPACITY, cardOpacity)
     return [
@@ -69,11 +73,14 @@ export function buildCardStyleCss(cardStyle: CardStyle, cardOpacity: number): st
   }
   if (cardStyle === "glass") {
     const scheduleOpacity = Math.max(MIN_SCHEDULE_BLOCK_OPACITY, Math.min(cardOpacity, 86))
+    const blurRules = options?.skipBackdropBlur
+      ? ""
+      : `
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);`
     return [
       `.bg-card {
-      background-color: color-mix(in oklch, var(--card) ${Math.min(cardOpacity, 85)}%, transparent) !important;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background-color: color-mix(in oklch, var(--card) ${Math.min(cardOpacity, 85)}%, transparent) !important;${blurRules}
       border-color: color-mix(in oklch, var(--border) 60%, transparent) !important;
     }`,
       buildScheduleBlockTranslucentCss(scheduleOpacity),
