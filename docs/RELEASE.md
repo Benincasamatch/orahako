@@ -46,7 +46,9 @@
 5. 用 `gh release view` 确认 `dist.zip` 与 `app-release-*.apk` 已上传，且 `/api/version` 已同步最新通道元数据。
 6. 发布后修改 notes 时，重新运行 `release.yml` 以同步 `/api/version`；草稿阶段的编辑不会触发构建。
 
-GitHub Release 仅保存不可变构建产物（`dist.zip`、`app-release-*.apk`），OTA 更新清单由 EdgeOne `/api/version`（`STATS_KV` 按 `stable` / `beta` / `canary` 通道独立存储，写入由 `RELEASE_TOKEN` 鉴权）实时合成，与 `scripts/deploy-website.sh` 静态部署解耦。
+GitHub Release 始终保存不可变构建产物（`dist.zip`、`app-release-*.apk`）作为权威归档；当配置了与 `plugin-registry` 同名的 Cloudflare R2 凭证（`R2_ENDPOINT`、`R2_BUCKET`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，公开域名由 `vars.DISTRIBUTION_BASE_URL` 控制，默认 `https://orahako-cdn.uwen.me`）时，`release.yml` 会将产物同步上传至 `releases/<channel>/<tag>/`（不可变长缓存），并在 `/api/version` 切换完成后自动清理同通道更早的旧版本（每个通道保留最近 2 个 tag）；未配置 R2 凭证时自动回退至 GitHub Release 下载地址。
+
+OTA 更新清单由 EdgeOne `/api/version`（`STATS_KV` 按 `stable` / `beta` / `canary` 通道独立存储，写入由 `RELEASE_TOKEN` 鉴权）实时合成，与 `scripts/deploy-website.sh` 静态部署解耦。
 
 ## 产物校验和
 

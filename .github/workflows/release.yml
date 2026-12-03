@@ -1,11 +1,18 @@
 name: Release Artifacts
 
 # 维护者本地运行 scripts/release.sh 创建 GitHub Release 后，
-# 本 workflow 自动全量构建 dist.zip 与签名 APK 上传到该 Release（不可变产物），
+# 本 workflow 自动全量构建 dist.zip 与签名 APK 上传到该 Release（不可变归档）
+# 与 Cloudflare R2（CDN 加速分发，按通道保留最近 2 个 tag），
 # 并将对应通道元数据同步到 EdgeOne /api/version。
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and sync (e.g. v0.15.0-canary.8)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -14,7 +21,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     concurrency:
-      group: release-build-${{ github.event.release.tag_name }}
+      group: release-build-${{ github.event.release.tag_name || inputs.tag }}
       cancel-in-progress: false
 
     outputs:
@@ -24,9 +31,10 @@ jobs:
       apk_version_code: ${{ steps.versions.outputs.apk_version_code }}
       web_checksum: ${{ steps.checksums.outputs.web_checksum }}
       apk_checksum: ${{ steps.checksums.outputs.apk_checksum }}
+      r2_uploaded: ${{ steps.r2_upload.outputs.uploaded }}
 
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
       REPO: ${{ github.repository }}
       VERSION_API_URL: ${{ vars.VERSION_API_URL || 'https://orahako.welain.com/api/version' }}
 
@@ -34,7 +42,7 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -143,6 +151,58 @@ jobs:
           gh release upload "$TAG" --repo "$REPO" \
             dist.zip "app-release-${VERSION}.apk" --clobber
 
+      - name: Upload build assets to Cloudflare R2
+        id: r2_upload
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          if [[ -z "${R2_ENDPOINT:-}" || -z "${R2_ACCESS_KEY_ID:-}" || -z "${R2_SECRET_ACCESS_KEY:-}" ]]; then
+            echo "::notice::R2 secrets not configured; skipping R2 upload and falling back to GitHub Release URLs."
+            echo "uploaded=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          read -r ENDPOINT BUCKET < <(node - <<'NODE'
+          const raw = (process.env.R2_ENDPOINT || '').trim().replace(/\/+$/, '');
+          const url = new URL(raw);
+          const segments = url.pathname.split('/').filter(Boolean);
+          let bucket = (process.env.R2_BUCKET || '').trim();
+          if (!bucket && segments.length > 0) bucket = segments[0];
+          if (!bucket) {
+            console.error('R2_BUCKET is required when not embedded in R2_ENDPOINT');
+            process.exit(1);
+          }
+          process.stdout.write(`${url.origin} ${bucket}`);
+          NODE
+          )
+
+          export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+          PREFIX="releases/${CHANNEL}/${TAG}"
+
+          aws s3 cp dist.zip "s3://${BUCKET}/${PREFIX}/dist.zip" \
+            --endpoint-url "$ENDPOINT" \
+            --content-type "application/zip" \
+            --cache-control "public, max-age=31536000, immutable" \
+            --only-show-errors
+
+          aws s3 cp "app-release-${VERSION}.apk" "s3://${BUCKET}/${PREFIX}/app-release-${VERSION}.apk" \
+            --endpoint-url "$ENDPOINT" \
+            --content-type "application/vnd.android.package-archive" \
+            --cache-control "public, max-age=31536000, immutable" \
+            --only-show-errors
+
+          echo "Uploaded release assets to s3://${BUCKET}/${PREFIX}/"
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+
   sync-version:
     needs: build
     runs-on: ubuntu-latest
@@ -152,13 +212,15 @@ jobs:
       cancel-in-progress: false
 
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
       REPO: ${{ github.repository }}
       CHANNEL: ${{ needs.build.outputs.channel }}
       VERSION: ${{ needs.build.outputs.version }}
       APK_VERSION_CODE: ${{ needs.build.outputs.apk_version_code }}
       WEB_CHECKSUM: ${{ needs.build.outputs.web_checksum }}
       APK_CHECKSUM: ${{ needs.build.outputs.apk_checksum }}
+      R2_UPLOADED: ${{ needs.build.outputs.r2_uploaded }}
+      DISTRIBUTION_BASE_URL: ${{ vars.DISTRIBUTION_BASE_URL || 'https://orahako-cdn.uwen.me' }}
       VERSION_API_URL: ${{ vars.VERSION_API_URL || 'https://orahako.welain.com/api/version' }}
 
     steps:
@@ -171,8 +233,14 @@ jobs:
         run: |
           set -euo pipefail
           BODY=$(cat release-notes.txt)
-          DIST_URL="https://github.com/${REPO}/releases/download/${TAG}/dist.zip"
-          APK_URL="https://github.com/${REPO}/releases/download/${TAG}/app-release-${VERSION}.apk"
+          if [[ "${R2_UPLOADED}" == "true" ]]; then
+            BASE_URL="${DISTRIBUTION_BASE_URL%/}"
+            DIST_URL="${BASE_URL}/releases/${CHANNEL}/${TAG}/dist.zip"
+            APK_URL="${BASE_URL}/releases/${CHANNEL}/${TAG}/app-release-${VERSION}.apk"
+          else
+            DIST_URL="https://github.com/${REPO}/releases/download/${TAG}/dist.zip"
+            APK_URL="https://github.com/${REPO}/releases/download/${TAG}/app-release-${VERSION}.apk"
+          fi
 
           jq -n \
             --arg channel "$CHANNEL" \
@@ -211,3 +279,88 @@ jobs:
             -H "Authorization: Bearer ${RELEASE_TOKEN}" \
             --data-binary @channel-payload.json
           echo ""
+
+      - name: Prune older R2 release tags for channel
+        if: env.R2_UPLOADED == 'true'
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          read -r ENDPOINT BUCKET < <(node - <<'NODE'
+          const raw = (process.env.R2_ENDPOINT || '').trim().replace(/\/+$/, '');
+          const url = new URL(raw);
+          const segments = url.pathname.split('/').filter(Boolean);
+          let bucket = (process.env.R2_BUCKET || '').trim();
+          if (!bucket && segments.length > 0) bucket = segments[0];
+          if (!bucket) {
+            console.error('R2_BUCKET is required when not embedded in R2_ENDPOINT');
+            process.exit(1);
+          }
+          process.stdout.write(`${url.origin} ${bucket}`);
+          NODE
+          )
+
+          export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+          CHANNEL_PREFIX="releases/${CHANNEL}/"
+
+          OBJECTS_JSON=$(aws s3api list-objects-v2 \
+            --bucket "$BUCKET" \
+            --prefix "$CHANNEL_PREFIX" \
+            --endpoint-url "$ENDPOINT" \
+            --output json)
+
+          mapfile -t STALE_KEYS < <(
+            CHANNEL_PREFIX="$CHANNEL_PREFIX" CURRENT_TAG="$TAG" node -e '
+              const data = JSON.parse(require("fs").readFileSync(0, "utf8"));
+              const prefix = process.env.CHANNEL_PREFIX;
+              const currentTag = process.env.CURRENT_TAG;
+              const contents = Array.isArray(data.Contents) ? data.Contents : [];
+              const tagMap = new Map();
+              for (const item of contents) {
+                if (!item || typeof item.Key !== "string" || !item.Key.startsWith(prefix)) continue;
+                const rest = item.Key.slice(prefix.length);
+                const slash = rest.indexOf("/");
+                if (slash <= 0) continue;
+                const tag = rest.slice(0, slash);
+                const ts = Date.parse(item.LastModified || "") || 0;
+                const entry = tagMap.get(tag) || { latest: 0, keys: [] };
+                entry.latest = Math.max(entry.latest, ts);
+                entry.keys.push(item.Key);
+                tagMap.set(tag, entry);
+              }
+              const keep = new Set([currentTag]);
+              const others = [...tagMap.entries()]
+                .filter(([tag]) => tag !== currentTag)
+                .sort((a, b) => b[1].latest - a[1].latest);
+              for (const [tag] of others.slice(0, 1)) {
+                keep.add(tag);
+              }
+              for (const [tag, entry] of tagMap.entries()) {
+                if (keep.has(tag)) continue;
+                for (const key of entry.keys) {
+                  console.log(key);
+                }
+              }
+            ' <<< "$OBJECTS_JSON"
+          )
+
+          if [[ "${#STALE_KEYS[@]}" -eq 0 ]]; then
+            echo "No stale R2 objects to prune under ${CHANNEL_PREFIX}"
+            exit 0
+          fi
+
+          for key in "${STALE_KEYS[@]}"; do
+            echo "Pruning stale R2 object: ${key}"
+            aws s3api delete-object \
+              --bucket "$BUCKET" \
+              --key "$key" \
+              --endpoint-url "$ENDPOINT" >/dev/null
+          done
