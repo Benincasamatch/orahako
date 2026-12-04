@@ -724,6 +724,52 @@ describe("PluginRuntime waiting & lifecycle", () => {
     await runtime.dispose()
   })
 
+  it("disposes a cascaded consumer scope before its own first-value service notification", async () => {
+    const runtime = new PluginRuntime()
+    let applies = 0
+    let activeRegistrations = 0
+
+    const appearanceProvider = definePlugin({
+      manifest: makeManifest("example.cascading-appearance", {
+        kind: "runtime",
+        provides: ["appearance"],
+      }),
+      optionalInject: ["native"] as const,
+      apply(ctx) {
+        ctx.set("appearance", { nativeReady: Boolean(ctx.native) } as never)
+      },
+    })
+    const consumer = definePlugin({
+      manifest: makeManifest("example.cascading-shell", {
+        inject: ["native", "appearance"],
+      }),
+      inject: ["native", "appearance"] as const,
+      apply(ctx) {
+        applies += 1
+        activeRegistrations += 1
+        if (activeRegistrations > 1) {
+          throw new Error("Plugin UI contribution already registered: example.shell:default")
+        }
+        ctx.effect(() => () => {
+          activeRegistrations -= 1
+        })
+      },
+    })
+
+    runtime.register(appearanceProvider, "builtin")
+    runtime.register(consumer, "builtin")
+    await runtime.startAndWait(appearanceProvider.manifest.id)
+    const pending = runtime.startAndWait(consumer.manifest.id)
+    runtime.context.set("native", { platform: "android" } as never)
+    await pending
+
+    expect(applies).toBe(2)
+    expect(activeRegistrations).toBe(1)
+    expect(runtime.get(consumer.manifest.id)?.status).toBe("active")
+    expect(runtime.get(consumer.manifest.id)?.error).toBeUndefined()
+    await runtime.dispose()
+  })
+
   it("does not abort startAndWait when an optional service arrives while the consumer is waiting on required services", async () => {
     const runtime = new PluginRuntime()
     const releaseBase = Promise.withResolvers<void>()

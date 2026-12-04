@@ -304,13 +304,14 @@ export class PluginRuntime {
       if (meta.required) {
         plugin.restarting = true
         try {
-          // Tear down any active or in-flight attempt bound to the previous service instance.
-          if (prevValue !== undefined) {
-            plugin.attempt += 1
-            plugin.pendingCount = 0
-            this.abandonApplies(plugin, plugin.generation)
-            this.disposePluginScope(plugin)
-          }
+          // A service publication can cascade through another provider and
+          // start this consumer before its own turn in the observer loop.
+          // Always invalidate the old attempt, even when this event had no
+          // previous value; an earlier cascade may already have created a scope.
+          plugin.attempt += 1
+          plugin.pendingCount = 0
+          this.abandonApplies(plugin, plugin.generation)
+          this.disposePluginScope(plugin)
 
           if (this.hasMissingRequiredServices(plugin)) {
             plugin.status = "waiting"
