@@ -636,11 +636,16 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
     (
       method: string,
       credential: CredentialInput,
-      artifacts?: Readonly<Record<string, string>>
+      artifacts?: Readonly<Record<string, string>>,
+      remembered: RememberedCredentialEntry | null = null
     ): void => {
       if (loginMethod !== method || activeSchoolId !== credential.schoolId) return
       setMethodBusy(false)
-      props.setCredential(credential, null, artifacts)
+      props.setCredential(
+        credential,
+        props.canRemember && remembered ? remembered : null,
+        artifacts
+      )
       completeLoginWithTransition()
     },
     [activeSchoolId, completeLoginWithTransition, loginMethod, props]
@@ -655,10 +660,13 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
       disabled: loading || methodBusy || mfaSubmitting,
       tabId: loginMethodElementId(method, "tab"),
       panelId: loginMethodElementId(method, "panel"),
+      canRemember: props.canRemember,
+      rememberedCredential: rememberedForSchool ?? null,
       select: () => selectLoginMethod(method),
       setStage: (stage) => setStep(stage === "verification" ? "mfa" : "credentials"),
       setBusy: setMethodBusy,
-      complete: (credential, artifacts) => completeContributedLogin(method, credential, artifacts),
+      complete: (credential, artifacts, remembered) =>
+        completeContributedLogin(method, credential, artifacts, remembered),
     }),
     [
       activeSchoolId,
@@ -667,6 +675,8 @@ export const LoginPage: SlotComponent<LoginPageProps> = (props) => {
       loginMethod,
       methodBusy,
       mfaSubmitting,
+      props.canRemember,
+      rememberedForSchool,
       schoolDisplayName,
       selectLoginMethod,
     ]

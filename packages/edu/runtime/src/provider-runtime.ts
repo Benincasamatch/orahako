@@ -1,6 +1,8 @@
 import {
   ProviderError,
   ProviderErrorCode,
+  REMEMBERED_PASSWORD_ARTIFACT,
+  REMEMBERED_USERNAME_ARTIFACT,
   type ProviderRegistryService,
   type ProviderReloginOptions,
   type ProviderRuntimeService,
@@ -225,7 +227,26 @@ export class ProviderRuntime implements ProviderRuntimeService {
       const renewed = await this.registry.runReloginHandlers?.(schoolId, provider)
       if (renewed) {
         if (!isStillCurrent()) return false
+        const previousSnapshot = this.session.getSnapshot()
+        const rememberedUsername = previousSnapshot.artifacts[REMEMBERED_USERNAME_ARTIFACT]
+        const rememberedPassword = previousSnapshot.artifacts[REMEMBERED_PASSWORD_ARTIFACT]
         this.session.setCredential(renewed.credential)
+        if (
+          rememberedUsername &&
+          rememberedPassword &&
+          (!renewed.credential.username || rememberedUsername === renewed.credential.username)
+        ) {
+          this.session.setArtifact(
+            REMEMBERED_USERNAME_ARTIFACT,
+            rememberedUsername,
+            renewed.credential.schoolId
+          )
+          this.session.setArtifact(
+            REMEMBERED_PASSWORD_ARTIFACT,
+            rememberedPassword,
+            renewed.credential.schoolId
+          )
+        }
         if (renewed.artifacts) {
           for (const [key, value] of Object.entries(renewed.artifacts)) {
             this.session.setArtifact(key, value, renewed.credential.schoolId)

@@ -276,6 +276,7 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
   const hasMfa = config.features.hasMfa
 
   let initialized = false
+  let initializedCredential: string | null | undefined
   let pendingInit: { readonly generation: number; readonly promise: Promise<void> } | null = null
 
   const authSlice: AuthSlice = {
@@ -1131,17 +1132,27 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
       await runtime.lifecycle.warmupSession()
     },
     initialize(): Promise<void> {
-      if (initialized) return Promise.resolve()
+      const currentCredential = runtime.ctx.session.getSnapshot().credential
+      if (initialized && initializedCredential === currentCredential) {
+        return Promise.resolve()
+      }
       const generation = lifecycleGeneration
       if (pendingInit?.generation === generation) {
         return pendingInit.promise
       }
       const promise = runtime.ctx.transition
         .withAuthTransition(async () => {
-          if (lifecycleGeneration !== generation || initialized) return
+          const latestCredential = runtime.ctx.session.getSnapshot().credential
+          if (
+            lifecycleGeneration !== generation ||
+            (initialized && initializedCredential === latestCredential)
+          ) {
+            return
+          }
           await runtime.lifecycle.initializeSession()
           if (lifecycleGeneration === generation) {
             initialized = true
+            initializedCredential = latestCredential
           }
         })
         .finally(() => {
@@ -1155,12 +1166,14 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
     async reset(): Promise<void> {
       const generation = ++lifecycleGeneration
       initialized = false
+      initializedCredential = undefined
       pendingInit = null
       await runtime.lifecycle.resetSession(() => lifecycleGeneration === generation)
     },
     async logout(): Promise<void> {
       const generation = ++lifecycleGeneration
       initialized = false
+      initializedCredential = undefined
       pendingInit = null
       await runtime.lifecycle.resetSession(() => lifecycleGeneration === generation)
       if (lifecycleGeneration === generation) {
@@ -1170,6 +1183,7 @@ export function createYsuSchoolProvider(source: YSUContextSource): YsuSchoolProv
     async dispose(): Promise<void> {
       lifecycleGeneration += 1
       initialized = false
+      initializedCredential = undefined
       const pending = pendingInit
       pendingInit = null
       if (pending) {

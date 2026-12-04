@@ -2,6 +2,8 @@ import { describe, expect, it, vi, type Mock } from "vitest"
 import {
   defineSchoolProvider,
   ProviderErrorCode,
+  REMEMBERED_PASSWORD_ARTIFACT,
+  REMEMBERED_USERNAME_ARTIFACT,
   type ProviderRuntimeSnapshot,
   type SchoolProvider,
   type SessionService,
@@ -383,6 +385,60 @@ describe("ProviderRuntime & providerRuntimePlugin", () => {
     disposeHandler()
     await expect(runtime.relogin()).resolves.toBe(true)
     expect(ysu.relogin).toHaveBeenCalledTimes(1)
+
+    await runtime.dispose()
+  })
+
+  it("preserves remembered credentials when an external relogin handler renews the session", async () => {
+    const registry = new ProviderPluginRegistry()
+    const ysu = makeProvider("ysu", "YSU")
+    registry.registerProvider("ysu", () => ysu)
+    const session = makeMockSession("ysu")
+    let snapshot: SessionSnapshot = {
+      ...session.getSnapshot(),
+      username: "20230001",
+      artifacts: {
+        [REMEMBERED_USERNAME_ARTIFACT]: "20230001",
+        [REMEMBERED_PASSWORD_ARTIFACT]: "secret",
+      },
+    }
+    session.getSnapshot = () => snapshot
+    session.setCredential = vi.fn((input) => {
+      snapshot = {
+        ...snapshot,
+        credential: input.credential,
+        username: input.username ?? null,
+        artifacts: {},
+      }
+    })
+    session.setArtifact = vi.fn((key, value) => {
+      const next = { ...snapshot.artifacts }
+      if (value === null) {
+        delete next[key]
+      } else {
+        next[key] = value
+      }
+      snapshot = { ...snapshot, artifacts: next }
+    })
+
+    const runtime = new ProviderRuntime({
+      ctx: new Context(),
+      registry,
+      session,
+    })
+    await runtime.initialize()
+
+    registry.registerReloginHandler("ysu", async () => ({
+      credential: { schoolId: "ysu", credential: "fresh-tgc", username: "20230001" },
+      artifacts: { externalSession: '{"token":"next"}' },
+    }))
+
+    await expect(runtime.relogin()).resolves.toBe(true)
+    expect(snapshot.artifacts).toEqual({
+      [REMEMBERED_USERNAME_ARTIFACT]: "20230001",
+      [REMEMBERED_PASSWORD_ARTIFACT]: "secret",
+      externalSession: '{"token":"next"}',
+    })
 
     await runtime.dispose()
   })

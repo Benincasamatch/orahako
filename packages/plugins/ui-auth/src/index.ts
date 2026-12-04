@@ -85,7 +85,7 @@ export {
   type RememberedCredentialsState,
   type ScopedLoginRateLimiter,
 }
-export type { AuthLoginMethodOwner } from "./slots"
+export type { AuthLoginMethodOwner, AuthLoginMethodRememberedCredential } from "./slots"
 
 function isAuthExpiredError(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false

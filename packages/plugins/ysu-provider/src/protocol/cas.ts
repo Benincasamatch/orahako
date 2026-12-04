@@ -536,6 +536,30 @@ export function createCAS(ctx: YSUContext): CASProtocol {
     }
   }
 
+  async function ensureMfaFingerprint(): Promise<void> {
+    try {
+      await restoreMfaFingerprint()
+      const existing = await collectCookies(casJar, (e) => e.name === MFA_FINGERPRINT_COOKIE)
+      if (existing.length > 0) return
+
+      // CAS /authserver/bfp/info sets CASTGC=; Max-Age=0, so only register a new
+      // browser fingerprint when casJar has no active CASTGC (e.g. fresh login).
+      const activeTgc = await collectCookies(casJar, (e) => e.name === "CASTGC" && Boolean(e.value))
+      if (activeTgc.length > 0) return
+
+      const fingerprint = crypto.randomUUID().replaceAll("-", "")
+      await _fetch({
+        method: "GET",
+        url: `${ctx.urls.cas.cerBase}/authserver/bfp/info?bfp=${encodeURIComponent(fingerprint)}&_=${Date.now()}`,
+        redirect: "manual",
+        timeoutMs: Math.min(timeoutMs, 10_000),
+      }).catch(() => {})
+      await saveMfaFingerprint()
+    } catch {
+      // Best-effort fingerprint setup; never block login preparation.
+    }
+  }
+
   async function saveCASTGC(): Promise<void> {
     const allCookies = await casJar.getAllCookies()
     for (const c of allCookies) {
@@ -738,6 +762,7 @@ export function createCAS(ctx: YSUContext): CASProtocol {
   }
 
   async function prepareLogin(): Promise<void> {
+    await ensureMfaFingerprint()
     await getLoginPage()
     await syncJarCookiesToWebView()
   }
@@ -1016,7 +1041,7 @@ export function createCAS(ctx: YSUContext): CASProtocol {
         service: casUrls.defaultLoginService,
         reAuthType: challenge.methodCode,
         isMultifactor: "true",
-        skipTmpReAuth: "false",
+        skipTmpReAuth: "true",
         dynamicCode: code,
         password: "",
         uuid: "",
@@ -1087,7 +1112,7 @@ export function createCAS(ctx: YSUContext): CASProtocol {
 
     const resp = await _fetch({
       method: "GET",
-      url: `${casUrls.combinedLogin}?type=weixin&reAuth=2&success=${success}&skipTmpReAuth=false`,
+      url: `${casUrls.combinedLogin}?type=weixin&reAuth=2&success=${success}&skipTmpReAuth=true`,
       headers: {
         "User-Agent": desktopUa,
         Referer: referer,

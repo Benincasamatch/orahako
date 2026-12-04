@@ -6,6 +6,11 @@ export interface AuthLoginFooterOwner {
   readonly disabled: boolean
 }
 
+export interface AuthLoginMethodRememberedCredential {
+  readonly username: string
+  readonly password: string
+}
+
 export interface AuthLoginMethodOwner {
   readonly schoolId: string | null
   readonly schoolName: string
@@ -14,10 +19,16 @@ export interface AuthLoginMethodOwner {
   readonly disabled: boolean
   readonly tabId: string
   readonly panelId: string
+  readonly canRemember?: boolean
+  readonly rememberedCredential?: AuthLoginMethodRememberedCredential | null
   select(): void
   setStage(stage: "credentials" | "verification"): void
   setBusy(busy: boolean): void
-  complete(credential: CredentialInput, artifacts?: Readonly<Record<string, string>>): void
+  complete(
+    credential: CredentialInput,
+    artifacts?: Readonly<Record<string, string>>,
+    remembered?: AuthLoginMethodRememberedCredential | null
+  ): void
 }
 
 declare module "@orahako/sdk" {
