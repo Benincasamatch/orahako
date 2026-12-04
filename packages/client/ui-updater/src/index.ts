@@ -1,4 +1,3 @@
-import { CapacitorUpdater } from "@capgo/capacitor-updater"
 import { toast } from "sonner"
 import { definePlugin, PLUGIN_API_VERSION } from "@orahako/sdk"
 import type { UpdateInfo, UpdateMirror } from "./contract"
@@ -170,9 +169,9 @@ export const updaterPlugin = definePlugin<
       runtimeStore.dispose()
     })
 
-    // Signal CapacitorUpdater immediately on native startup so OTA bundles commit before appReadyTimeout.
+    // Confirm startup with native.ota@1 immediately so newly applied OTA bundles commit before appReadyTimeoutMs.
     if (ctx.native.isNative) {
-      CapacitorUpdater.notifyAppReady().catch(() => {})
+      service.notifyAppReady().catch(() => {})
 
       if (config.manifestUrl) {
         const triggerAutoCheck = () => {

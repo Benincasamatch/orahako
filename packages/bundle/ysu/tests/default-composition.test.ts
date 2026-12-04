@@ -31,6 +31,7 @@ describe("default composition", () => {
     })
     expect(composition.nativeCapabilities).toEqual([
       "native.files@1",
+      "native.ota@1",
       "native.webview@1",
       "native.haptics@1",
       "notifications.core@1",
