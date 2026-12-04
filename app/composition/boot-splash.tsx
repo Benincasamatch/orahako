@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react"
 import styles from "./boot-splash.module.css"
-import { appIdentity } from "./identity"
 import {
   FLIGHT_SPRITE_COLS,
   FLIGHT_SPRITE_FRAME_HEIGHT,
@@ -37,7 +36,7 @@ const SPARKLES = [
   { id: "sparkle-3", left: "20%", top: "45.28%", width: "2.92%", delay: "-0.55s" },
 ] as const
 
-const EXIT_FALLBACK_MS = 260
+const EXIT_FALLBACK_MS = 180
 
 export interface BootSplashProps {
   /** Start the compositor-driven fade-out transition. */
@@ -101,8 +100,6 @@ export function BootSplash({ exiting = false, onExited }: BootSplashProps = {}) 
     >
       <div className={styles.content}>
         <div className={styles.stage} aria-hidden="true">
-          <span className={`${styles.corner} ${styles.cornerTop}`} />
-          <span className={`${styles.corner} ${styles.cornerBottom}`} />
           <div className={styles.artwork}>
             {SPEED_LINES.map((line) => (
               <div
@@ -147,11 +144,6 @@ export function BootSplash({ exiting = false, onExited }: BootSplashProps = {}) 
               </div>
             </div>
           </div>
-          <span className={styles.frameNumber}>∞</span>
-        </div>
-        <div className={styles.wordmark} aria-hidden="true">
-          <strong>{appIdentity.nameEn.toUpperCase()}</strong>
-          <span>LAUNCHING</span>
         </div>
       </div>
     </main>
