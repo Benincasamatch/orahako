@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/icon.svg" alt="Orahako" width="88" height="88" />
   <h1>酸橙盒 Orahako</h1>
-  <p>面向大学通用线上服务的第三方客户端，构建于 <strong>Cordis</strong> 插件架构之上</p>
+  <p>面向大学通用线上服务的第三方客户端，构建于可替换微内核插件架构之上</p>
   <p>
     <a href="PLUGIN_ARCHITECTURE.md">插件组合架构</a> ·
     <a href="docs/UI_GUIDELINES.md">UI 规范</a> ·
@@ -14,7 +14,7 @@
 > [!NOTE]
 > 本项目处于 **0.x 开发者预览阶段**。API v1、清单格式、Slot、Provider 与运行时行为可能发生不兼容变更；插件作者应约束 `apiVersion` 与 `minAppVersion`。
 
-内核只负责组合、ZIP / Cordis 生命周期、恢复和通用 Native bridge；通用应用服务、可选教务运行时、燕大 Provider 与默认界面都由可替换插件提供。
+内核只负责组合、ZIP / 插件作用域生命周期、恢复和通用 Native bridge；通用应用服务、可选教务运行时、燕大 Provider 与默认界面都由可替换插件提供。
 
 ## 架构速览
 
