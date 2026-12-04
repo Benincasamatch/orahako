@@ -147,7 +147,7 @@
 @keyframes speed-line {
   0% {
     opacity: 0;
-    transform: translate3d(25%, 0, 0);
+    transform: translate3d(-25%, 0, 0);
   }
   15%,
   75% {
@@ -155,7 +155,7 @@
   }
   100% {
     opacity: 0;
-    transform: translate3d(-108.33%, 0, 0);
+    transform: translate3d(108.33%, 0, 0);
   }
 }
 
@@ -163,14 +163,14 @@
   0%,
   100% {
     opacity: 0;
-    transform: translate3d(6px, -4px, 0) scale(0.4);
+    transform: translate3d(-6px, -4px, 0) scale(0.4);
   }
   35% {
     opacity: 0.9;
   }
   70% {
     opacity: 0.45;
-    transform: translate3d(-5px, 4px, 0) scale(1);
+    transform: translate3d(5px, 4px, 0) scale(1);
   }
 }
 

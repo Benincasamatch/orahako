@@ -11,29 +11,29 @@ import {
 const SPEED_LINES = [
   {
     id: "line-1",
-    left: "79.17%",
+    left: "7.5%",
     top: "16.11%",
     width: "13.33%",
     delay: "-0.2s",
     duration: "0.9s",
   },
-  { id: "line-2", left: "87.5%", top: "33.89%", width: "8.75%", delay: "-0.55s", duration: "0.8s" },
+  { id: "line-2", left: "3.75%", top: "33.89%", width: "8.75%", delay: "-0.55s", duration: "0.8s" },
   {
     id: "line-3",
-    left: "77.08%",
+    left: "7.09%",
     top: "62.22%",
     width: "15.83%",
     delay: "-0.75s",
     duration: "1.1s",
   },
-  { id: "line-4", left: "91.67%", top: "79.44%", width: "10%", delay: "-0.35s", duration: "0.85s" },
-  { id: "line-5", left: "83.33%", top: "90.56%", width: "12.92%", delay: "-0.6s", duration: "1s" },
+  { id: "line-4", left: "-1.67%", top: "79.44%", width: "10%", delay: "-0.35s", duration: "0.85s" },
+  { id: "line-5", left: "3.75%", top: "90.56%", width: "12.92%", delay: "-0.6s", duration: "1s" },
 ] as const
 
 const SPARKLES = [
-  { id: "sparkle-1", left: "24.17%", top: "56.94%", width: "4.17%", delay: "-0.3s" },
-  { id: "sparkle-2", left: "31.88%", top: "69.17%", width: "2.92%", delay: "-0.8s" },
-  { id: "sparkle-3", left: "20%", top: "45.28%", width: "2.92%", delay: "-0.55s" },
+  { id: "sparkle-1", left: "71.66%", top: "56.94%", width: "4.17%", delay: "-0.3s" },
+  { id: "sparkle-2", left: "65.2%", top: "69.17%", width: "2.92%", delay: "-0.8s" },
+  { id: "sparkle-3", left: "77.08%", top: "45.28%", width: "2.92%", delay: "-0.55s" },
 ] as const
 
 const EXIT_FALLBACK_MS = 180
