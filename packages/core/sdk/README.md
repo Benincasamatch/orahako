@@ -266,10 +266,9 @@ Call `ctx.http.send` for platform transport (including `FormData` request bodies
 and register middleware with `ctx.on("http/request", handler)` or
 `ctx.on("http/response", handler)` in `apply`. Long-running network or download
 tasks can report progress to the shared top-bar activity strip via `ctx.http.activity`.
-The runtime uses the explicit `runHttpRequestPipeline` and
-`runHttpResponsePipeline` helpers around transport, with the effective request supplied to
-response handlers. These local pipelines do not modify `Context` prototypes. A handler can return
-a replacement; returning `undefined` preserves the current value.
+The runtime runs `runHttpRequestPipeline` and `runHttpResponsePipeline` around transport, with the
+effective request supplied to response handlers. A handler can return a replacement; returning
+`undefined` preserves the current value.
 
 Use `ctx.native.capabilities` to discover (`list`, `has`), acquire and invoke
 versioned capabilities. `acquire` returns a release function. Handle missing Web

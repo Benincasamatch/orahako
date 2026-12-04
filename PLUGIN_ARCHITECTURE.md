@@ -60,7 +60,7 @@ Activation 只由 `scripts/deploy-website.sh` 的 `APP_DEPLOYMENT=edgeone-pwa` �
 | `router` / `navigation`       | `runtime/router`                   | 根查询历史、语义目标解析与导航过滤        |
 | `i18n` / `settings`           | `runtime/i18n`, `runtime/settings` | 翻译、设置分类                            |
 | `storage`                     | `runtime/storage`                  | 本地/安全存储与插件命名空间               |
-| `http`                        | `runtime/http`                     | 传输、Cookie 协作、网络活动、waterfall    |
+| `http`                        | `runtime/http`                     | 传输、Cookie 协作、网络活动、中间件管道   |
 | `native` / `native-lifecycle` | `runtime/native`                   | 版本化宿主能力、WebView 安全区与深链      |
 | `assets` / `plugins`          | `runtime/packages`                 | 包内资源和市场安装                        |
 
@@ -91,7 +91,7 @@ Activation 只由 `scripts/deploy-website.sh` 的 `APP_DEPLOYMENT=edgeone-pwa` �
 
 ## HTTP 管道与 Native 边界
 
-`ctx.http.send` 通过 Capacitor 或同源 Web 代理传输（支持 `FormData` 请求体），`ctx.http.activity` 提供网络活动快照并支持长任务与插件下载进度上报到顶栏活动条。插件在 `apply` 中用 `ctx.on("http/request", handler)` 和 `ctx.on("http/response", handler)` 注册中间件。HTTP 运行时在传输前后通过 `runHttpRequestPipeline` / `runHttpResponsePipeline` 执行局部值转换链，不污染 `Context` 原型；处理器返回替换值，或返回 `undefined` 保留当前值。响应处理器还收到实际发送的请求。会话使用教务运行时的 JS CookieJar，不使用 WebView CookieManager 作为会话来源。
+`ctx.http.send` 通过 Capacitor 或同源 Web 代理传输（支持 `FormData` 请求体），`ctx.http.activity` 提供网络活动快照并支持长任务与插件下载进度上报到顶栏活动条。插件在 `apply` 中用 `ctx.on("http/request", handler)` 和 `ctx.on("http/response", handler)` 注册中间件。HTTP 运行时在传输前后通过 `runHttpRequestPipeline` / `runHttpResponsePipeline` 串行执行中间件管道；处理器返回替换值，或返回 `undefined` 保留当前值。响应处理器还收到实际发送的请求。会话使用教务运行时的 JS CookieJar，不使用 WebView CookieManager 作为会话来源。
 
 `ctx.native.capabilities` 提供 `list`、`has`、`acquire`、`invoke`，其中 `acquire` 返回释放函数；Capacitor bridge 只处理 `describe`、`acquire`、`release` 和 `invoke`。`android/nativeComposition.gradle` 选择 provider、companion 与 deep-link 配置：app 只依赖 `:native-core` 和所选 provider，通用 `:native-widgets` 可独立于 schedule/exam companion 构建。
 
