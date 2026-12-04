@@ -16,6 +16,7 @@ import {
   Grid3x3,
   History,
   Link2,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -380,13 +381,41 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
   const [calendarSyncOpen, setCalendarSyncOpen] = useState(false)
   const [calendarSyncPending, setCalendarSyncPending] = useState(false)
   const [webcalOpen, setWebcalOpen] = useState(false)
-  const [webcalPending, setWebcalPending] = useState(false)
+  const [webcalAction, setWebcalAction] = useState<
+    "enable" | "update" | "rotate" | "delete" | null
+  >(null)
+  const webcalPending = webcalAction !== null
   const [shareOpen, setShareOpen] = useState(false)
   const [sharePending, setSharePending] = useState(false)
+  const [revokingShareId, setRevokingShareId] = useState<string | null>(null)
+  const shareBusy = sharePending || revokingShareId !== null
   const [shareCustomRange, setShareCustomRange] = useState(false)
   const [shareSelectedWeeks, setShareSelectedWeeks] = useState<number[]>([])
   const lastCreateNonceRef = useRef(createRequestNonce)
   const lastShareNonceRef = useRef(shareRequestNonce)
+  const [recentShareId, setRecentShareId] = useState<string | null>(null)
+  const shareLinksListRef = useRef<HTMLDivElement | null>(null)
+  const recentShareCardRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!shareOpen) {
+      setRecentShareId(null)
+      return
+    }
+    if (!recentShareId) return
+    const frameId = requestAnimationFrame(() => {
+      shareLinksListRef.current?.scrollTo({ top: 0, behavior: "smooth" })
+      recentShareCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+      recentShareCardRef.current?.focus({ preventScroll: true })
+    })
+    const timerId = window.setTimeout(() => {
+      setRecentShareId((current) => (current === recentShareId ? null : current))
+    }, 2500)
+    return () => {
+      cancelAnimationFrame(frameId)
+      window.clearTimeout(timerId)
+    }
+  }, [shareOpen, recentShareId])
 
   const activeProvider = providerSnap.provider
   const hasAcademicTimetable = Boolean(
@@ -960,7 +989,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
       toast.info(t("schedule.exportIcsEmpty"))
       return
     }
-    setWebcalPending(true)
+    setWebcalAction(rotate ? "rotate" : settings.webcalEnabled ? "update" : "enable")
     try {
       await props.publishWebcalFeed(ics, count, rotate)
       toast.success(
@@ -969,20 +998,20 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
     } catch {
       toast.error(t("schedule.webcalFailedToast"))
     } finally {
-      setWebcalPending(false)
+      setWebcalAction(null)
     }
   }
 
   const handleDeleteWebcal = async (): Promise<void> => {
     if (!props.deleteWebcalFeed) return
-    setWebcalPending(true)
+    setWebcalAction("delete")
     try {
       await props.deleteWebcalFeed()
       toast.success(t("schedule.webcalClearedToast"))
     } catch {
       toast.error(t("schedule.webcalFailedToast"))
     } finally {
-      setWebcalPending(false)
+      setWebcalAction(null)
     }
   }
 
@@ -1063,6 +1092,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
         includePersonal: settings.shareIncludePersonal,
         includeExams: settings.shareIncludeExams,
       })
+      setRecentShareId(created.shareId)
       const url = buildShareUrl(created.shareId)
       if (url) {
         await navigator.clipboard?.writeText(url).catch(() => {})
@@ -1077,14 +1107,14 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
 
   const handleRevokeShare = async (shareId: string): Promise<void> => {
     if (!props.revokeScheduleShare) return
-    setSharePending(true)
+    setRevokingShareId(shareId)
     try {
       await props.revokeScheduleShare(shareId)
       toast.success(t("schedule.shareRevokedToast"))
     } catch {
       toast.error(t("schedule.shareFailedToast"))
     } finally {
-      setSharePending(false)
+      setRevokingShareId(null)
     }
   }
 
@@ -1984,7 +2014,12 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                         disabled={calendarSyncPending || calendarSyncStatus.syncing}
                         onClick={() => void handleSyncCalendarNow()}
                       >
-                        <RefreshCw className="mr-1 size-3.5" />
+                        <RefreshCw
+                          className={cn(
+                            "mr-1 size-3.5",
+                            (calendarSyncPending || calendarSyncStatus.syncing) && "animate-spin"
+                          )}
+                        />
                         {t("settings.calendarSyncNow")}
                       </Button>
                       <Button
@@ -2098,7 +2133,12 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                         disabled={webcalPending}
                         onClick={() => void handlePublishWebcal(false)}
                       >
-                        <RefreshCw className="mr-1 size-3.5" />
+                        <RefreshCw
+                          className={cn(
+                            "mr-1 size-3.5",
+                            webcalAction === "update" && "animate-spin"
+                          )}
+                        />
                         {t("schedule.webcalUpdateNow")}
                       </Button>
                       <Button
@@ -2108,7 +2148,11 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                         disabled={webcalPending}
                         onClick={() => void handlePublishWebcal(true)}
                       >
-                        <RotateCcw className="mr-1 size-3.5" />
+                        {webcalAction === "rotate" ? (
+                          <Loader2 className="mr-1 size-3.5 animate-spin" />
+                        ) : (
+                          <RotateCcw className="mr-1 size-3.5" />
+                        )}
                         {t("schedule.webcalRotateLink")}
                       </Button>
                     </div>
@@ -2120,8 +2164,14 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                   disabled={webcalPending}
                   onClick={() => void handlePublishWebcal(false)}
                 >
-                  <Link2 className="mr-1.5 size-4" />
-                  {t("schedule.webcalEnable")}
+                  {webcalAction === "enable" ? (
+                    <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  ) : (
+                    <Link2 className="mr-1.5 size-4" />
+                  )}
+                  {webcalAction === "enable"
+                    ? t("schedule.webcalEnabling")
+                    : t("schedule.webcalEnable")}
                 </Button>
               )}
             </ResponsiveModalBody>
@@ -2133,7 +2183,11 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                   disabled={webcalPending}
                   onClick={() => void handleDeleteWebcal()}
                 >
-                  <Trash2 className="mr-1.5 size-4" />
+                  {webcalAction === "delete" ? (
+                    <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="mr-1.5 size-4" />
+                  )}
                   {t("schedule.webcalClear")}
                 </Button>
               )}
@@ -2155,7 +2209,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
               </ResponsiveModalTitle>
             </ResponsiveModalHeader>
             <ResponsiveModalBody className="flex min-w-0 flex-col gap-4">
-              <GroupedList inset="edge">
+              <GroupedList inset="edge" className="shrink-0">
                 <div className="flex flex-col gap-2.5 px-4 py-3">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-medium">{t("schedule.shareMask")}</span>
@@ -2292,7 +2346,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                 )}
               </GroupedList>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex shrink-0 flex-col gap-2">
                 <span className="px-1 text-xs font-medium text-muted-foreground">
                   {t("schedule.shareTtlLabel")}
                 </span>
@@ -2323,27 +2377,42 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
 
               <Button
                 type="button"
-                className="h-10"
-                disabled={sharePending}
+                className="h-10 shrink-0"
+                disabled={shareBusy}
                 onClick={() => void handleCreateShare()}
               >
-                <Share2 className="mr-1.5 size-4" />
-                {t("schedule.shareGenerate")}
+                {sharePending ? (
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
+                ) : (
+                  <Share2 className="mr-1.5 size-4" />
+                )}
+                {sharePending ? t("schedule.shareGenerating") : t("schedule.shareGenerate")}
               </Button>
 
               {sharedLinks.length > 0 && (
-                <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex min-w-0 shrink-0 flex-col gap-2">
                   <span className="px-1 text-xs font-medium text-muted-foreground">
                     {t("schedule.shareLinksTitle")}
                   </span>
-                  <div className="flex max-h-52 min-w-0 flex-col gap-2 overflow-y-auto pr-0.5">
+                  <div
+                    ref={shareLinksListRef}
+                    className="-mx-0.5 flex max-h-52 min-w-0 [scrollbar-width:none] flex-col gap-2 overflow-y-auto px-0.5 py-0.5 [&::-webkit-scrollbar]:hidden"
+                  >
                     {sharedLinks.map((link) => {
                       const url = buildShareUrl(link.shareId)
                       const expired = clockTick > link.expiresAt
+                      const isRecent = link.shareId === recentShareId
                       return (
                         <div
                           key={link.shareId}
-                          className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-xl bg-card p-3 shadow-[0_1px_2px_oklch(0_0_0/0.04)] ring-1 ring-foreground/[0.05] dark:shadow-none dark:ring-foreground/10"
+                          ref={isRecent ? recentShareCardRef : undefined}
+                          tabIndex={isRecent ? -1 : undefined}
+                          className={cn(
+                            "flex min-w-0 shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl bg-card p-3 shadow-[0_1px_2px_oklch(0_0_0/0.04)] transition-shadow duration-300 outline-none dark:shadow-none",
+                            isRecent
+                              ? "ring-1 ring-primary/60"
+                              : "ring-1 ring-foreground/[0.05] dark:ring-foreground/10"
+                          )}
                         >
                           <div className="flex min-w-0 items-center justify-between gap-2">
                             <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -2402,7 +2471,7 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                                 type="button"
                                 size="icon-sm"
                                 variant="ghost"
-                                disabled={sharePending}
+                                disabled={shareBusy}
                                 aria-label={
                                   expired
                                     ? t("schedule.shareRemoveExpired")
@@ -2410,7 +2479,11 @@ export const SchedulePage: SlotComponent<SchedulePageProps> = (props) => {
                                 }
                                 onClick={() => void handleRevokeShare(link.shareId)}
                               >
-                                <Trash2 className="size-3.5" />
+                                {revokingShareId === link.shareId ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="size-3.5" />
+                                )}
                               </Button>
                             </div>
                           </div>
