@@ -73,7 +73,7 @@ jobs:
 
       - name: Zip static export
         working-directory: dist
-        run: zip -r ../dist.zip . -x '*.DS_Store'
+        run: zip -r ../dist.zip . -x '*.DS_Store' 'pwa-shell.pack' 'sw.js' 'icons/*'
 
       - name: Sync to Capacitor
         run: npx cap sync
