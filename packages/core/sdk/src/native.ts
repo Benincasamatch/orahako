@@ -126,6 +126,7 @@ export interface PluginHapticsService {
 }
 
 export const NATIVE_HAPTICS_CAPABILITY = "native.haptics@1"
+export const NATIVE_SECURE_STORAGE_CAPABILITY = "native.secure-storage@1"
 
 const NOTIFICATIONS_CORE_ID = "notifications.core@1"
 const CALENDAR_SYNC_ID = "calendar.sync@1"
@@ -497,9 +498,42 @@ const webImplementation: OrahakoNativePlugin = {
   },
 }
 
-export const NativeCompanion = registerPlugin<OrahakoNativePlugin>("OrahakoNative", {
+const nativeCompanion = registerPlugin<OrahakoNativePlugin>("OrahakoNative", {
   web: () => Promise.resolve(webImplementation),
 })
+
+export interface NativeCompanionService extends OrahakoNativePlugin {
+  invokeCapability<T = Record<string, unknown>>(
+    id: string,
+    method: string,
+    payload?: Record<string, unknown>
+  ): Promise<T>
+}
+
+export const NativeCompanion: NativeCompanionService = {
+  describe() {
+    return nativeCompanion.describe()
+  },
+  acquire(options) {
+    return nativeCompanion.acquire(options)
+  },
+  release(options) {
+    return nativeCompanion.release(options)
+  },
+  invoke<T>(options: {
+    id: string
+    method: string
+    payload?: Record<string, unknown>
+  }): Promise<T> {
+    return nativeCompanion.invoke<T>(options)
+  },
+  addListener(eventName, listener) {
+    return nativeCompanion.addListener(eventName, listener)
+  },
+  invokeCapability<T>(id: string, method: string, payload?: Record<string, unknown>): Promise<T> {
+    return nativeCompanion.invoke<T>({ id, method, payload })
+  },
+}
 
 let cachedDescriptors: NativeCapabilityDescriptor[] = []
 let describePromise: Promise<readonly NativeCapabilityDescriptor[]> | null = null
