@@ -27,13 +27,7 @@ export interface PluginNativeService {
 export type NotificationImportance = "none" | "min" | "low" | "default" | "high" | "max"
 export type NotificationVisibility = "public" | "private" | "secret"
 export type NotificationCategory =
-  | "reminder"
-  | "event"
-  | "alarm"
-  | "error"
-  | "message"
-  | "progress"
-  | "status"
+  "reminder" | "event" | "alarm" | "error" | "message" | "progress" | "status"
 
 export interface NativeNotificationChannelSpec {
   readonly id: string
