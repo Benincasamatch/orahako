@@ -27,7 +27,7 @@
     "@orahako/runtime-slots": "workspace:*",
     "@orahako/runtime-storage": "workspace:*",
     "@orahako/runtime-ui": "workspace:*",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",
     "typescript": "^6.0.3",
