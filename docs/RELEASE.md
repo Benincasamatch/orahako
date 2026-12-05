@@ -52,7 +52,7 @@
 3. 运行 `./scripts/release.sh`：预检（stable 必须来自 `main`、工作区干净、提交已推送、tag 不存在）→ 创建草稿 → 编辑 notes → 发布。
 4. 用 `gh run watch` 等待 `.github/workflows/release.yml` 完成。
 5. 用 `gh release view` 确认 `dist.zip`、`app-release-*-universal.apk`、`app-release-*-arm64-v8a.apk` 与 `app-release-*-armeabi-v7a.apk` 已上传，且 `/api/version` 已同步最新通道元数据。
-6. 发布后修改 notes 时，重新运行 `release.yml` 以同步 `/api/version`；草稿阶段的编辑不会触发构建。
+6. 发布后修改 notes 时，仅重跑原 Release Actions 的 `sync-version` job（`gh run rerun <run-id> --job <job-id>`），不要重跑整个 workflow；草稿阶段的编辑不会触发构建。
 
 GitHub Release 始终保存不可变构建产物（一个 `dist.zip`、一个 universal APK 与两个 ABI split APK）作为权威归档。新客户端按 Android 报告的 ABI 优先级选择 `apkVariants` 中的 arm64-v8a 或 armeabi-v7a 包；已发布旧客户端只认识 legacy 字段，因此 `apkVersionCode` / `apkDownloadUrl` / `apkChecksum` 始终指向 universal APK，不得改成任一 split。新 Web OTA 若运行在无法查询 ABI 的旧壳中，也继续使用 universal APK；查询到不支持的 ABI 或匹配项缺少版本码、URL、校验和时必须拒绝更新，不得猜测或改下其他 ABI。
 
