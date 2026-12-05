@@ -79,8 +79,8 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig = signingConfigs.release
         }
@@ -97,10 +97,10 @@ android {
 }
 
 dependencies {
-    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
-    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    implementation "com.google.android.material:material:$materialVersion"
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:${rootProject.ext.androidxCoordinatorLayoutVersion}"
+    implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashScreenVersion}"
+    implementation "com.google.android.material:material:${rootProject.ext.materialVersion}"
     implementation project(':capacitor-android')
     // Native capability modules. The app mounts the generic core and the
     // composition provider selected in nativeComposition.gradle; every
@@ -108,10 +108,10 @@ dependencies {
     // companion module.
     implementation project(':native-core')
     implementation project(nativeCompositionProviderModule.toString())
-    testImplementation "junit:junit:$junitVersion"
+    testImplementation "junit:junit:${rootProject.ext.junitVersion}"
     testImplementation "org.json:json:20250517"
-    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    androidTestImplementation "androidx.test.ext:junit:${rootProject.ext.androidxJunitVersion}"
+    androidTestImplementation "androidx.test.espresso:espresso-core:${rootProject.ext.androidxEspressoCoreVersion}"
     debugImplementation("com.reqable.android:user-certificate-trust:1.0.0")
 }
 
@@ -122,45 +122,53 @@ apply from: 'capacitor.build.gradle'
 tasks.register('verifyNativeComposition') {
     group = 'verification'
     description = 'Verifies the selected native composition provider and enabled capabilities.'
+    def providerProject = project(nativeCompositionProviderModule.toString())
+    def providerProjectPath = providerProject.path
+    def providerSources = ['src/main/java', 'src/main/kotlin'].collect { providerProject.file(it) }
+    def companions = (gradle.ext.find('orahakoNativeCompanions') ?: []).collect { it.toString() }
+    def widgetModules = gradle.ext.find('orahakoNativeWidgetCompositionModules') ?: [:]
+    def widgetModuleChecks = widgetModules.collect { modulePath, className ->
+        def moduleProject = project(modulePath.toString())
+        [
+            modulePath: modulePath.toString(),
+            className : className.toString().trim(),
+            sources   : ['src/main/java', 'src/main/kotlin'].collect { moduleProject.file(it) },
+        ]
+    }
+    def companionAsset = file('src/main/assets/native-companion.json')
+
     doLast {
         def providerPath = nativeCompositionProviderClass.replace('.', '/')
-        def providerProject = project(nativeCompositionProviderModule.toString())
-        def providerSources = ['src/main/java', 'src/main/kotlin'].collect { providerProject.file(it) }
         def providerFound = providerSources.any { root ->
             new File(root, providerPath + '.kt').isFile() || new File(root, providerPath + '.java').isFile()
         }
         if (!providerFound) {
             throw new GradleException(
                 "Native composition provider ${nativeCompositionProviderClass} was not found in " +
-                    "${providerProject.path}; check nativeComposition.gradle"
+                    "${providerProjectPath}; check nativeComposition.gradle"
             )
         }
 
-        def companions = gradle.ext.find('orahakoNativeCompanions')
-        if (companions == null || companions.isEmpty()) {
+        if (companions.isEmpty()) {
             throw new GradleException('No native companion modules are selected')
         }
 
-        def widgetModules = gradle.ext.find('orahakoNativeWidgetCompositionModules') ?: [:]
-        widgetModules.each { modulePath, className ->
-            def classPath = className.toString().trim().replace('.', '/')
-            def moduleProject = project(modulePath)
-            def sources = ['src/main/java', 'src/main/kotlin'].collect { moduleProject.file(it) }
-            def found = sources.any { root ->
+        widgetModuleChecks.each { check ->
+            def classPath = check.className.replace('.', '/')
+            def found = check.sources.any { root ->
                 new File(root, classPath + '.kt').isFile() || new File(root, classPath + '.java').isFile()
             }
             if (!found) {
                 throw new GradleException(
-                    "Native composition module ${className} was not found in ${modulePath}"
+                    "Native composition module ${check.className} was not found in ${check.modulePath}"
                 )
             }
         }
 
-        def asset = file('src/main/assets/native-companion.json')
-        if (!asset.isFile()) {
+        if (!companionAsset.isFile()) {
             throw new GradleException('Missing native companion asset: src/main/assets/native-companion.json')
         }
-        def config = new groovy.json.JsonSlurper().parse(asset)
+        def config = new groovy.json.JsonSlurper().parse(companionAsset)
         if (config.version != 1) {
             throw new GradleException("Unsupported native companion config version: ${config.version}")
         }

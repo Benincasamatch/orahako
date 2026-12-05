@@ -21,8 +21,8 @@ android {
 
 dependencies {
     implementation project(':native-core')
-    implementation "androidx.core:core:$androidxCoreVersion"
+    implementation "androidx.core:core:${rootProject.ext.androidxCoreVersion}"
 
-    testImplementation "junit:junit:$junitVersion"
+    testImplementation "junit:junit:${rootProject.ext.junitVersion}"
     testImplementation "org.json:json:20250517"
 }

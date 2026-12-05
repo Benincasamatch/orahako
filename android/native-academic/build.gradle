@@ -42,9 +42,9 @@ android {
 
 dependencies {
     implementation project(':native-core')
-    implementation "androidx.core:core:$androidxCoreVersion"
+    implementation "androidx.core:core:${rootProject.ext.androidxCoreVersion}"
     implementation "androidx.work:work-runtime-ktx:2.11.2"
 
-    testImplementation "junit:junit:$junitVersion"
+    testImplementation "junit:junit:${rootProject.ext.junitVersion}"
     testImplementation "org.json:json:20250517"
 }
