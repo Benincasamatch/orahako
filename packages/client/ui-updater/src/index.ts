@@ -65,6 +65,7 @@ export {
 
 export type {
   PluginUpdateService,
+  UpdateApkVariant,
   UpdateChannel,
   UpdateCheckOptions,
   UpdateInfo,

@@ -458,6 +458,7 @@ export interface NativeCapabilityLease {
 }
 
 export interface OrahakoNativePlugin {
+  getSupportedAbis(): Promise<{ supportedAbis: string[] }>
   describe(): Promise<{ capabilities: NativeCapabilityDescriptor[] }>
   acquire(options: { id: string }): Promise<NativeCapabilityLease>
   release(options: { token: string }): Promise<{ released: boolean }>
@@ -475,6 +476,9 @@ export interface OrahakoNativePlugin {
 const WEB_UNSUPPORTED = "Native capabilities are unavailable outside the Android app"
 
 const webImplementation: OrahakoNativePlugin = {
+  async getSupportedAbis() {
+    return { supportedAbis: [] }
+  },
   async describe() {
     return { capabilities: [] }
   },
@@ -505,6 +509,9 @@ export interface NativeCompanionService extends OrahakoNativePlugin {
 }
 
 export const NativeCompanion: NativeCompanionService = {
+  getSupportedAbis() {
+    return nativeCompanion.getSupportedAbis()
+  },
   describe() {
     return nativeCompanion.describe()
   },

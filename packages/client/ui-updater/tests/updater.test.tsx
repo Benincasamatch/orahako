@@ -283,6 +283,7 @@ describe("@orahako/ui-updater", () => {
         webVersion: "1.1.0",
         apkVersionCode: 110,
         apkDownloadUrl: "https://downloads.example.test/app-1.1.0.apk",
+        apkChecksum: APK_SHA,
         body: "Stable native",
         channels: {
           stable: {
@@ -308,7 +309,132 @@ describe("@orahako/ui-updater", () => {
       body: "Stable native",
       apkUpdateAvailable: true,
       apkDownloadUrl: "https://downloads.example.test/app-1.1.0.apk",
-      apkChecksum: "",
+      apkChecksum: APK_SHA,
+    })
+  })
+
+  it("selects the matching ABI split and rejects unsupported or incomplete ABI metadata", async () => {
+    const manifest = {
+      webVersion: "1.1.0",
+      minApkVersionCode: 110,
+      apkVersionCode: 110,
+      apkDownloadUrl: "https://downloads.example.test/app-universal.apk",
+      apkChecksum: APK_SHA,
+      apkVariants: {
+        "armeabi-v7a": {
+          versionCode: 111,
+          downloadUrl: "https://downloads.example.test/app-armeabi-v7a.apk",
+          checksum: "c".repeat(64),
+        },
+        "arm64-v8a": {
+          versionCode: 112,
+          downloadUrl: "https://downloads.example.test/app-arm64-v8a.apk",
+          checksum: "d".repeat(64),
+        },
+      },
+    }
+    const fetchMock = vi.fn(async () => jsonResponse(manifest))
+    vi.stubGlobal("fetch", fetchMock)
+
+    const check = (getSupportedAbis: () => Promise<readonly string[]>) =>
+      new ConfiguredUpdateService({
+        manifestUrl: "https://orahako.example.test/api/version",
+        currentVersion: "1.0.0",
+        getSupportedAbis,
+        native: {
+          isNative: true,
+          capabilities: {} as PluginNativeService["capabilities"],
+        },
+      }).checkForUpdate()
+
+    await expect(check(async () => ["arm64-v8a", "armeabi-v7a"])).resolves.toMatchObject({
+      apkUpdateAvailable: true,
+      apkDownloadUrl: "https://downloads.example.test/app-arm64-v8a.apk",
+      apkChecksum: "d".repeat(64),
+    })
+    await expect(check(async () => ["armeabi-v7a"])).resolves.toMatchObject({
+      apkUpdateAvailable: true,
+      apkDownloadUrl: "https://downloads.example.test/app-armeabi-v7a.apk",
+      apkChecksum: "c".repeat(64),
+    })
+
+    // A new Web OTA running in an old shell cannot query ABIs; universal keeps it safe.
+    await expect(
+      check(async () => {
+        throw new Error("unimplemented")
+      })
+    ).resolves.toMatchObject({
+      apkUpdateAvailable: true,
+      apkDownloadUrl: "https://downloads.example.test/app-universal.apk",
+      apkChecksum: APK_SHA,
+    })
+
+    await expect(check(async () => ["x86_64"])).rejects.toThrow(
+      "No APK variant supports this device ABI"
+    )
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        ...manifest,
+        apkVariants: {
+          ...manifest.apkVariants,
+          "arm64-v8a": {
+            versionCode: 112,
+            downloadUrl: "https://downloads.example.test/app-arm64-v8a.apk",
+          },
+        },
+      })
+    )
+    await expect(check(async () => ["arm64-v8a"])).rejects.toThrow(
+      "incomplete arm64-v8a APK metadata"
+    )
+  })
+
+  it("offers the next consecutive base release to an installed ABI split", async () => {
+    capAppMocks.getInfo.mockResolvedValueOnce({
+      build: "1102",
+      version: "1.0.0",
+      id: "me.uwen.orahako",
+      name: "Orahako",
+    })
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          webVersion: "1.1.0",
+          minApkVersionCode: 1110,
+          apkVersionCode: 1110,
+          apkDownloadUrl: "https://downloads.example.test/next-universal.apk",
+          apkChecksum: APK_SHA,
+          apkVariants: {
+            "armeabi-v7a": {
+              versionCode: 1111,
+              downloadUrl: "https://downloads.example.test/next-armeabi-v7a.apk",
+              checksum: "c".repeat(64),
+            },
+            "arm64-v8a": {
+              versionCode: 1112,
+              downloadUrl: "https://downloads.example.test/next-arm64-v8a.apk",
+              checksum: "d".repeat(64),
+            },
+          },
+        })
+      )
+    )
+    const service = new ConfiguredUpdateService({
+      manifestUrl: "https://orahako.example.test/api/version",
+      currentVersion: "1.0.0",
+      getSupportedAbis: async () => ["arm64-v8a", "armeabi-v7a"],
+      native: {
+        isNative: true,
+        capabilities: {} as PluginNativeService["capabilities"],
+      },
+    })
+
+    await expect(service.checkForUpdate()).resolves.toMatchObject({
+      apkUpdateAvailable: true,
+      apkDownloadUrl: "https://downloads.example.test/next-arm64-v8a.apk",
+      apkChecksum: "d".repeat(64),
     })
   })
 
