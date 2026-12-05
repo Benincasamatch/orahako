@@ -92,7 +92,11 @@ class SecureStorageCapability internal constructor(
     private fun migrateLegacyItem(key: String): String? {
         val legacyAlias = legacyAlias(key)
         val value = try {
-            val encrypted = legacyPreferences.get(legacyAlias) ?: return null
+            val encrypted = legacyPreferences.get(legacyAlias)
+            if (encrypted == null) {
+                deleteEmptyLegacyStore()
+                return null
+            }
             cipher.decrypt(legacyAlias, encrypted)
         } catch (_: Exception) {
             null
@@ -108,6 +112,7 @@ class SecureStorageCapability internal constructor(
         val legacyAlias = legacyAlias(key)
         try {
             legacyPreferences.remove(legacyAlias)
+            legacyPreferences.deleteIfEmpty()
         } catch (_: Exception) {
             // A later removeItem retries cleanup; the new value remains authoritative.
         }
@@ -115,6 +120,14 @@ class SecureStorageCapability internal constructor(
             cipher.delete(legacyAlias)
         } catch (_: Exception) {
             // Orphaned aliases contain no plaintext and can be retried by removeItem.
+        }
+    }
+
+    private fun deleteEmptyLegacyStore() {
+        try {
+            legacyPreferences.deleteIfEmpty()
+        } catch (_: Exception) {
+            // Best-effort cleanup of empty legacy XML file.
         }
     }
 
@@ -144,6 +157,7 @@ internal interface SecureStoragePreferences {
     fun get(key: String): String?
     fun put(key: String, value: String)
     fun remove(key: String)
+    fun deleteIfEmpty() {}
 }
 
 internal interface SecureStorageCipher {
@@ -157,8 +171,8 @@ private fun securePreferencesName(config: Map<String, Any?>): String =
         ?: SecureStorageCapability.DEFAULT_PREFERENCES_NAME
 
 private class AndroidSecureStoragePreferences(
-    context: Context,
-    name: String,
+    private val context: Context,
+    private val name: String,
 ) : SecureStoragePreferences {
     private val delegate: SharedPreferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
@@ -173,6 +187,12 @@ private class AndroidSecureStoragePreferences(
     override fun remove(key: String) {
         check(delegate.edit().remove(key).commit()) {
             "Unable to remove secure storage item"
+        }
+    }
+
+    override fun deleteIfEmpty() {
+        if (delegate.all.isEmpty()) {
+            context.deleteSharedPreferences(name)
         }
     }
 }

@@ -13,6 +13,7 @@ class SecureStorageCapabilityTest {
     private class FakePreferences : SecureStoragePreferences {
         val values = mutableMapOf<String, String>()
         var failRemoval = false
+        var deletedWhenEmptyCount = 0
 
         override fun get(key: String): String? = values[key]
 
@@ -23,6 +24,12 @@ class SecureStorageCapabilityTest {
         override fun remove(key: String) {
             if (failRemoval) throw IllegalStateException("preferences unavailable")
             values.remove(key)
+        }
+
+        override fun deleteIfEmpty() {
+            if (values.isEmpty()) {
+                deletedWhenEmptyCount += 1
+            }
         }
     }
 
@@ -331,5 +338,28 @@ class SecureStorageCapabilityTest {
         )
         assertNull(remove.failure)
         assertTrue(fixture.preferences.values.isEmpty())
+    }
+
+    @Test
+    fun deletesLegacyStoreOnlyAfterLastLegacyEntryIsMigrated() {
+        val fixture = Fixture()
+        seedLegacyItem(fixture, "first", "one")
+        seedLegacyItem(fixture, "second", "two")
+
+        val first = invoke(
+            fixture.capability,
+            SecureStorageCapability.METHOD_GET_ITEM,
+            mapOf("key" to "first"),
+        )
+        assertEquals(mapOf("value" to "one"), first.value)
+        assertEquals(0, fixture.legacyPreferences.deletedWhenEmptyCount)
+
+        val second = invoke(
+            fixture.capability,
+            SecureStorageCapability.METHOD_GET_ITEM,
+            mapOf("key" to "second"),
+        )
+        assertEquals(mapOf("value" to "two"), second.value)
+        assertEquals(1, fixture.legacyPreferences.deletedWhenEmptyCount)
     }
 }
