@@ -8,8 +8,8 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@capacitor/app": "^8.1.0",
-    "@capacitor/core": "^8.3.4",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.0",
     "@orahako/sdk": "workspace:*"
   },
   "devDependencies": {

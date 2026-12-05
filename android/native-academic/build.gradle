@@ -3,7 +3,6 @@
 // reminder alarms / foreground Live Update service.
 
 apply plugin: 'com.android.library'
-apply plugin: 'org.jetbrains.kotlin.android'
 
 // Host identity comes from the build composition; nothing here names the app
 // activity or a concrete deep-link scheme.
@@ -19,7 +18,7 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
 
     defaultConfig {
-        minSdkVersion rootProject.ext.minSdkVersion
+        minSdk rootProject.ext.minSdkVersion
         manifestPlaceholders = [
             orahakoDeepLinkScheme      : deepLinkScheme,
             orahakoDeepLinkHostSchedule: scheduleHost,
@@ -37,6 +36,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        resValues = true
     }
 }
 
