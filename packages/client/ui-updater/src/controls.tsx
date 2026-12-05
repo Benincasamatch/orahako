@@ -1,8 +1,10 @@
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronRight,
   CircleFadingArrowUp,
   Download,
+  GitBranch,
   RotateCcw,
   Settings,
 } from "lucide-react"
@@ -74,6 +76,7 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
   const [checkPhase, setCheckPhase] = useState<CheckPhase>("idle")
   const [errorMsg, setErrorMsg] = useState("")
   const [showMirrorDialog, setShowMirrorDialog] = useState(false)
+  const [showChannelDialog, setShowChannelDialog] = useState(false)
   const [dialogPreset, setDialogPreset] = useState("")
   const [dialogCustomValue, setDialogCustomValue] = useState("")
   const [dialogChannel, setDialogChannel] = useState<UpdateChannel>("stable")
@@ -89,11 +92,24 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
       setDialogPreset("__custom__")
       setDialogCustomValue(mirror)
     }
-    setDialogChannel(channel)
     setShowMirrorDialog(true)
-  }, [channel, mirror, mirrors])
+  }, [mirror, mirrors])
 
   const longPressHandlers = useLongPress(openMirrorDialog)
+
+  const openChannelDialog = () => {
+    setDialogChannel(channel)
+    setShowChannelDialog(true)
+  }
+
+  const confirmChannel = () => {
+    actions.setChannel(dialogChannel)
+    if (dialogChannel !== channel) {
+      setCheckPhase("idle")
+      setErrorMsg("")
+    }
+    setShowChannelDialog(false)
+  }
 
   const confirmMirror = () => {
     const nextMirror =
@@ -103,8 +119,7 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
           ? ""
           : dialogPreset
     actions.setMirror(nextMirror)
-    actions.setChannel(dialogChannel)
-    if (dialogChannel !== channel || nextMirror !== mirror) {
+    if (nextMirror !== mirror) {
       setCheckPhase("idle")
       setErrorMsg("")
     }
@@ -231,7 +246,6 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
               <span className="flex-1 text-left text-[15px] font-medium text-foreground">
                 {t("checkUpdate")}
               </span>
-              <span className="text-xs text-muted-foreground">{channelLabel}</span>
             </button>
           )}
           {checkPhase === "checking" && (
@@ -257,7 +271,6 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
               <span className="flex-1 text-left text-[15px] text-muted-foreground">
                 {t("upToDateDesc")}
               </span>
-              <span className="text-xs text-muted-foreground">{channelLabel}</span>
             </button>
           )}
           {checkPhase === "error" && (
@@ -282,6 +295,55 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
               </div>
             </div>
           )}
+
+          <button
+            type="button"
+            data-updater-channel=""
+            onClick={openChannelDialog}
+            className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-muted/60"
+          >
+            <GroupedListIcon>
+              <GitBranch className="size-4" />
+            </GroupedListIcon>
+            <span className="flex-1 text-left text-[15px] font-medium text-foreground">
+              {t("channel")}
+            </span>
+            <span className="text-xs text-muted-foreground">{channelLabel}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+          </button>
+
+          <Dialog open={showChannelDialog} onOpenChange={setShowChannelDialog}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t("channel")}</DialogTitle>
+                <DialogDescription className="sr-only">{t("channel")}</DialogDescription>
+              </DialogHeader>
+              <ToggleGroup
+                type="single"
+                value={dialogChannel}
+                onValueChange={(v) => {
+                  if (isUpdateChannel(v)) setDialogChannel(v)
+                }}
+                variant="outline"
+                size="sm"
+                className="flex flex-wrap"
+              >
+                <ToggleGroupItem value="stable" className="text-xs">
+                  {t("channelStable")}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="beta" className="text-xs">
+                  {t("channelBeta")}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="canary" className="text-xs">
+                  {t("channelCanary")}
+                </ToggleGroupItem>
+              </ToggleGroup>
+              <p className="text-xs text-muted-foreground">{dialogChannelDesc}</p>
+              <DialogFooter>
+                <Button onClick={confirmChannel}>{t("confirm")}</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           <Dialog open={showMirrorDialog} onOpenChange={setShowMirrorDialog}>
             <DialogContent>
@@ -321,31 +383,6 @@ export const UpdaterAboutSection: SlotComponent<UpdaterAboutSectionProps> = (pro
                     className="text-xs"
                   />
                 )}
-                <Separator />
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium">{t("channel")}</span>
-                  <ToggleGroup
-                    type="single"
-                    value={dialogChannel}
-                    onValueChange={(v) => {
-                      if (isUpdateChannel(v)) setDialogChannel(v)
-                    }}
-                    variant="outline"
-                    size="sm"
-                    className="flex flex-wrap"
-                  >
-                    <ToggleGroupItem value="stable" className="text-xs">
-                      {t("channelStable")}
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="beta" className="text-xs">
-                      {t("channelBeta")}
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="canary" className="text-xs">
-                      {t("channelCanary")}
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  <p className="text-xs text-muted-foreground">{dialogChannelDesc}</p>
-                </div>
               </div>
               <Separator />
               <div className="flex items-center justify-between">

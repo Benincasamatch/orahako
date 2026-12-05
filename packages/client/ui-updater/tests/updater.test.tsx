@@ -31,6 +31,8 @@ import {
 import {
   ConfiguredUpdateService,
   createPwaController,
+  createUpdaterPreferencesStore,
+  getVersionChannel,
   isNewer,
   updaterPlugin,
   updaterRuntimeStore,
@@ -68,6 +70,99 @@ describe("@orahako/ui-updater", () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  it("derives default channels from build versions and preserves subsequent user choices", async () => {
+    expect(getVersionChannel("1.0.0")).toBe("stable")
+    expect(getVersionChannel("1.0.0-beta.1")).toBe("beta")
+    expect(getVersionChannel("1.0.0-rc.1")).toBe("beta")
+    expect(getVersionChannel("1.0.0-alpha.1")).toBe("canary")
+    expect(getVersionChannel("1.0.0-canary.1")).toBe("canary")
+    expect(getVersionChannel("dev")).toBe("stable")
+
+    const fresh = createUpdaterPreferencesStore("canary").create()
+    expect(fresh.source.getSnapshot()).toEqual({ mirror: "", channel: "canary" })
+    fresh.dispose()
+
+    const scoped = createScopedStorage("orahako.updater")
+    const first = createUpdaterPreferencesStore("canary").create(scoped)
+    await vi.waitFor(() => expect(first.hydrated.getSnapshot()).toBe(true))
+    expect(first.source.getSnapshot().channel).toBe("canary")
+    first.actions.setChannel("beta")
+    await vi.waitFor(async () => {
+      expect(await scoped.local.getItem("preferences")).toContain('"channel":"beta"')
+    })
+    first.dispose()
+
+    const restored = createUpdaterPreferencesStore("stable").create(scoped)
+    await vi.waitFor(() => expect(restored.hydrated.getSnapshot()).toBe(true))
+    expect(restored.source.getSnapshot()).toEqual({ mirror: "", channel: "beta" })
+    restored.dispose()
+  })
+
+  it("persists the resolved default channel before automatic update checks", async () => {
+    const entries = new Map<string, string>()
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => entries.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        entries.set(key, value)
+      },
+      removeItem: (key: string) => {
+        entries.delete(key)
+      },
+    })
+    const nativePlugin = definePlugin({
+      manifest: {
+        id: "test.native",
+        name: "Test Native",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "runtime",
+        entry: "index.js",
+        provides: ["native"],
+      },
+      apply(ctx) {
+        const native: PluginNativeService = {
+          isNative: false,
+          capabilities: {
+            list: () => [],
+            has: () => false,
+            acquire: async () => async () => {},
+            invoke: (async () => undefined) as PluginNativeService["capabilities"]["invoke"],
+          },
+          saveImage: async () => ({ uri: "file:///image.png" }),
+          requestNotificationPermission: async () => false,
+          requestExactAlarmPermission: async () => false,
+          requestBatteryOptimizationExemption: async () => false,
+        }
+        ctx.set("native", native)
+      },
+    })
+    const storage = createScopedStorage("orahako.updater")
+    const runtime = new PluginRuntime()
+    try {
+      runtime.register(slotRegistryPlugin, "builtin")
+      runtime.register(i18nRegistryPlugin, "builtin")
+      runtime.register(storageRuntimePlugin, "builtin")
+      runtime.register(nativePlugin, "builtin")
+      runtime.register(updaterPlugin, "builtin", { currentVersion: "1.0.0-canary.1" })
+
+      for (const id of [
+        slotRegistryPlugin.manifest.id,
+        i18nRegistryPlugin.manifest.id,
+        storageRuntimePlugin.manifest.id,
+        nativePlugin.manifest.id,
+        updaterPlugin.manifest.id,
+      ]) {
+        await runtime.startAndWait(id)
+      }
+
+      await vi.waitFor(async () => {
+        expect(await storage.local.getItem("preferences")).toContain('"channel":"canary"')
+      })
+    } finally {
+      runtime.dispose()
+    }
   })
 
   it("reads release manifests, mirrors only allowed origins, enforces cooldowns, and compares channels", async () => {
@@ -576,6 +671,7 @@ describe("@orahako/ui-updater", () => {
         <ContributionOutlet entry={aboutEntry} slots={slots} i18n={i18n} />
       )
       expect(aboutHtml).toContain("检查更新")
+      expect(aboutHtml).toContain("更新通道")
       expect(aboutHtml).toContain("稳定版")
 
       // Trigger PWA banner state on runtime store and verify banner renders cleanly

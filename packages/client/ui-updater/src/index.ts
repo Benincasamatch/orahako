@@ -16,12 +16,13 @@ import {
   ConfiguredUpdateService,
   DEFAULT_MIRRORS,
   EMPTY_UPDATE,
+  getVersionChannel,
   isNewer,
   type ConfiguredUpdateOptions,
 } from "./service"
 import {
+  createUpdaterPreferencesStore,
   isUpdateChannel,
-  updaterPreferencesStore,
   updaterRuntimeStore,
   type UpdaterPreferencesState,
   type UpdaterPreferencesStore,
@@ -39,15 +40,16 @@ declare module "@orahako/sdk" {
 export {
   ConfiguredUpdateService,
   createPwaController,
+  createUpdaterPreferencesStore,
   DEFAULT_MIRRORS,
   EMPTY_UPDATE,
+  getVersionChannel,
   isNewer,
   isUpdateChannel,
   PWA_UPDATE_CHECK_INTERVAL_MS,
   UpdaterAboutSection,
   updaterDictionary,
   UpdaterOverlay,
-  updaterPreferencesStore,
   updaterRuntimeStore,
   type BeforeInstallPromptEvent,
   type ConfiguredUpdateOptions,
@@ -128,7 +130,9 @@ export const updaterPlugin = definePlugin<
     additionalProperties: false,
   },
   apply(ctx, config: UpdaterPluginConfig) {
-    const preferencesStore = updaterPreferencesStore.create(ctx.storage)
+    const preferencesStore = createUpdaterPreferencesStore(
+      getVersionChannel(config.currentVersion)
+    ).create(ctx.storage)
     const runtimeStore = updaterRuntimeStore.create()
     const translator = ctx.i18n.translator(updaterDictionary)
 
@@ -162,6 +166,18 @@ export const updaterPlugin = definePlugin<
     pwa.start()
 
     let disposed = false
+    let preferencesReady = false
+    const persistResolvedDefaultChannel = async (): Promise<void> => {
+      try {
+        const persisted = await ctx.storage.local.getItem("preferences")
+        if (persisted === null && !disposed) {
+          preferencesStore.actions.persistCurrent()
+        }
+      } finally {
+        preferencesReady = true
+      }
+    }
+    void persistResolvedDefaultChannel()
     ctx.effect(() => () => {
       disposed = true
       pwa.dispose()
@@ -176,7 +192,9 @@ export const updaterPlugin = definePlugin<
 
       if (config.manifestUrl) {
         const triggerAutoCheck = () => {
-          if (disposed || !preferencesStore.hydrated.getSnapshot()) return false
+          if (disposed || !preferencesReady || !preferencesStore.hydrated.getSnapshot()) {
+            return false
+          }
           const prefs = preferencesStore.source.getSnapshot()
           void service
             .checkForUpdate({

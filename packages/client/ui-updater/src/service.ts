@@ -68,7 +68,7 @@ const CHANNEL_RANK: Readonly<Record<UpdateChannel, number>> = {
   canary: 2,
 }
 
-function getVersionChannel(version: string): UpdateChannel {
+export function getVersionChannel(version: string): UpdateChannel {
   const pre = prerelease(version)
   if (!pre || pre.length === 0) return "stable"
   const tag = String(pre[0]).toLowerCase()

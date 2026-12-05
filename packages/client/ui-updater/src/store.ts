@@ -1,4 +1,4 @@
-import { defineStore } from "@orahako/sdk"
+import { defineStore, type StoreActionContext, type StoreDefinition } from "@orahako/sdk"
 import type { UpdateChannel, UpdateInfo } from "./contract"
 
 export interface UpdaterPreferencesState {
@@ -10,28 +10,39 @@ export function isUpdateChannel(value: unknown): value is UpdateChannel {
   return value === "stable" || value === "beta" || value === "canary"
 }
 
-export const updaterPreferencesStore = defineStore({
-  init: (): UpdaterPreferencesState => ({
-    mirror: "",
-    channel: "stable",
-  }),
-  persist: {
-    key: "preferences",
-    mode: "local",
-    version: 1,
+const updaterPreferencesActions = {
+  setMirror(ctx: StoreActionContext<UpdaterPreferencesState>, mirror: string) {
+    ctx.set((prev) => (prev.mirror === mirror ? prev : { ...prev, mirror }))
   },
-  actions: {
-    setMirror(ctx, mirror: string) {
-      ctx.set((prev) => (prev.mirror === mirror ? prev : { ...prev, mirror }))
-    },
-    setChannel(ctx, channel: UpdateChannel) {
-      if (!isUpdateChannel(channel)) return
-      ctx.set((prev) => (prev.channel === channel ? prev : { ...prev, channel }))
-    },
+  setChannel(ctx: StoreActionContext<UpdaterPreferencesState>, channel: UpdateChannel) {
+    if (!isUpdateChannel(channel)) return
+    ctx.set((prev) => (prev.channel === channel ? prev : { ...prev, channel }))
   },
-})
+  persistCurrent(ctx: StoreActionContext<UpdaterPreferencesState>) {
+    ctx.set((prev) => ({ ...prev }))
+  },
+}
 
-export type UpdaterPreferencesStore = typeof updaterPreferencesStore
+export type UpdaterPreferencesStore = StoreDefinition<
+  UpdaterPreferencesState,
+  typeof updaterPreferencesActions
+>
+
+export function createUpdaterPreferencesStore(
+  defaultChannel: UpdateChannel
+): UpdaterPreferencesStore {
+  return defineStore({
+    init: (): UpdaterPreferencesState => ({
+      mirror: "",
+      channel: defaultChannel,
+    }),
+    persist: {
+      key: "preferences",
+      mode: "local",
+    },
+    actions: updaterPreferencesActions,
+  })
+}
 
 export interface UpdaterRuntimeState {
   readonly updateInfo: UpdateInfo | null
