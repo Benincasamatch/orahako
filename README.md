@@ -28,7 +28,7 @@ API v1 将通用契约与内核、运行时服务、教务能力、客户端 UI�
 
 从 [GitHub Releases](https://github.com/Youwenqwq/orahako/releases) 下载最新 APK。Web 端是同一代码库的静态导出 PWA；原生端通过 Capacitor 打包，支持 OTA 热更新与外壳版本检测。应用内插件管理器可以安装市场包或可信来源的本地 ZIP。插件与应用同权，可访问凭据、会话、网络与 Native 能力，请只安装可信来源。
 
-外部插件源码维护于 [`Youwenqwq/orahako-plugins`](https://github.com/Youwenqwq/orahako-plugins)。[`orahako-community/plugin-registry`](https://github.com/orahako-community/plugin-registry) 的 `main` 分支合并后自动将产物归档至 GitHub Releases、上传至 Cloudflare R2（`https://orahako-cdn.uwen.me/plugins/<id>/<version>.zip`），并将紧凑 schema-v1 索引同步到 EdgeOne `STATS_KV`（独立 `REGISTRY_TOKEN` 鉴权）；客户端优先读取 `https://orahako.welain.com/api/plugins`，失败时回退 Registry GitHub Raw，插件 ZIP 由 `zipUrl` 指向的 R2 直接分发并校验 SHA-256。
+应用内市场索引由社区仓库 [`orahako-community/plugin-registry`](https://github.com/orahako-community/plugin-registry) 维护（插件作者可通过 Pull Request 提交声明式收录）。`main` 分支合并后自动将产物归档至 GitHub Releases、上传至 Cloudflare R2（`https://orahako-cdn.uwen.me/plugins/<id>/<version>.zip`），并将紧凑 schema-v1 索引同步到 EdgeOne `STATS_KV`（独立 `REGISTRY_TOKEN` 鉴权）；客户端优先读取 `https://orahako.welain.com/api/plugins`，失败时回退 Registry GitHub Raw，插件 ZIP 由 `zipUrl` 指向的 R2 直接分发并校验 SHA-256。
 
 ### 数据与兼容性
 
@@ -71,8 +71,6 @@ pnpm run release
 
 ## 相关项目与协议
 
-- [orahako-plugins](https://github.com/Youwenqwq/orahako-plugins) — 外部插件源码仓库
 - [orahako-community/plugin-registry](https://github.com/orahako-community/plugin-registry) — 社区插件市场索引与 ZIP 分发仓库
-- [ysu-sdk](https://github.com/Youwenqwq/ysu-sdk) — 教务系统 SDK
 
 本项目源代码按 [GPL-3.0 协议](LICENSE) 开放。

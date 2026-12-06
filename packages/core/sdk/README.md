@@ -349,10 +349,7 @@ Market indexes keep `schemaVersion: 1`; individual releases declare
 compatible app release if needed. Compatibility is filtered by API, platform,
 app version and native capabilities before selecting the highest matching
 SemVer. Direct pushes to `orahako-community/plugin-registry`'s `main` branch
-are prohibited: plugins in `Youwenqwq/orahako-plugins`
-publish by pushing a `<plugin-id>@<version>` tag so CI builds, creates a GitHub
-Release, and opens a reviewed ingest Pull Request in `orahako-community/plugin-registry`;
-other plugins open a declarative source Pull Request (specifying
+are prohibited: plugin authors open a declarative source Pull Request (specifying
 `repository`, `homepage`, and pinned `sourceRef`) so Registry CI builds via
 `@orahako/cli`, audits permission diffs, and validates immutability without
 committing `.zip` binaries to Git. Merging `main` archives immutable ZIPs to
