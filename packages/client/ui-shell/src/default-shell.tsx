@@ -905,7 +905,7 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
         ref={mainRef}
         data-shell-main=""
         className={cn(
-          "flex min-w-0 flex-1 flex-col overflow-x-hidden md:overflow-auto md:pt-[var(--safe-area-inset-top,env(safe-area-inset-top))] md:pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))]",
+          "flex min-w-0 flex-1 flex-col overflow-clip md:pt-[var(--safe-area-inset-top,env(safe-area-inset-top))] md:pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))]",
           hideChromeShell
             ? "h-dvh min-h-0 overflow-hidden pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))] md:h-auto"
             : chrome.fullscreen

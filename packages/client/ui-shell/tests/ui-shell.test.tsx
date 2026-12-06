@@ -1009,6 +1009,11 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     await act(async () => {
       router.push({ pluginId: "demo.transition", pageId: "beta" })
     })
+    const shellMain = dom.container.findByAttr("data-shell-main")
+    const mainClasses = (shellMain?.getAttribute("class") ?? "").split(/\s+/)
+    expect(mainClasses).toContain("overflow-clip")
+    expect(mainClasses).not.toContain("md:overflow-auto")
+    expect(mainClasses).not.toContain("overflow-x-hidden")
     const betaOutlet = dom.container.findByAttr("data-shell-page-outlet")
     expect(dom.container.textContent).toContain("PAGE_BETA")
     expect(betaOutlet?.hasAttribute("data-shell-capturing")).toBe(false)
