@@ -2343,4 +2343,186 @@ describe("@orahako/ui-plugin-manager", () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it("discloses customHosts in install confirmation dialog and plugin detail view", async () => {
+    let blobCounter = 0
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code = blob instanceof Blob ? "export default { apply() {} }" : ""
+      return `data:text/javascript;base64,${btoa(code)}#pm-custom-hosts-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const encoder = new TextEncoder()
+    const zipBytes = zipSync({
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          id: "community.yuzu-jukebox",
+          name: "Yuzu Jukebox",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "feature",
+          entry: "index.js",
+          customHosts: true,
+        })
+      ),
+      "index.js": encoder.encode("export default { apply() {} }\n"),
+    })
+    const zipSha = await sha256Hex(zipBytes)
+
+    const marketIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-06T00:00:00Z",
+      plugins: [
+        {
+          id: "community.yuzu-jukebox",
+          name: "Yuzu Jukebox",
+          summary: "连接自定义点歌服务器",
+          author: "community",
+          trust: "verified",
+          categories: ["toybox"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              customHosts: true,
+              zipUrl: "https://market.example.com/jukebox.zip",
+              sha256: zipSha,
+              size: zipBytes.byteLength,
+              publishedAt: "2026-12-06T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+
+    let zipFetches = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString()
+        if (url === "https://market.example.com/index.json") {
+          return new Response(JSON.stringify(marketIndex), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        }
+        if (url === "https://market.example.com/jukebox.zip") {
+          zipFetches += 1
+          return new Response(zipBytes, { status: 200 })
+        }
+        return new Response("not found", { status: 404 })
+      })
+    )
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-custom-hosts",
+        composition: {
+          id: "test.pm.custom-hosts",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/index.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      if (!node) throw new Error("expected clickable node")
+      await act(async () => {
+        const props = findReactProps(node)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        const onClick = props.onClick
+        if (typeof onClick === "function") onClick()
+      })
+    }
+
+    const dom = mountDom()
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      await clickNode(marketTab)
+      await vi.waitFor(() => {
+        expect(dom.container.textContent).toContain("Yuzu Jukebox")
+      })
+
+      // Even a verified plugin with no fixed hosts triggers confirmation when customHosts is true.
+      const toyboxGroup = dom.container.findAll(
+        (node) => node.attributes.get("data-market-group") === "toybox"
+      )[0]!
+      await clickNode(findButton(toyboxGroup, "安装"))
+      expect(zipFetches).toBe(0)
+      expect(dom.container.textContent).toContain("用户自定义外部服务器")
+
+      await clickNode(findButton(dom.container, "继续安装"))
+      await vi.waitFor(() => expect(zipFetches).toBe(1))
+
+      const router = host.runtime.context.get("router")!
+      router.push({ route: "plugin-detail", params: { id: "community.yuzu-jukebox" } })
+      const detailEntry = host.ui!.findPage("orahako.plugin-manager", "detail")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={detailEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(dom.container.textContent).toContain("声明访问的站点")
+      expect(dom.container.textContent).toContain("用户自定义外部服务器")
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
 })

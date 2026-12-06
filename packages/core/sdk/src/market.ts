@@ -17,6 +17,7 @@ export interface MarketplaceRelease {
   formFactors?: PluginFormFactor[]
   nativeCapabilities?: string[]
   hosts?: string[]
+  customHosts?: boolean
   inject?: string[]
   provides?: string[]
   requires?: Record<string, string>
@@ -312,6 +313,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
         (rawRelease.nativeCapabilities !== undefined &&
           !isNonEmptyStringArray(rawRelease.nativeCapabilities)) ||
         (rawRelease.hosts !== undefined && !isDeclaredHostArray(rawRelease.hosts)) ||
+        (rawRelease.customHosts !== undefined && typeof rawRelease.customHosts !== "boolean") ||
         (rawRelease.inject !== undefined && !isNonEmptyStringArray(rawRelease.inject)) ||
         (rawRelease.provides !== undefined && !isNonEmptyStringArray(rawRelease.provides)) ||
         (rawRelease.requires !== undefined && !isSemverRangeRecord(rawRelease.requires)) ||
@@ -340,6 +342,9 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
           ? { nativeCapabilities: [...rawRelease.nativeCapabilities] }
           : {}),
         ...(rawRelease.hosts ? { hosts: [...rawRelease.hosts] } : {}),
+        ...(typeof rawRelease.customHosts === "boolean"
+          ? { customHosts: rawRelease.customHosts }
+          : {}),
         ...(rawRelease.inject ? { inject: [...rawRelease.inject] } : {}),
         ...(rawRelease.provides ? { provides: [...rawRelease.provides] } : {}),
         ...(rawRelease.requires ? { requires: { ...rawRelease.requires } } : {}),

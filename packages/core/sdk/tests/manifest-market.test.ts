@@ -443,4 +443,86 @@ describe("marketplace index validation & v1 release selection", () => {
       })
     ).toThrow(/Invalid release/)
   })
+
+  it("validates optional customHosts on manifests and marketplace releases", () => {
+    const manifest = validatePluginManifest({
+      id: "community.yuzu-jukebox",
+      name: "Yuzu Jukebox",
+      version: "1.0.0",
+      apiVersion: 1,
+      kind: "feature",
+      entry: "index.js",
+      customHosts: true,
+    })
+    expect(manifest.customHosts).toBe(true)
+
+    expect(() =>
+      validatePluginManifest({
+        id: "community.yuzu-jukebox",
+        name: "Yuzu Jukebox",
+        version: "1.0.0",
+        apiVersion: 1,
+        kind: "feature",
+        entry: "index.js",
+        customHosts: "yes",
+      })
+    ).toThrow(PluginManifestError)
+
+    const indexWithCustomHosts = validateMarketplaceIndex({
+      schemaVersion: 1,
+      updatedAt: "2026-12-06T00:00:00Z",
+      plugins: [
+        {
+          id: "community.yuzu-jukebox",
+          name: "Yuzu Jukebox",
+          summary: "Self-hosted jukebox client",
+          author: "community",
+          trust: "verified",
+          categories: ["toybox"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              customHosts: true,
+              zipUrl: "https://example.com/jukebox.zip",
+              sha256: "c".repeat(64),
+              size: 1024,
+              publishedAt: "2026-12-06T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    })
+    expect(indexWithCustomHosts.plugins[0]?.versions[0]?.customHosts).toBe(true)
+
+    expect(() =>
+      validateMarketplaceIndex({
+        schemaVersion: 1,
+        updatedAt: "2026-12-06T00:00:00Z",
+        plugins: [
+          {
+            id: "community.yuzu-jukebox",
+            name: "Yuzu Jukebox",
+            summary: "Self-hosted jukebox client",
+            author: "community",
+            trust: "verified",
+            categories: ["toybox"],
+            versions: [
+              {
+                version: "1.0.0",
+                apiVersion: 1,
+                platforms: ["web"],
+                customHosts: "true",
+                zipUrl: "https://example.com/jukebox.zip",
+                sha256: "c".repeat(64),
+                size: 1024,
+                publishedAt: "2026-12-06T00:00:00Z",
+              },
+            ],
+          },
+        ],
+      })
+    ).toThrow(/Invalid release/)
+  })
 })

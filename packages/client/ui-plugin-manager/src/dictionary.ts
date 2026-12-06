@@ -78,8 +78,13 @@ export const pluginsDictionary = defineDictionary({
     installDialogTitle: "安装“{name}”",
     updateDialogTitle: "更新“{name}”",
     installDialogHostsDesc: "该插件声明会访问以下外部站点：",
+    installDialogCustomHostsDesc: "该插件声明会连接你自行配置的外部服务器。",
+    installDialogHostsAndCustomDesc:
+      "该插件声明会访问以下外部站点，并支持连接你自行配置的外部服务器：",
     installDialogUnreviewedDesc: "该插件尚未经过插件仓库审核，请确认信任来源后再继续。",
     installDialogHostsNote: "此列表由插件作者声明并经市场审核，不构成网络隔离沙箱。",
+    customHostsLabel: "用户自定义外部服务器",
+    customHostsHint: "实际地址由你在插件内自行填写，客户端直连，不经由宿主代理。",
     installDialogCancel: "取消",
     installDialogConfirmInstall: "继续安装",
     installDialogConfirmUpdate: "继续更新",
@@ -213,10 +218,17 @@ export const pluginsDictionary = defineDictionary({
     installDialogTitle: "Install {name}",
     updateDialogTitle: "Update {name}",
     installDialogHostsDesc: "This plugin declares access to the following external hosts:",
+    installDialogCustomHostsDesc:
+      "This plugin declares that it connects to user-configured external servers.",
+    installDialogHostsAndCustomDesc:
+      "This plugin declares access to the following external hosts and user-configured external servers:",
     installDialogUnreviewedDesc:
       "This plugin has not been reviewed by the plugin registry. Make sure you trust the source before continuing.",
     installDialogHostsNote:
       "Declared by the plugin author and reviewed by the registry; this is informational and not a network sandbox.",
+    customHostsLabel: "User-configured external servers",
+    customHostsHint:
+      "Endpoints are entered by you inside the plugin and connect directly without the host proxy.",
     installDialogCancel: "Cancel",
     installDialogConfirmInstall: "Install",
     installDialogConfirmUpdate: "Update",

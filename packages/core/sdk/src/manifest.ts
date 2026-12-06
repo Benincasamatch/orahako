@@ -52,6 +52,12 @@ export interface PluginManifest {
    * during installation and used for registry/proxy review; not a sandbox.
    */
   hosts?: string[]
+  /**
+   * Declares that this plugin connects to user-configured external servers
+   * (e.g. self-hosted services) whose hostnames cannot be enumerated in `hosts`.
+   * Informational metadata surfaced during installation; not a network sandbox.
+   */
+  customHosts?: boolean
   /** Marks provider-like functionality as always supported; manager protection comes from composition. */
   required?: boolean
   /**
@@ -231,6 +237,9 @@ export function validatePluginManifest(input: unknown): PluginManifest {
   if (input.hosts !== undefined && !isDeclaredHostArray(input.hosts)) {
     issues.push("hosts must be a list of unique lowercase hostnames without scheme, port, or path")
   }
+  if (input.customHosts !== undefined && typeof input.customHosts !== "boolean") {
+    issues.push("customHosts must be a boolean")
+  }
   if (input.configSchema !== undefined && !isPlainRecord(input.configSchema)) {
     issues.push("configSchema must be a JSON Schema object")
   }
@@ -278,6 +287,7 @@ export function validatePluginManifest(input: unknown): PluginManifest {
       ? { nativeCapabilities: [...input.nativeCapabilities] }
       : {}),
     ...(isDeclaredHostArray(input.hosts) ? { hosts: [...input.hosts] } : {}),
+    ...(typeof input.customHosts === "boolean" ? { customHosts: input.customHosts } : {}),
     ...(typeof input.required === "boolean" ? { required: input.required } : {}),
     ...(typeof input.providerIndependent === "boolean"
       ? { providerIndependent: input.providerIndependent }
