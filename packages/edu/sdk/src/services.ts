@@ -236,9 +236,9 @@ export interface OverviewWidgetSpec<
   readonly titleKey?: string
   readonly description?: string
   readonly descriptionKey?: string
-  readonly icon: PluginIcon
+  readonly icon?: PluginIcon
   readonly region: OverviewWidgetRegion
-  readonly defaultVisible: boolean
+  readonly defaultVisible?: boolean
   readonly order?: number
   readonly slice?: AcademicSliceKey
   readonly capability?: string

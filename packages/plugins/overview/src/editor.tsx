@@ -20,7 +20,6 @@ import {
   Check,
   EyeOff,
   GripVertical,
-  LayoutDashboard,
   Plus,
   RotateCcw,
   UserRound,
@@ -118,7 +117,7 @@ function SortablePreview({
   id,
   title,
   description,
-  icon,
+  icon: Icon,
   first,
   last,
   compact,
@@ -129,7 +128,7 @@ function SortablePreview({
   readonly id: OverviewWidgetId
   readonly title: string
   readonly description: string
-  readonly icon?: WidgetIcon
+  readonly icon: WidgetIcon
   readonly first: boolean
   readonly last: boolean
   readonly compact: boolean
@@ -137,7 +136,6 @@ function SortablePreview({
   readonly onMove: (direction: -1 | 1) => void
   readonly onHide: () => void
 }) {
-  const Icon = icon ?? LayoutDashboard
   const {
     attributes,
     listeners,
@@ -451,36 +449,33 @@ function AddLibrary({
               <p className="px-1 text-xs text-muted-foreground">{t("layout.allAdded")}</p>
             ) : (
               <GroupedList inset="icon">
-                {items.map(({ id, title, description, icon }) => {
-                  const Icon = icon ?? LayoutDashboard
-                  return (
-                    <div key={id} className="flex items-center gap-3 px-4 py-3">
-                      <GroupedListIcon>
-                        <Icon className="size-4" aria-hidden="true" />
-                      </GroupedListIcon>
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate text-[15px] font-medium text-foreground">
-                          {title}
+                {items.map(({ id, title, description, icon: Icon }) => (
+                  <div key={id} className="flex items-center gap-3 px-4 py-3">
+                    <GroupedListIcon>
+                      <Icon className="size-4" aria-hidden="true" />
+                    </GroupedListIcon>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-[15px] font-medium text-foreground">
+                        {title}
+                      </span>
+                      {description && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {description}
                         </span>
-                        {description && (
-                          <span className="truncate text-xs text-muted-foreground">
-                            {description}
-                          </span>
-                        )}
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="h-7 shrink-0 rounded-full px-3 text-xs"
-                        onClick={() => onAdd(id)}
-                        aria-label={t("layout.addWidget", { title })}
-                      >
-                        <Plus className="size-3.5" />
-                        {t("layout.add")}
-                      </Button>
+                      )}
                     </div>
-                  )
-                })}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 shrink-0 rounded-full px-3 text-xs"
+                      onClick={() => onAdd(id)}
+                      aria-label={t("layout.addWidget", { title })}
+                    >
+                      <Plus className="size-3.5" />
+                      {t("layout.add")}
+                    </Button>
+                  </div>
+                ))}
               </GroupedList>
             )}
           </SettingsSection>

@@ -228,7 +228,7 @@ export const overviewPlugin = definePlugin({
           ): ResolvedWidgetMeta => ({
             title: resolveOverviewWidgetText(widget, "title", locale, i18n),
             description: resolveOverviewWidgetText(widget, "description", locale, i18n),
-            icon: widget.icon ?? LayoutDashboard,
+            icon: widget.icon,
             region: widget.region,
           }),
           openOverview: openOverviewRoute,

@@ -709,13 +709,13 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
       },
       inject: ["overview"] as const,
       apply(ctx) {
-        // Simulate an external plugin that omits icon and defaultVisible at runtime.
+        // External plugin omitting optional icon and defaultVisible.
         ctx.overview.registerWidget(
           {
             id: "now-playing",
             title: "Jukebox Now Playing",
             region: "content",
-          } as unknown as Parameters<typeof ctx.overview.registerWidget>[0],
+          },
           () => <div>Playing</div>
         )
         ctx.overview.registerWidget(
@@ -785,6 +785,7 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
 
       expect(nowPlaying.providerIndependent).toBe(true)
       expect(nowPlaying.defaultVisible).toBe(true)
+      expect(nowPlaying.icon).toBeDefined()
       expect(isWidgetSupportedByProvider(nowPlaying, restrictedProvider)).toBe(true)
       // Explicit slice requirements still apply even for providerIndependent plugins.
       expect(isWidgetSupportedByProvider(needsGrades, restrictedProvider)).toBe(false)
