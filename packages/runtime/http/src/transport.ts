@@ -182,6 +182,7 @@ const DIRECT_FORBIDDEN_HEADERS = new Set([
   "accept-encoding",
   "content-length",
   "connection",
+  "x-activation",
 ])
 
 async function directHttpSend(req: HttpRequest): Promise<HttpResponse> {
@@ -191,7 +192,7 @@ async function directHttpSend(req: HttpRequest): Promise<HttpResponse> {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers ?? {})) {
     const lower = key.toLowerCase()
-    if (DIRECT_FORBIDDEN_HEADERS.has(lower)) continue
+    if (DIRECT_FORBIDDEN_HEADERS.has(lower) || lower.startsWith("x-proxy-")) continue
     if (isFormData && lower === "content-type") continue
     headers.set(key, value)
   }

@@ -536,6 +536,107 @@ describe("@orahako/ui-activation", () => {
     }
   })
 
+  it("never attaches x-activation or clears token on Web transport: 'direct' requests", async () => {
+    capacitorMocks.isNative = false
+    const localBackend = new MemoryKeyValueStorage()
+    const secureBackend = new MemoryKeyValueStorage()
+    secureBackend.data.set(
+      `orahako-plugin:${ACTIVATION_PLUGIN_ID}:activation`,
+      JSON.stringify({ version: 1, state: { token: "persisted-secret" } })
+    )
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString()
+      if (url.startsWith("https://jukebox.example/")) {
+        return new Response(JSON.stringify({ code: "ACTIVATION_REQUIRED" }), {
+          status: 403,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      return new Response("proxy-ok", {
+        status: 200,
+        headers: { "x-proxy-status": "200" },
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const runtime = new PluginRuntime()
+    let consumerHttp!: PluginHttpService
+
+    const customStoragePlugin = definePlugin({
+      manifest: {
+        id: "test.direct-storage",
+        name: "Direct Storage",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "runtime",
+        entry: "index.js",
+        provides: ["storage"],
+      },
+      apply(ctx) {
+        ctx.set(
+          "storage",
+          new NamespacedStorageService({ local: localBackend, secure: secureBackend })
+        )
+      },
+    })
+
+    const consumerPlugin = definePlugin({
+      manifest: {
+        id: "test.direct-consumer",
+        name: "Direct Consumer",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["http"],
+      },
+      inject: ["http"] as const,
+      apply(ctx) {
+        consumerHttp = ctx.http
+      },
+    })
+
+    try {
+      runtime.register(slotRegistryPlugin, "builtin")
+      runtime.register(i18nRegistryPlugin, "builtin")
+      runtime.register(customStoragePlugin, "builtin")
+      runtime.register(httpRuntimePlugin, "builtin")
+      runtime.register(activationPlugin, "builtin", { required: true })
+      runtime.register(consumerPlugin, "builtin")
+
+      await runtime.startAndWait(slotRegistryPlugin.manifest.id)
+      await runtime.startAndWait(i18nRegistryPlugin.manifest.id)
+      await runtime.startAndWait(customStoragePlugin.manifest.id)
+      await runtime.startAndWait(httpRuntimePlugin.manifest.id)
+      await runtime.startAndWait(activationPlugin.manifest.id)
+      await runtime.startAndWait(consumerPlugin.manifest.id)
+
+      // Direct third-party request must not receive x-activation, and its 403 must not clear the token.
+      const directResp = await consumerHttp.send({
+        method: "GET",
+        url: "https://jukebox.example/api/v1/auth/oidc/config",
+        redirect: "follow",
+        transport: "direct",
+      })
+      expect(directResp.status).toBe(403)
+      const directInit = fetchMock.mock.calls[0]?.[1]
+      expect(new Headers(directInit?.headers).get(ACTIVATION_HEADER)).toBeNull()
+
+      // Subsequent proxied request still carries the intact activation token.
+      await consumerHttp.send({
+        method: "GET",
+        url: "https://jwxt.ysu.edu.cn/api/test",
+        redirect: "manual",
+      })
+      const proxyInit = fetchMock.mock.calls[1]?.[1]
+      expect(new Headers(proxyInit?.headers).get(ACTIVATION_HEADER)).toBe("persisted-secret")
+    } finally {
+      runtime.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("renders ActivationGate through shell.gate chain slot and ContributionOutlet across hydration, verification, locale, and native passthrough", async () => {
     const dom = mountInteractiveDom()
     activeUnmount = dom.unmount

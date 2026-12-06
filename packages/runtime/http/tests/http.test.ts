@@ -1385,6 +1385,8 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
           "User-Agent": "CustomUA",
           Referer: "https://example.com",
           Origin: "https://example.com",
+          "X-Activation": "host-secret",
+          "X-Proxy-Target": "https://ignored.example",
         },
         body: JSON.stringify({ title: "Track 1" }),
         redirect: "follow",
@@ -1412,6 +1414,8 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
       expect(sentHeaders.get("user-agent")).toBeNull()
       expect(sentHeaders.get("referer")).toBeNull()
       expect(sentHeaders.get("origin")).toBeNull()
+      expect(sentHeaders.get("x-activation")).toBeNull()
+      expect(sentHeaders.get("x-proxy-target")).toBeNull()
 
       // GET with direct transport never attaches a body.
       await consumerHttp.send({
