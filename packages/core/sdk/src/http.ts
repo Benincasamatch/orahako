@@ -35,6 +35,8 @@ export interface CookieEntry {
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD"
 
+export type HttpTransportMode = "proxy" | "direct"
+
 export interface HttpRequest {
   readonly method: HttpMethod
   readonly url: string
@@ -46,6 +48,13 @@ export interface HttpRequest {
   readonly signal?: AbortSignal
   readonly responseType?: string
   readonly proxyTargetInHeader?: boolean
+  /**
+   * Web transport mode. `"proxy"` (default) forwards via the host's `/api/proxy`
+   * endpoint; `"direct"` invokes browser `fetch()` directly for CORS-enabled
+   * endpoints (such as user-configured servers). Native Capacitor builds always
+   * use `CapacitorHttp` directly.
+   */
+  readonly transport?: HttpTransportMode
   /** Counts this request toward an open task opened via `activity.beginTask`. */
   readonly task?: number
 }

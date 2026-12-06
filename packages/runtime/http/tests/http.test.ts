@@ -1333,4 +1333,118 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
 
     expect(capacitorMocks.request).not.toHaveBeenCalled()
   })
+
+  it("bypasses /api/proxy on Web when transport is 'direct' while preserving pipelines, activity, and Capacitor native transport", async () => {
+    capacitorMocks.isNative = false
+    const fetchSpy = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 201,
+          headers: { "Content-Type": "application/json", "X-Server": "jukebox" },
+        })
+    )
+    vi.stubGlobal("fetch", fetchSpy)
+
+    const runtime = new PluginRuntime()
+    const seenPipelineUrls: string[] = []
+    let consumerHttp!: PluginHttpService
+
+    const consumerPlugin = definePlugin({
+      manifest: {
+        id: "test.direct.consumer",
+        name: "Direct Consumer",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["http"],
+      },
+      inject: ["http"] as const,
+      apply(ctx) {
+        consumerHttp = ctx.http
+        ctx.on("http/request", (req) => {
+          seenPipelineUrls.push(req.url)
+          return req
+        })
+      },
+    })
+
+    try {
+      runtime.register(httpRuntimePlugin, "builtin", { proxyPath: "/api/proxy" })
+      runtime.register(consumerPlugin, "external")
+      runtime.start(httpRuntimePlugin.manifest.id)
+      runtime.start(consumerPlugin.manifest.id)
+
+      const res = await consumerHttp.send({
+        method: "POST",
+        url: "http://192.168.1.50:8080/api/songs#frag",
+        headers: {
+          Authorization: "Bearer secret",
+          "Content-Type": "application/json",
+          Cookie: "sid=1",
+          "User-Agent": "CustomUA",
+          Referer: "https://example.com",
+          Origin: "https://example.com",
+        },
+        body: JSON.stringify({ title: "Track 1" }),
+        redirect: "follow",
+        transport: "direct",
+      })
+
+      expect(res.status).toBe(201)
+      expect(res.headers["x-server"]).toBe("jukebox")
+      expect(await res.text()).toBe(JSON.stringify({ ok: true }))
+      expect(seenPipelineUrls).toEqual(["http://192.168.1.50:8080/api/songs#frag"])
+      expect(consumerHttp.activity.getSnapshot().history.at(-1)).toMatchObject({
+        method: "POST",
+        outcome: "ok",
+      })
+
+      const [calledUrl, calledInit] = fetchSpy.mock.calls[0] ?? []
+      expect(calledUrl).toBe("http://192.168.1.50:8080/api/songs")
+      expect(calledInit?.method).toBe("POST")
+      expect(calledInit?.redirect).toBe("follow")
+      expect(calledInit?.body).toBe(JSON.stringify({ title: "Track 1" }))
+      const sentHeaders = new Headers(calledInit?.headers)
+      expect(sentHeaders.get("authorization")).toBe("Bearer secret")
+      expect(sentHeaders.get("content-type")).toBe("application/json")
+      expect(sentHeaders.get("cookie")).toBeNull()
+      expect(sentHeaders.get("user-agent")).toBeNull()
+      expect(sentHeaders.get("referer")).toBeNull()
+      expect(sentHeaders.get("origin")).toBeNull()
+
+      // GET with direct transport never attaches a body.
+      await consumerHttp.send({
+        method: "GET",
+        url: "http://192.168.1.50:8080/api/songs",
+        body: "ignored",
+        redirect: "manual",
+        transport: "direct",
+      })
+      const [, getInit] = fetchSpy.mock.calls[1] ?? []
+      expect(getInit?.body).toBeUndefined()
+      expect(getInit?.redirect).toBe("manual")
+
+      // Native Capacitor builds continue to use CapacitorHttp even with transport: "direct".
+      capacitorMocks.isNative = true
+      capacitorMocks.request.mockResolvedValueOnce({
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+        data: '{"ok":true}',
+        url: "http://192.168.1.50:8080/api/songs",
+      })
+      const nativeRes = await consumerHttp.send({
+        method: "GET",
+        url: "http://192.168.1.50:8080/api/songs",
+        redirect: "manual",
+        transport: "direct",
+      })
+      expect(nativeRes.status).toBe(200)
+      expect(capacitorMocks.request).toHaveBeenCalledTimes(1)
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      runtime.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
 })

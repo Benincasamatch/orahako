@@ -173,6 +173,54 @@ async function proxyHttpSend(req: HttpRequest, proxyPath: string): Promise<HttpR
   }
 }
 
+const DIRECT_FORBIDDEN_HEADERS = new Set([
+  "cookie",
+  "user-agent",
+  "referer",
+  "origin",
+  "host",
+  "accept-encoding",
+  "content-length",
+  "connection",
+])
+
+async function directHttpSend(req: HttpRequest): Promise<HttpResponse> {
+  const allowsBody = req.method !== "GET" && req.method !== "HEAD"
+  const requestBody = allowsBody ? req.body : undefined
+  const isFormData = typeof FormData !== "undefined" && requestBody instanceof FormData
+  const headers = new Headers()
+  for (const [key, value] of Object.entries(req.headers ?? {})) {
+    const lower = key.toLowerCase()
+    if (DIRECT_FORBIDDEN_HEADERS.has(lower)) continue
+    if (isFormData && lower === "content-type") continue
+    headers.set(key, value)
+  }
+
+  const targetUrl = stripUrlFragment(req.url)
+  const timeoutSignal = AbortSignal.timeout(req.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+  const response = await fetch(targetUrl, {
+    method: req.method,
+    headers,
+    body: requestBody,
+    cache: "no-store",
+    redirect: req.redirect,
+    signal: req.signal ? AbortSignal.any([timeoutSignal, req.signal]) : timeoutSignal,
+  })
+
+  const respHeaders: Record<string, string | string[]> = {}
+  for (const [key, value] of response.headers.entries()) {
+    respHeaders[key.toLowerCase()] = value
+  }
+
+  return {
+    status: response.status,
+    headers: respHeaders,
+    url: response.url || req.url,
+    text: () => response.clone().text(),
+    arrayBuffer: () => response.clone().arrayBuffer(),
+  }
+}
+
 type CapacitorFormDataEntry =
   | { readonly type: "string"; readonly key: string; readonly value: string }
   | {
@@ -355,6 +403,9 @@ export async function executeTransportHop(
   if (native) {
     return capacitorHttpSend(req)
   }
+  if (req.transport === "direct") {
+    return directHttpSend(req)
+  }
   const proxyPath = options?.proxyPath ?? DEFAULT_PROXY_PATH
   return proxyHttpSend(req, proxyPath)
 }
@@ -363,7 +414,8 @@ export async function executeStatelessTransport(
   req: HttpRequest,
   options?: TransportOptions
 ): Promise<HttpResponse> {
-  if (req.redirect === "manual") {
+  const native = (options?.isNative ?? isCapacitor)()
+  if (req.redirect === "manual" || (!native && req.transport === "direct")) {
     return executeTransportHop(req, options)
   }
 

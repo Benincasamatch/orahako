@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Globe, ShieldAlert } from "lucide-react"
+import { AlertTriangle, ArrowRight, Globe, Server, ShieldAlert } from "lucide-react"
 import { useState } from "react"
 import type {
   MarketplacePlugin,
@@ -48,6 +48,16 @@ export function InstallConfirmDialog({
   }
   const active = pending ?? rendered
   const hosts = active?.release.hosts ?? []
+  const customHosts = active?.release.customHosts === true
+  const hasNetworkDisclosure = hosts.length > 0 || customHosts
+  const dialogDescriptionKey: TranslationKeyOf<PluginsDictionary> =
+    hosts.length > 0 && customHosts
+      ? "installDialogHostsAndCustomDesc"
+      : hosts.length > 0
+        ? "installDialogHostsDesc"
+        : customHosts
+          ? "installDialogCustomHostsDesc"
+          : "installDialogUnreviewedDesc"
 
   return (
     <Dialog
@@ -69,9 +79,7 @@ export function InstallConfirmDialog({
                 v{active.release.version}
               </span>
             </DialogTitle>
-            <DialogDescription>
-              {t(hosts.length > 0 ? "installDialogHostsDesc" : "installDialogUnreviewedDesc")}
-            </DialogDescription>
+            <DialogDescription>{t(dialogDescriptionKey)}</DialogDescription>
           </DialogHeader>
           {active.plugin.trust === "unreviewed" && (
             <div
@@ -82,7 +90,7 @@ export function InstallConfirmDialog({
               <span>{t("unreviewedWarning")}</span>
             </div>
           )}
-          {hosts.length > 0 && (
+          {hasNetworkDisclosure && (
             <>
               <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
                 {hosts.map((host) => (
@@ -94,6 +102,17 @@ export function InstallConfirmDialog({
                     <span className="truncate">{host}</span>
                   </li>
                 ))}
+                {customHosts && (
+                  <li className="flex items-start gap-2 text-xs text-foreground">
+                    <Server className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="font-medium">{t("customHostsLabel")}</div>
+                      <p className="leading-relaxed text-muted-foreground">
+                        {t("customHostsHint")}
+                      </p>
+                    </div>
+                  </li>
+                )}
               </ul>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t("installDialogHostsNote")}

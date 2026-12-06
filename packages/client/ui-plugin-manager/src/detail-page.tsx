@@ -7,6 +7,7 @@ import {
   Package,
   Power,
   Puzzle,
+  Server,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -240,6 +241,7 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
     installedManifest?.hosts && installedManifest.hosts.length > 0
       ? installedManifest.hosts
       : (latestRelease?.hosts ?? [])
+  const displayCustomHosts = installedManifest?.customHosts ?? latestRelease?.customHosts ?? false
   const displayFormFactors = installedManifest?.formFactors ?? latestRelease?.formFactors
   const exclusive = exclusiveFormFactor(displayFormFactors)
 
@@ -293,7 +295,7 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
     if (plugin.withdrawn) return
     if (!askConfirmFormFactor(plugin.name, release.formFactors)) return
     const hasDeclaredHosts = Boolean(release.hosts && release.hosts.length > 0)
-    if (hasDeclaredHosts || plugin.trust === "unreviewed") {
+    if (hasDeclaredHosts || Boolean(release.customHosts) || plugin.trust === "unreviewed") {
       setPendingRelease({ plugin, release, mode })
       return
     }
@@ -536,7 +538,7 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
     <div className={inDialog ? "flex flex-col gap-5" : "flex flex-col gap-6"}>
       {summaryContent}
 
-      {displayHosts.length > 0 && (
+      {(displayHosts.length > 0 || displayCustomHosts) && (
         <SettingsSection title={t("detailSectionHosts")}>
           <GroupedList inset="edge">
             {displayHosts.map((host) => (
@@ -545,6 +547,17 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
                 <span className="truncate font-mono text-xs text-foreground">{host}</span>
               </div>
             ))}
+            {displayCustomHosts && (
+              <div className="flex items-start gap-2.5 px-4 py-3">
+                <Server className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-xs font-medium text-foreground">{t("customHostsLabel")}</div>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t("customHostsHint")}
+                  </p>
+                </div>
+              </div>
+            )}
           </GroupedList>
           <p className="px-1 text-xs leading-relaxed text-muted-foreground">
             {t("installDialogHostsNote")}
@@ -597,9 +610,9 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
                         {release.changelog}
                       </p>
                     )}
-                    {release.hosts && release.hosts.length > 0 && (
+                    {((release.hosts && release.hosts.length > 0) || release.customHosts) && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {release.hosts.map((host) => (
+                        {release.hosts?.map((host) => (
                           <span
                             key={host}
                             className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
@@ -608,6 +621,12 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
                             {host}
                           </span>
                         ))}
+                        {release.customHosts && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                            <Server className="size-3" />
+                            {t("customHostsLabel")}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>

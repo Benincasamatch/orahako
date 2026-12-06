@@ -43,8 +43,8 @@ The manifest must use `apiVersion: 1`:
 lowercase dot-separated segments and `version` is SemVer. `entry`, `background`,
 `styles` and `icon` are safe relative paths inside the ZIP. Optional fields are
 `background`, `description`, `author`, `homepage`, `categories`, `formFactors`,
-`requires`, `provides`, `configSchema`, `nativeCapabilities`, `hosts`, `required`
-and `providerIndependent`.
+`requires`, `provides`, `configSchema`, `nativeCapabilities`, `hosts`, `customHosts`,
+`required` and `providerIndependent`.
 
 The kernel rejects unsafe paths, duplicate files, missing declared files and
 invalid UTF-8 in the manifest. Default limits are 20 MiB for the ZIP, 8 MiB per
@@ -66,6 +66,11 @@ file, 32 MiB total uncompressed, 512 files and 64 KiB for `manifest.json`.
   such as `["seat.ysu.edu.cn"]`) that the plugin communicates with. It is surfaced
   in the install confirmation dialog and plugin detail view for user transparency
   (and Web proxy review); it is informational metadata, not a network sandbox.
+- `customHosts` (`boolean`) declares that the plugin connects to user-configured
+  external servers (such as self-hosted services) whose hostnames cannot be
+  enumerated in `hosts`. Pair it with `transport: "direct"` on `ctx.http.send` so
+  Web builds call the user's CORS-enabled server directly without routing through
+  the host `/api/proxy`.
 - `formFactors` optionally restricts target layouts (`"desktop"` / `"mobile"`).
 - `background` declares an optional standalone headless JS entry bundled as IIFE
   for `background.tasks@1` (QuickJS).
