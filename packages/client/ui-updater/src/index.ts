@@ -21,8 +21,8 @@ import {
   type ConfiguredUpdateOptions,
 } from "./service"
 import {
-  createUpdaterPreferencesStore,
   isUpdateChannel,
+  updaterPreferencesStore,
   updaterRuntimeStore,
   type UpdaterPreferencesState,
   type UpdaterPreferencesStore,
@@ -40,7 +40,6 @@ declare module "@orahako/sdk" {
 export {
   ConfiguredUpdateService,
   createPwaController,
-  createUpdaterPreferencesStore,
   DEFAULT_MIRRORS,
   EMPTY_UPDATE,
   getVersionChannel,
@@ -50,6 +49,7 @@ export {
   UpdaterAboutSection,
   updaterDictionary,
   UpdaterOverlay,
+  updaterPreferencesStore,
   updaterRuntimeStore,
   type BeforeInstallPromptEvent,
   type ConfiguredUpdateOptions,
@@ -130,9 +130,8 @@ export const updaterPlugin = definePlugin<
     additionalProperties: false,
   },
   apply(ctx, config: UpdaterPluginConfig) {
-    const preferencesStore = createUpdaterPreferencesStore(
-      getVersionChannel(config.currentVersion)
-    ).create(ctx.storage)
+    const defaultChannel = getVersionChannel(config.currentVersion)
+    const preferencesStore = updaterPreferencesStore.create(ctx.storage)
     const runtimeStore = updaterRuntimeStore.create()
     const translator = ctx.i18n.translator(updaterDictionary)
 
@@ -166,18 +165,6 @@ export const updaterPlugin = definePlugin<
     pwa.start()
 
     let disposed = false
-    let preferencesReady = false
-    const persistResolvedDefaultChannel = async (): Promise<void> => {
-      try {
-        const persisted = await ctx.storage.local.getItem("preferences")
-        if (persisted === null && !disposed) {
-          preferencesStore.actions.persistCurrent()
-        }
-      } finally {
-        preferencesReady = true
-      }
-    }
-    void persistResolvedDefaultChannel()
     ctx.effect(() => () => {
       disposed = true
       pwa.dispose()
@@ -189,38 +176,39 @@ export const updaterPlugin = definePlugin<
     // Confirm startup with native.ota@1 immediately so newly applied OTA bundles commit before appReadyTimeoutMs.
     if (ctx.native.isNative) {
       service.notifyAppReady().catch(() => {})
+    }
 
-      if (config.manifestUrl) {
-        const triggerAutoCheck = () => {
-          if (disposed || !preferencesReady || !preferencesStore.hydrated.getSnapshot()) {
-            return false
-          }
-          const prefs = preferencesStore.source.getSnapshot()
-          void service
-            .checkForUpdate({
-              automatic: true,
-              mirror: prefs.mirror,
-              channel: prefs.channel,
-            })
-            .then((info) => {
-              if (disposed) return
-              if (info.available || info.apkUpdateAvailable) {
-                runtimeStore.actions.presentUpdate(info)
-              }
-            })
-            .catch(() => {})
-          return true
-        }
-
-        if (!triggerAutoCheck()) {
-          const unsubHydrated = preferencesStore.hydrated.subscribe(() => {
-            if (triggerAutoCheck()) {
-              unsubHydrated()
+    const onPreferencesHydrated = () => {
+      if (disposed || !preferencesStore.hydrated.getSnapshot()) return false
+      if (preferencesStore.source.getSnapshot().channel === null) {
+        preferencesStore.actions.setChannel(defaultChannel)
+      }
+      if (ctx.native.isNative && config.manifestUrl) {
+        const prefs = preferencesStore.source.getSnapshot()
+        void service
+          .checkForUpdate({
+            automatic: true,
+            mirror: prefs.mirror,
+            channel: prefs.channel ?? defaultChannel,
+          })
+          .then((info) => {
+            if (disposed) return
+            if (info.available || info.apkUpdateAvailable) {
+              runtimeStore.actions.presentUpdate(info)
             }
           })
-          ctx.effect(() => unsubHydrated)
-        }
+          .catch(() => {})
       }
+      return true
+    }
+
+    if (!onPreferencesHydrated()) {
+      const unsubHydrated = preferencesStore.hydrated.subscribe(() => {
+        if (onPreferencesHydrated()) {
+          unsubHydrated()
+        }
+      })
+      ctx.effect(() => unsubHydrated)
     }
 
     ctx.slots.inject("shell.overlay", () =>
@@ -252,6 +240,7 @@ export const updaterPlugin = definePlugin<
           inject: () => ({
             updater: service,
             currentVersion: config.currentVersion,
+            defaultChannel,
             isNative: () => ctx.native.isNative,
             onPresentUpdate: (info: UpdateInfo) => runtimeStore.actions.presentUpdate(info),
             promptPwaInstall: () => pwa.promptInstall(),

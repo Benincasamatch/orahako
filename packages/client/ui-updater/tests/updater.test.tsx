@@ -31,10 +31,10 @@ import {
 import {
   ConfiguredUpdateService,
   createPwaController,
-  createUpdaterPreferencesStore,
   getVersionChannel,
   isNewer,
   updaterPlugin,
+  updaterPreferencesStore,
   updaterRuntimeStore,
   type PluginUpdateService,
 } from "../src/index"
@@ -80,27 +80,38 @@ describe("@orahako/ui-updater", () => {
     expect(getVersionChannel("1.0.0-canary.1")).toBe("canary")
     expect(getVersionChannel("dev")).toBe("stable")
 
-    const fresh = createUpdaterPreferencesStore("canary").create()
-    expect(fresh.source.getSnapshot()).toEqual({ mirror: "", channel: "canary" })
+    const fresh = updaterPreferencesStore.create()
+    expect(fresh.source.getSnapshot()).toEqual({ mirror: "", channel: null })
     fresh.dispose()
 
     const scoped = createScopedStorage("orahako.updater")
-    const first = createUpdaterPreferencesStore("canary").create(scoped)
+    const first = updaterPreferencesStore.create(scoped)
     await vi.waitFor(() => expect(first.hydrated.getSnapshot()).toBe(true))
-    expect(first.source.getSnapshot().channel).toBe("canary")
+    expect(first.source.getSnapshot().channel).toBeNull()
     first.actions.setChannel("beta")
     await vi.waitFor(async () => {
       expect(await scoped.local.getItem("preferences")).toContain('"channel":"beta"')
     })
     first.dispose()
 
-    const restored = createUpdaterPreferencesStore("stable").create(scoped)
+    const restored = updaterPreferencesStore.create(scoped)
     await vi.waitFor(() => expect(restored.hydrated.getSnapshot()).toBe(true))
     expect(restored.source.getSnapshot()).toEqual({ mirror: "", channel: "beta" })
     restored.dispose()
   })
 
-  it("persists the resolved default channel before automatic update checks", async () => {
+  it("persists the resolved default channel and triggers automatic update checks on native", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        canary: {
+          webVersion: "1.0.0-canary.2",
+          webDownloadUrl: "https://downloads.example.test/canary-2.zip",
+          webChecksum: WEB_SHA,
+          body: "Canary 2 notes",
+        },
+      })
+    )
+    vi.stubGlobal("fetch", fetchMock)
     const entries = new Map<string, string>()
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => entries.get(key) ?? null,
@@ -123,7 +134,7 @@ describe("@orahako/ui-updater", () => {
       },
       apply(ctx) {
         const native: PluginNativeService = {
-          isNative: false,
+          isNative: true,
           capabilities: {
             list: () => [],
             has: () => false,
@@ -145,7 +156,10 @@ describe("@orahako/ui-updater", () => {
       runtime.register(i18nRegistryPlugin, "builtin")
       runtime.register(storageRuntimePlugin, "builtin")
       runtime.register(nativePlugin, "builtin")
-      runtime.register(updaterPlugin, "builtin", { currentVersion: "1.0.0-canary.1" })
+      runtime.register(updaterPlugin, "builtin", {
+        currentVersion: "1.0.0-canary.1",
+        manifestUrl: "https://orahako.example.test/api/version",
+      })
 
       for (const id of [
         slotRegistryPlugin.manifest.id,
@@ -159,6 +173,7 @@ describe("@orahako/ui-updater", () => {
 
       await vi.waitFor(async () => {
         expect(await storage.local.getItem("preferences")).toContain('"channel":"canary"')
+        expect(fetchMock).toHaveBeenCalledWith("https://orahako.example.test/api/version")
       })
     } finally {
       runtime.dispose()
