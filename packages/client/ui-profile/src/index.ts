@@ -101,6 +101,7 @@ export const uiProfilePlugin = definePlugin<
     const license = config.license ?? "GPL-3.0"
     const copyright = config.copyright ?? `© ${new Date().getFullYear()} Youwenqwq`
 
+    ctx.i18n.register(profileDictionary)
     const store = profileStore.create(ctx.storage)
     const media = new AvatarMediaController({
       isNative: () => ctx.native.isNative,
