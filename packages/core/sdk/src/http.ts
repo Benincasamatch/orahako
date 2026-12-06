@@ -33,8 +33,10 @@ export interface CookieEntry {
   readonly expires: number | null
 }
 
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD"
+
 export interface HttpRequest {
-  readonly method: "GET" | "POST"
+  readonly method: HttpMethod
   readonly url: string
   readonly headers?: Readonly<Record<string, string>>
   readonly cookies?: readonly CookieEntry[]
@@ -63,7 +65,7 @@ export interface NetworkActivityEntry {
   readonly id: number
   readonly category: NetworkActivityCategory
   readonly label?: string
-  readonly method: "GET" | "POST"
+  readonly method: HttpMethod
   /** Monotonic milliseconds from performance.now(). */
   readonly startedAt: number
 }
@@ -85,7 +87,7 @@ export interface NetworkActivityRecord {
   readonly id: number
   readonly category: NetworkActivityCategory
   readonly label?: string
-  readonly method: "GET" | "POST"
+  readonly method: HttpMethod
   readonly startedAt: number
   readonly endedAt: number
   readonly durationMs: number
@@ -102,7 +104,7 @@ export interface NetworkActivitySnapshot {
 }
 
 export interface NetworkActivitySink {
-  beginRequest(url: string, method: "GET" | "POST"): (outcome?: NetworkActivityOutcome) => void
+  beginRequest(url: string, method: HttpMethod): (outcome?: NetworkActivityOutcome) => void
   /** Settles one request toward an open task opened via `beginTask`. */
   reportTask(id: number, outcome?: NetworkActivityOutcome): void
 }

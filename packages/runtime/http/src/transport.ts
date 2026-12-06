@@ -72,7 +72,9 @@ function resolveCapacitorResponseType(raw: string | undefined): HttpResponseType
 }
 
 async function proxyHttpSend(req: HttpRequest, proxyPath: string): Promise<HttpResponse> {
-  const isFormData = typeof FormData !== "undefined" && req.body instanceof FormData
+  const allowsBody = req.method !== "GET" && req.method !== "HEAD"
+  const requestBody = allowsBody ? req.body : undefined
+  const isFormData = typeof FormData !== "undefined" && requestBody instanceof FormData
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers ?? {})) {
     const lower = key.toLowerCase()
@@ -126,7 +128,7 @@ async function proxyHttpSend(req: HttpRequest, proxyPath: string): Promise<HttpR
   const response = await fetch(proxyUrl, {
     method: req.method,
     headers,
-    body: req.body,
+    body: requestBody,
     cache: "no-store",
     redirect: "follow",
     signal: req.signal ? AbortSignal.any([timeoutSignal, req.signal]) : timeoutSignal,
@@ -204,6 +206,29 @@ async function serializeCapacitorFormData(form: FormData): Promise<CapacitorForm
   return entries
 }
 
+function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) {
+    return Promise.reject(new DOMException("The operation was aborted.", "AbortError"))
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => {
+      reject(new DOMException("The operation was aborted.", "AbortError"))
+    }
+    signal.addEventListener("abort", onAbort, { once: true })
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort)
+        resolve(value)
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort)
+        reject(error)
+      }
+    )
+  })
+}
+
 async function capacitorHttpSend(req: HttpRequest): Promise<HttpResponse> {
   if (typeof CapacitorHttp?.request !== "function") {
     throw new Error("CapacitorHttp not available")
@@ -212,7 +237,9 @@ async function capacitorHttpSend(req: HttpRequest): Promise<HttpResponse> {
     throw new DOMException("The operation was aborted.", "AbortError")
   }
 
-  const isFormData = typeof FormData !== "undefined" && req.body instanceof FormData
+  const allowsBody = req.method !== "GET" && req.method !== "HEAD"
+  const requestBody = allowsBody ? req.body : undefined
+  const isFormData = typeof FormData !== "undefined" && requestBody instanceof FormData
   const headers: Record<string, string> = {}
   for (const [key, value] of Object.entries(req.headers ?? {})) {
     const lower = key.toLowerCase()
@@ -250,14 +277,14 @@ async function capacitorHttpSend(req: HttpRequest): Promise<HttpResponse> {
     ...(isFormData
       ? {
           dataType: "formData",
-          data: await serializeCapacitorFormData(req.body as FormData),
+          data: await serializeCapacitorFormData(requestBody as FormData),
         }
-      : req.body !== undefined
-        ? { data: req.body instanceof URLSearchParams ? req.body.toString() : req.body }
+      : requestBody !== undefined
+        ? { data: requestBody instanceof URLSearchParams ? requestBody.toString() : requestBody }
         : {}),
   }
 
-  const response = await CapacitorHttp.request(options)
+  const response = await raceWithAbort(CapacitorHttp.request(options), req.signal)
 
   // CapacitorHttp preserves upstream header casing; normalize all keys to lowercase.
   const rawHeaders: Readonly<Record<string, unknown>> = response.headers ?? {}
