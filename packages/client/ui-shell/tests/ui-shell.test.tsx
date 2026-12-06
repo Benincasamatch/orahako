@@ -775,13 +775,15 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     expect(sidebarContent?.textContent).not.toContain("我的")
     expect(dom.container.findByAttr("data-sidebar-profile-footer")).toBeDefined()
     expect(dom.container.textContent).toContain("COMMUNITY_OVERLAY")
-    // Plugin-scoped mobile bottom nav AND desktop plugin tabs both show `社区广场` and `讨论组` while `community.forum` is active!
+    // Plugin-scoped mobile bottom nav AND inline desktop header tabs both show `社区广场` and `讨论组` while `community.forum` is active,
+    // and desktop back button stays hidden on top-level sidebar/tab landing pages!
     expect(dom.container.textContent).toContain("讨论组")
-    const desktopPluginTabs = dom.container.findByAttr("data-shell-plugin-tabs")
+    const desktopPluginTabs = shellHeader?.findByAttr("data-shell-plugin-tabs")
     expect(desktopPluginTabs).toBeDefined()
     expect(desktopPluginTabs?.textContent).toContain("社区广场")
     expect(desktopPluginTabs?.textContent).toContain("讨论组")
     expect(desktopPluginTabs?.getAttribute("class")).toContain("md:flex")
+    expect(dom.container.findByAttr("data-shell-desktop-back")).toBeUndefined()
 
     // Theme selection is a single host preference rendered by OrahakoApp, not a shell-local channel.
     await act(async () => {

@@ -330,6 +330,19 @@ export const uiShellPlugin = definePlugin<
       })
       const pluginTabs = mobileTabScope === "plugin" ? mobileTabs : []
 
+      const isDesktopSidebarEntry = Boolean(
+        activePage &&
+        appNav.some(
+          (item) =>
+            item.sidebar !== false &&
+            item.pluginId === activePage.pluginId &&
+            item.page === activePage.id
+        )
+      )
+      const isVisiblePluginTab =
+        !fullscreen && pluginTabs.length > 1 && pluginTabs.some((tab) => tab.isActive)
+      const showDesktopBack = showBack && !isDesktopSidebarEntry && !isVisiblePluginTab
+
       const showMobileThemeToggle = Boolean(
         activePage?.primary &&
         appNav.some(
@@ -344,6 +357,7 @@ export const uiShellPlugin = definePlugin<
         activePage,
         pageTitle,
         showBack,
+        showDesktopBack,
         showMobileThemeToggle,
         fullscreen,
         routeKey,
