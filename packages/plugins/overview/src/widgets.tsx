@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Calendar, LayoutDashboard } from "lucide-react"
+import { LayoutDashboard } from "lucide-react"
 import { computeOverviewSchedule } from "@orahako/academic-kit"
 import {
   isProviderError,
@@ -24,10 +24,6 @@ import {
   AvatarFallback,
   AvatarImage,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Skeleton,
   ToggleGroupItem,
   useIsMobile,
@@ -221,26 +217,33 @@ export const ProfileSummaryWidget: SlotComponent<ProfileSummaryWidgetProps> = (p
   const idLabel = student.data?.studentId ?? session.username
 
   return (
-    <Card data-overview-profile-card="" className="justify-center py-4">
-      <CardContent className="flex items-center gap-4 px-5">
-        <Avatar className="size-12 shrink-0 shadow-xs ring-2 ring-background">
+    <div
+      data-overview-profile-card=""
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-0.5 py-1"
+    >
+      <div className="flex min-w-0 items-center gap-3.5">
+        <Avatar className="size-11 shrink-0 shadow-xs ring-2 ring-background">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
           <AvatarFallback className="text-sm font-medium">{initials}</AvatarFallback>
         </Avatar>
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <CardTitle className="truncate text-base">{displayName}</CardTitle>
+            <span className="truncate text-lg leading-tight font-semibold tracking-tight text-foreground">
+              {displayName}
+            </span>
             {idLabel && (
               <span className="truncate font-mono text-xs text-muted-foreground">{idLabel}</span>
             )}
           </div>
-          <OverviewQueryState queries={[student]} t={t} compact={compact}>
-            {metaLine ? <p className="truncate text-xs text-muted-foreground">{metaLine}</p> : null}
+          <OverviewQueryState queries={[student]} t={t} compact>
+            {metaLine ? (
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{metaLine}</p>
+            ) : null}
           </OverviewQueryState>
         </div>
-      </CardContent>
+      </div>
       {props.children}
-    </Card>
+    </div>
   )
 }
 
@@ -325,27 +328,27 @@ export const WeekSummaryWidget: SlotComponent<WeekSummaryWidgetProps> = (props) 
   }
 
   return (
-    <Card data-overview-week-summary="card" size="sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Calendar className="size-4 shrink-0 text-primary" />
-          {t("widgets.weekSummary.termLabel")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <OverviewQueryState queries={[currentWeek]} t={t}>
-          <p className="text-lg font-semibold tabular-nums">
-            {effectiveWeek !== undefined
-              ? t("widgets.weekSummary.currentWeek", { week: effectiveWeek })
-              : t("queryState.unavailableShort")}
-          </p>
-        </OverviewQueryState>
-        <p className="text-xs text-muted-foreground">
-          {schedule.date} · {weekdayLabel(t, schedule.weekday)}
-        </p>
-        {schedule.semester && <p className="text-xs text-muted-foreground">{schedule.semester}</p>}
-      </CardContent>
-    </Card>
+    <div
+      data-overview-week-summary="inline"
+      data-overview-summary-item=""
+      title={schedule.semester || undefined}
+      className="flex min-w-0 flex-col gap-0.5"
+    >
+      <span className="sr-only">{t("widgets.weekSummary.termLabel")}</span>
+      <OverviewQueryState queries={[currentWeek]} t={t} compact>
+        <span className="text-lg leading-snug font-semibold text-foreground tabular-nums">
+          {effectiveWeek !== undefined
+            ? t("widgets.weekSummary.currentWeek", { week: effectiveWeek })
+            : t("queryState.unavailableShort")}
+        </span>
+      </OverviewQueryState>
+      <span
+        data-overview-summary-label=""
+        className="truncate text-xs text-muted-foreground tabular-nums"
+      >
+        {schedule.date} · {weekdayLabel(t, schedule.weekday)}
+      </span>
+    </div>
   )
 }
 

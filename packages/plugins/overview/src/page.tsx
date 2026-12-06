@@ -40,7 +40,6 @@ import type {
 import {
   Button,
   cn,
-  type CSSCustomProperties,
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -237,20 +236,70 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
       )
     ) : null
 
+  const customizeBtn =
+    !compact && !isDesktopEditing && !showFallback ? (
+      <Button
+        type="button"
+        data-overview-customize-btn=""
+        size="sm"
+        variant="ghost"
+        className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+        onClick={() => setEditMode(true)}
+      >
+        <SlidersHorizontal className="size-3.5" />
+        <span>{t("layout.editModeBtn")}</span>
+      </Button>
+    ) : null
+
+  const desktopSummaryStrip =
+    summary.length > 0 ? (
+      <div
+        data-overview-desktop-strip=""
+        data-overview-inline=""
+        className="flex flex-wrap items-center divide-x divide-border/70"
+      >
+        {summary.map(({ id, node }, index) => (
+          <div
+            key={id}
+            data-overview-widget={id}
+            className={cn(
+              "min-w-0",
+              index === 0 ? (summary.length > 1 ? "pr-5" : "pr-0") : "px-5",
+              index > 0 && index === summary.length - 1 && "pr-0",
+              profileId !== null &&
+                summary.length === 1 &&
+                "text-right [&_[data-overview-summary-item]]:items-end"
+            )}
+          >
+            {node}
+          </div>
+        ))}
+      </div>
+    ) : null
+
+  const desktopHeroRight =
+    desktopSummaryStrip || customizeBtn ? (
+      <div className="flex flex-wrap items-center justify-end gap-4">
+        {desktopSummaryStrip}
+        {desktopSummaryStrip && customizeBtn && (
+          <span aria-hidden="true" className="hidden h-5 w-px bg-border/60 sm:inline-block" />
+        )}
+        {customizeBtn}
+      </div>
+    ) : undefined
+
   const profileNode = profileId
     ? {
         id: profileId,
         node: renderSlot(
           "overview.widget",
-          { children: compact ? inlineSummaries : undefined },
+          {
+            children: compact ? inlineSummaries : !isDesktopEditing ? desktopHeroRight : undefined,
+          },
           { key: overviewWidgetSlotKey(props.pluginId, OVERVIEW_PROFILE_WIDGET_ID) }
         ),
       }
     : null
-
-  const summaryGridStyle: CSSCustomProperties = {
-    "--summary-columns": summary.length === 4 ? 2 : summary.length,
-  }
 
   const desktopSegments = partitionOverviewDesktopContent(content, effective.items, dynamicWidgets)
 
@@ -448,129 +497,106 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
           )}
           {!profileNode && inlineSummaries}
         </div>
-      ) : (
+      ) : isDesktopEditing ? (
         (profileNode !== null || summary.length > 0) && (
-          <div
-            className={cn(
-              "grid gap-4",
-              profileNode !== null &&
-                summary.length === 1 &&
-                "lg:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]",
-              profileNode !== null &&
-                summary.length >= 2 &&
-                "lg:grid-cols-[minmax(16rem,1.1fr)_minmax(0,1.9fr)]"
-            )}
-          >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-4">
             {profileNode && (
-              <div data-overview-widget={profileNode.id} className="min-w-0 [&>*]:h-full">
+              <div data-overview-widget={profileNode.id} className="min-w-0">
                 {profileNode.node}
               </div>
             )}
             {summary.length > 0 && (
-              <div
-                className="grid grid-cols-2 gap-3 xl:grid-cols-[repeat(var(--summary-columns),minmax(0,1fr))]"
-                style={summaryGridStyle}
-              >
-                {summary.map(({ id, title, node }, index) => {
-                  const oddLast = summary.length % 2 === 1 && index === summary.length - 1
-                  return (
-                    <div
-                      key={id}
-                      data-overview-widget={id}
-                      className={cn(
-                        "min-w-0",
-                        !isDesktopEditing && "[&>*]:h-full",
-                        isDesktopEditing &&
-                          "flex flex-col gap-1.5 rounded-2xl bg-primary/[0.025] p-2 ring-1 ring-primary/25",
-                        oddLast && "col-span-2 xl:col-span-1"
-                      )}
-                    >
-                      {isDesktopEditing && (
-                        <div className="flex items-center justify-between gap-1 px-1">
-                          <span className="truncate text-xs font-medium text-foreground">
-                            {title}
-                          </span>
-                          <div className="flex items-center gap-0.5">
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              className="size-6 text-muted-foreground"
-                              disabled={index === 0}
-                              aria-label={t("layout.moveUp", { title })}
-                              onClick={() => {
-                                const prev = summary[index - 1]
-                                if (prev) {
-                                  updateDraft((current) =>
-                                    moveOverviewWidget(current, id, prev.id, dynamicWidgets)
-                                  )
-                                }
-                              }}
-                            >
-                              <ArrowLeft className="size-3" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              className="size-6 text-muted-foreground"
-                              disabled={index === summary.length - 1}
-                              aria-label={t("layout.moveDown", { title })}
-                              onClick={() => {
-                                const next = summary[index + 1]
-                                if (next) {
-                                  updateDraft((current) =>
-                                    moveOverviewWidget(current, id, next.id, dynamicWidgets)
-                                  )
-                                }
-                              }}
-                            >
-                              <ArrowRight className="size-3" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              className="size-6 text-muted-foreground hover:text-destructive"
-                              aria-label={t("layout.hide", { title })}
-                              onClick={() =>
-                                updateDraft((current) => ({
-                                  ...current,
-                                  items: current.items.map((item) =>
-                                    item.id === id ? { ...item, visible: false } : item
-                                  ),
-                                }))
-                              }
-                            >
-                              <EyeOff className="size-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                      {node}
+              <div className="flex flex-wrap items-stretch gap-3">
+                {summary.map(({ id, title, node }, index) => (
+                  <div
+                    key={id}
+                    data-overview-widget={id}
+                    className="flex min-w-[10.5rem] flex-col gap-1.5 rounded-2xl bg-primary/[0.025] px-3 py-2.5 ring-1 ring-primary/25"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-medium text-foreground">{title}</span>
+                      <div className="flex items-center gap-0.5">
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          className="size-6 text-muted-foreground"
+                          disabled={index === 0}
+                          aria-label={t("layout.moveUp", { title })}
+                          onClick={() => {
+                            const prev = summary[index - 1]
+                            if (prev) {
+                              updateDraft((current) =>
+                                moveOverviewWidget(current, id, prev.id, dynamicWidgets)
+                              )
+                            }
+                          }}
+                        >
+                          <ArrowLeft className="size-3" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          className="size-6 text-muted-foreground"
+                          disabled={index === summary.length - 1}
+                          aria-label={t("layout.moveDown", { title })}
+                          onClick={() => {
+                            const next = summary[index + 1]
+                            if (next) {
+                              updateDraft((current) =>
+                                moveOverviewWidget(current, id, next.id, dynamicWidgets)
+                              )
+                            }
+                          }}
+                        >
+                          <ArrowRight className="size-3" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          className="size-6 text-muted-foreground hover:text-destructive"
+                          aria-label={t("layout.hide", { title })}
+                          onClick={() =>
+                            updateDraft((current) => ({
+                              ...current,
+                              items: current.items.map((item) =>
+                                item.id === id ? { ...item, visible: false } : item
+                              ),
+                            }))
+                          }
+                        >
+                          <EyeOff className="size-3" />
+                        </Button>
+                      </div>
                     </div>
-                  )
-                })}
+                    {node}
+                  </div>
+                ))}
               </div>
             )}
           </div>
         )
-      )}
-
-      {!compact && !isDesktopEditing && !showFallback && (
-        <div className="-my-1 hidden items-center justify-end md:flex">
-          <Button
-            type="button"
-            data-overview-customize-btn=""
-            size="sm"
-            variant="ghost"
-            className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => setEditMode(true)}
+      ) : (
+        (profileNode !== null || desktopSummaryStrip !== null || customizeBtn !== null) &&
+        (profileNode ? (
+          <div
+            data-overview-hero=""
+            data-overview-widget={profileNode.id}
+            className="min-w-0 border-b border-border/50 pb-4"
           >
-            <SlidersHorizontal className="size-3.5" />
-            <span>{t("layout.editModeBtn")}</span>
-          </Button>
-        </div>
+            {profileNode.node}
+          </div>
+        ) : (
+          <div
+            data-overview-hero=""
+            className="flex min-w-0 flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-4"
+          >
+            <div className="min-w-0">{desktopSummaryStrip}</div>
+            {customizeBtn}
+          </div>
+        ))
       )}
 
       {content.length > 0 &&
