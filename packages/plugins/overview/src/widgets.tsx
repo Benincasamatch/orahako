@@ -26,7 +26,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
   Skeleton,
@@ -218,31 +217,28 @@ export const ProfileSummaryWidget: SlotComponent<ProfileSummaryWidgetProps> = (p
     )
   }
 
+  const metaLine = [student.data?.department, student.data?.major].filter(Boolean).join(" · ")
+  const idLabel = student.data?.studentId ?? session.username
+
   return (
-    <Card data-overview-profile-card="">
-      <CardHeader className="flex flex-row items-center gap-3">
-        <Avatar className="size-12 shrink-0">
+    <Card data-overview-profile-card="" className="justify-center py-4">
+      <CardContent className="flex items-center gap-4 px-5">
+        <Avatar className="size-12 shrink-0 shadow-xs ring-2 ring-background">
           {avatarUrl && <AvatarImage src={avatarUrl} alt="avatar" />}
-          <AvatarFallback>{initials}</AvatarFallback>
+          <AvatarFallback className="text-sm font-medium">{initials}</AvatarFallback>
         </Avatar>
-        <div className="min-w-0">
-          <CardTitle>{displayName}</CardTitle>
-          <CardDescription className="truncate">
-            {compact
-              ? (student.data?.department ?? session.username ?? "")
-              : (student.data?.studentId ?? session.username ?? "")}
-          </CardDescription>
-        </div>
-      </CardHeader>
-      {(!compact || !student.data) && (
-        <CardContent>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <CardTitle className="truncate text-base">{displayName}</CardTitle>
+            {idLabel && (
+              <span className="truncate font-mono text-xs text-muted-foreground">{idLabel}</span>
+            )}
+          </div>
           <OverviewQueryState queries={[student]} t={t} compact={compact}>
-            <p className="text-sm text-muted-foreground">
-              {[student.data?.department, student.data?.major].filter(Boolean).join(" · ")}
-            </p>
+            {metaLine ? <p className="truncate text-xs text-muted-foreground">{metaLine}</p> : null}
           </OverviewQueryState>
-        </CardContent>
-      )}
+        </div>
+      </CardContent>
       {props.children}
     </Card>
   )

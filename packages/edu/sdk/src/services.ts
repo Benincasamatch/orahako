@@ -239,6 +239,7 @@ export interface OverviewWidgetSpec<
   readonly icon?: PluginIcon
   readonly region: OverviewWidgetRegion
   readonly defaultVisible?: boolean
+  readonly wide?: boolean
   readonly order?: number
   readonly slice?: AcademicSliceKey
   readonly capability?: string
@@ -259,6 +260,7 @@ export interface OverviewWidgetContribution {
   readonly icon: PluginIcon
   readonly region: OverviewWidgetRegion
   readonly defaultVisible: boolean
+  readonly wide?: boolean
   readonly order?: number
   readonly slice?: AcademicSliceKey
   readonly capability?: string

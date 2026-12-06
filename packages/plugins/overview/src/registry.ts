@@ -250,6 +250,7 @@ export class OverviewRegistry implements OverviewService, ScopedPluginService<Ov
       icon: spec.icon ?? LayoutDashboard,
       region: spec.region,
       defaultVisible: spec.defaultVisible ?? true,
+      ...(spec.wide === true ? { wide: true } : {}),
       ...(spec.order !== undefined ? { order: spec.order } : {}),
       ...(spec.slice !== undefined ? { slice: spec.slice } : {}),
       ...(spec.capability !== undefined ? { capability: spec.capability } : {}),

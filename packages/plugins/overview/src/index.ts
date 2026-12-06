@@ -138,6 +138,16 @@ export const overviewPlugin = definePlugin({
     const layoutStore = overviewLayoutStore.create(storage)
     const ownOverview = registry.createScopedFacade(ctx, overviewManifest)
 
+    const resolveWidgetMeta = (
+      widget: OverviewWidgetContribution,
+      locale: PluginLocale
+    ): ResolvedWidgetMeta => ({
+      title: resolveOverviewWidgetText(widget, "title", locale, i18n),
+      description: resolveOverviewWidgetText(widget, "description", locale, i18n),
+      icon: widget.icon,
+      region: widget.region,
+    })
+
     const openSettingsRoute = (): void => {
       if (navigation.resolve("settings")) {
         router.push({ route: "settings" })
@@ -175,6 +185,7 @@ export const overviewPlugin = definePlugin({
           pluginId: OVERVIEW_PLUGIN_ID,
           resolveWidgetTitle: (widget: OverviewWidgetContribution, locale: PluginLocale) =>
             resolveOverviewWidgetText(widget, "title", locale, i18n),
+          resolveWidgetMeta,
           openSettings: openSettingsRoute,
         }),
       },
@@ -222,15 +233,7 @@ export const overviewPlugin = definePlugin({
             provider: provider.state,
           },
           pluginId: OVERVIEW_PLUGIN_ID,
-          resolveWidgetMeta: (
-            widget: OverviewWidgetContribution,
-            locale: PluginLocale
-          ): ResolvedWidgetMeta => ({
-            title: resolveOverviewWidgetText(widget, "title", locale, i18n),
-            description: resolveOverviewWidgetText(widget, "description", locale, i18n),
-            icon: widget.icon,
-            region: widget.region,
-          }),
+          resolveWidgetMeta,
           openOverview: openOverviewRoute,
           openSettings: openSettingsRoute,
         }),

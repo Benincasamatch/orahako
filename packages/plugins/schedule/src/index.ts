@@ -1083,6 +1083,7 @@ export const schedulePlugin = definePlugin({
         icon: Clock,
         region: "content",
         defaultVisible: true,
+        wide: true,
         order: 40,
         slice: "timetable",
         dictionary: scheduleDictionary,
