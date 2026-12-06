@@ -2502,6 +2502,9 @@ describe("@orahako/ui-plugin-manager", () => {
       await clickNode(findButton(toyboxGroup, "安装"))
       expect(zipFetches).toBe(0)
       expect(dom.container.textContent).toContain("用户自定义外部服务器")
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-install-custom-hosts"))
+      ).toHaveLength(1)
 
       await clickNode(findButton(dom.container, "继续安装"))
       await vi.waitFor(() => expect(zipFetches).toBe(1))
@@ -2519,6 +2522,145 @@ describe("@orahako/ui-plugin-manager", () => {
       })
       expect(dom.container.textContent).toContain("声明访问的站点")
       expect(dom.container.textContent).toContain("用户自定义外部服务器")
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-detail-custom-hosts"))
+      ).toHaveLength(1)
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("falls back to installed manifest customHosts in Available versions when current release metadata omits it", async () => {
+    let blobCounter = 0
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code = blob instanceof Blob ? "export default { apply() {} }" : ""
+      return `data:text/javascript;base64,${btoa(code)}#pm-custom-hosts-fallback-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const encoder = new TextEncoder()
+    const zipBytes = zipSync({
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          id: "community.yuzu-jukebox",
+          name: "Yuzu Jukebox",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "feature",
+          entry: "index.js",
+          hosts: ["music.163.com"],
+          customHosts: true,
+        })
+      ),
+      "index.js": encoder.encode("export default { apply() {} }\n"),
+    })
+    const zipSha = await sha256Hex(zipBytes)
+
+    // Registry release has explicit hosts but lacks customHosts, while installed manifest has customHosts: true
+    const marketIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-06T00:00:00Z",
+      plugins: [
+        {
+          id: "community.yuzu-jukebox",
+          name: "Yuzu Jukebox",
+          summary: "连接自定义点歌服务器",
+          author: "community",
+          trust: "verified",
+          categories: ["toybox"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              hosts: ["music.163.com"],
+              zipUrl: "https://market.example.com/jukebox.zip",
+              sha256: zipSha,
+              size: zipBytes.byteLength,
+              publishedAt: "2026-12-06T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString()
+        if (url === "https://market.example.com/index.json") {
+          return new Response(JSON.stringify(marketIndex), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        }
+        if (url === "https://market.example.com/jukebox.zip") {
+          return new Response(zipBytes, { status: 200 })
+        }
+        return new Response("not found", { status: 404 })
+      })
+    )
+
+    const packages = new PluginPackageStore({ backend: createMemoryPackageBackend() })
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-custom-hosts-fallback",
+        composition: {
+          id: "test.pm.custom-hosts-fallback",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/index.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages,
+      }
+    )
+
+    const dom = mountDom()
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const pkgRuntime = host.runtime.context.get("packageRuntime")!
+      await pkgRuntime.installPackage!(zipBytes)
+      const router = host.runtime.context.get("router")!
+      router.push({ route: "plugin-detail", params: { id: "community.yuzu-jukebox" } })
+
+      const detailEntry = host.ui!.findPage("orahako.plugin-manager", "detail")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={detailEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const versionRow = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-version") === "1.0.0"
+      )[0]!
+      expect(versionRow.textContent).toContain("music.163.com")
+      expect(versionRow.textContent).toContain("用户自定义外部服务器")
     } finally {
       await dom.unmount()
       host.dispose()

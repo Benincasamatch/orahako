@@ -91,33 +91,36 @@ export function InstallConfirmDialog({
             </div>
           )}
           {hasNetworkDisclosure && (
-            <>
-              <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
-                {hosts.map((host) => (
-                  <li
-                    key={host}
-                    className="flex items-center gap-2 font-mono text-xs text-foreground"
-                  >
-                    <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{host}</span>
-                  </li>
-                ))}
-                {customHosts && (
-                  <li className="flex items-start gap-2 text-xs text-foreground">
-                    <Server className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="font-medium">{t("customHostsLabel")}</div>
-                      <p className="leading-relaxed text-muted-foreground">
-                        {t("customHostsHint")}
-                      </p>
-                    </div>
-                  </li>
-                )}
-              </ul>
+            <div className="flex flex-col gap-2.5">
+              {hosts.length > 0 && (
+                <ul className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl bg-muted/50 p-3">
+                  {hosts.map((host) => (
+                    <li
+                      key={host}
+                      className="flex items-center gap-2 font-mono text-xs text-foreground"
+                    >
+                      <Globe className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{host}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {customHosts && (
+                <div
+                  data-install-custom-hosts=""
+                  className="flex items-start gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-xs text-foreground dark:bg-primary/14"
+                >
+                  <Server className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-medium">{t("customHostsLabel")}</div>
+                    <p className="leading-relaxed text-muted-foreground">{t("customHostsHint")}</p>
+                  </div>
+                </div>
+              )}
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t("installDialogHostsNote")}
               </p>
-            </>
+            </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={onCancel}>

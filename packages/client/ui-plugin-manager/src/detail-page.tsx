@@ -540,25 +540,30 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
 
       {(displayHosts.length > 0 || displayCustomHosts) && (
         <SettingsSection title={t("detailSectionHosts")}>
-          <GroupedList inset="edge">
-            {displayHosts.map((host) => (
-              <div key={host} className="flex items-center gap-2.5 px-4 py-3">
-                <Globe className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate font-mono text-xs text-foreground">{host}</span>
-              </div>
-            ))}
-            {displayCustomHosts && (
-              <div className="flex items-start gap-2.5 px-4 py-3">
-                <Server className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-xs font-medium text-foreground">{t("customHostsLabel")}</div>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {t("customHostsHint")}
-                  </p>
+          {displayHosts.length > 0 && (
+            <GroupedList inset="edge">
+              {displayHosts.map((host) => (
+                <div key={host} className="flex items-center gap-2.5 px-4 py-3">
+                  <Globe className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate font-mono text-xs text-foreground">{host}</span>
                 </div>
+              ))}
+            </GroupedList>
+          )}
+          {displayCustomHosts && (
+            <div
+              data-detail-custom-hosts=""
+              className="flex items-start gap-2.5 rounded-2xl bg-primary/10 px-4 py-3 dark:bg-primary/14"
+            >
+              <Server className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs font-medium text-foreground">{t("customHostsLabel")}</div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t("customHostsHint")}
+                </p>
               </div>
-            )}
-          </GroupedList>
+            </div>
+          )}
           <p className="px-1 text-xs leading-relaxed text-muted-foreground">
             {t("installDialogHostsNote")}
           </p>
@@ -574,6 +579,14 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
             ).map((release, index) => {
               const isCurrent = installedVersion === release.version
               const isLatest = index === 0
+              const releaseHosts =
+                release.hosts && release.hosts.length > 0
+                  ? release.hosts
+                  : isCurrent
+                    ? installedManifest?.hosts
+                    : undefined
+              const releaseCustomHosts =
+                release.customHosts ?? (isCurrent ? installedManifest?.customHosts : undefined)
               const mode: "install" | "update" | "switch" = !installedVersion
                 ? "install"
                 : semver.gt(release.version, installedVersion)
@@ -610,9 +623,9 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
                         {release.changelog}
                       </p>
                     )}
-                    {((release.hosts && release.hosts.length > 0) || release.customHosts) && (
+                    {((releaseHosts && releaseHosts.length > 0) || releaseCustomHosts) && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {release.hosts?.map((host) => (
+                        {releaseHosts?.map((host) => (
                           <span
                             key={host}
                             className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
@@ -621,8 +634,8 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
                             {host}
                           </span>
                         ))}
-                        {release.customHosts && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        {releaseCustomHosts && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary dark:bg-primary/16">
                             <Server className="size-3" />
                             {t("customHostsLabel")}
                           </span>
