@@ -31,7 +31,10 @@
   - `--safe-area-inset-top`（回退 `env(safe-area-inset-top, 0px)`）
   - `--safe-area-inset-bottom`（回退 `env(safe-area-inset-bottom, 0px)`）
   - `--mobile-bottom-nav-height`
-- **双端适配**：移动端表单/筛选优先走底部抽屉，桌面端走弹层或行内布局；桌面端注意消除多余嵌套卡片与突兀滚动条，标题右侧 Badge 合理并入行内。
+- **双端适配与防抖防重**：
+  - 移动端表单/筛选优先走底部抽屉，桌面端走弹层或行内布局；
+  - **桌面端顶栏内联稳定性**：插件级分段 Tab（`scope: "plugin"`）直接并入顶栏标题右侧同行展示，标题右侧 Badge 合理并入行内；像 `NetworkActivityStrip` 这类动态变宽的状态指示器必须置于弹性空白之后（可点击 Tabs 与右侧操作按钮之间），不得放在可点击控件前方引起水平抖动；
+  - **无双重滚动条（`overflow-clip`）**：当壳层由 `window` 承担页面滚动时，内容容器（`<main data-shell-main>`）使用 `overflow-clip` 裁切入场/退出 `translate3d` 位移外溢（不要误用 `overflow-x-hidden md:overflow-auto`，以免把仅 `8px` 的过渡位移算成容器纵向溢出而闪出第二个滚动条）。
 
 ---
 
@@ -42,7 +45,11 @@
   - **其他页面级主操作**：筛选、切换学期、业务扫描/同步等页面级主操作优先注册到顶栏操作槽 `shell.header.actions`（右上角），避免在正文另起杂乱按钮栏或把操作挤到屏幕边缘。
 - **多 Tab 与视图切换**：页内多 Tab 优先用 `Tabs` + `SwipeableTabsPanels`（移动端自带左右滑动切 Tab）；独立多视图插件注册 `scope: "plugin"` 导航项，移动端由底栏呈现、桌面端由宿主 Shell 顶栏下方分段 Tab 自动呈现，无需手写重复的桌面端跳转入口。
 - **返回栈完整性**：抽屉、全屏查看器、子页面接入 `BackLayer` / `useBackHandler`；进详情页保留来源上下文，返回回到触发页（如从插件市场进详情，返回回到插件市场而非“已安装”）；桌面端同步由宿主 Shell 顶栏展示返回按钮。
-- **总览挂件定位**：总览挂件默认只做高频状态速览与轻跳转，避免内嵌复杂表单或重交互预约流程。
+- **总览挂件与桌面端布局规范**：
+  - **挂件定位**：总览挂件默认只做高频状态速览与轻跳转，避免内嵌复杂表单或重交互预约流程；
+  - **无框抬头 + 紧凑指标带**：总览顶部的个人信息（`Profile`）与摘要指标（`region: "summary"`，如周次、绩点、待评教数量）默认采用**无外框**的横向抬头与行内 KPI 指标带（垂直细线 `divide-x` 分隔，紧凑编辑/定制入口融入同行末尾），不给低密度短数字各自套上等高大卡片造成空洞留白；
+  - **独立双栏流水与通栏平衡**：桌面端正文区（`region: "content"`）采用按通栏分段切片的**独立左右双栏流**（`partitionOverviewDesktopContent`），矮卡下方不因对侧长卡而被迫拉齐留黑洞；明确跨栏宽组件通过 `wide: true` / DIY 布局列选项（`auto` / `left` / `right` / `full`）显式声明。
+- **网络访问披露透明一致**：固定外网域名（`hosts`）与用户自定义外部服务器直连声明（`customHosts`）必须**同时并列展示**在安装确认弹窗、详情页与可用版本列表中，不因声明了固定域名而隐去 `customHosts`；插件开发期遵循 `manifest.json` 单源导入、`transport: "direct"` 与清单配对及市场索引核验。
 
 ---
 
@@ -87,7 +94,8 @@
 
 1. 常规表面均用语义 Token，无意外“卡片套卡片”；主操作/选中态/带底盒图标容器均按 `primary` 语义分工，无误用 `bg-foreground` 或 `bg-muted text-foreground`。
 2. 全屏层与底部浮层已适配 `--safe-area-inset-*` 与 `--mobile-bottom-nav-height`。
-3. 移动端与桌面端均无溢出、挤压、裁切或异常滚动条。
-4. 下拉用 `ResponsiveSelect`、表单/详情弹层用 `ResponsiveModal`（安全/权限类二元确认可用 `Dialog`）、模式切换高度稳定、`ring` 未被裁切。
-5. 触感克制；自定义手势已防幽灵指针与 WebView 缩放穿透。
-6. 所有 React Hooks（`useMemo` / `useEffect` / `useState`）均位于早期 `return` 之前。
+3. 移动端与桌面端均无溢出、挤压、裁切、动态控件水平抖动或过场第二滚动条。
+4. 总览桌面端顶部保持无框抬头与紧凑 KPI 指标带、正文独立双栏流水无异常留白；网络披露（`hosts` / `customHosts`）在弹窗、详情与版本列表中一致展示。
+5. 下拉用 `ResponsiveSelect`、表单/详情弹层用 `ResponsiveModal`（安全/权限类二元确认可用 `Dialog`）、模式切换高度稳定、`ring` 未被裁切。
+6. 触感克制；自定义手势已防幽灵指针与 WebView 缩放穿透。
+7. 所有 React Hooks（`useMemo` / `useEffect` / `useState`）均位于早期 `return` 之前。
