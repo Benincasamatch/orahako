@@ -85,6 +85,7 @@ export interface ResolvedShellChrome {
   readonly mainGroups: readonly ShellSidebarGroup[]
   readonly accountItems: readonly ShellSidebarItem[]
   readonly mobileTabs: readonly ShellMobileTab[]
+  readonly pluginTabs: readonly ShellMobileTab[]
 }
 
 export interface DefaultShellInject {
@@ -481,6 +482,53 @@ function MobileBottomNav({
           </a>
         )
       })}
+    </nav>
+  )
+}
+
+function DesktopPluginTabs({
+  tabs,
+  ariaLabel,
+}: {
+  readonly tabs: readonly ShellMobileTab[]
+  readonly ariaLabel: string
+}) {
+  if (tabs.length <= 1) return null
+
+  return (
+    <nav
+      data-shell-plugin-tabs=""
+      aria-label={ariaLabel}
+      className="hidden items-center border-b border-border/70 px-6 py-2 md:flex"
+    >
+      <div className="inline-flex items-center gap-1 rounded-xl bg-muted/75 p-1">
+        {tabs.map((tab) => {
+          const Icon = tab.icon
+          const BadgeComponent = tab.badge
+          return (
+            <a
+              key={`${tab.pluginId}:${tab.id}`}
+              href={tab.href}
+              onClick={(event) => {
+                handleSpaClick(event, tab.onNavigate)
+              }}
+              aria-current={tab.isActive ? "page" : undefined}
+              className={cn(
+                "relative inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                tab.isActive
+                  ? "bg-card text-primary shadow-[0_1px_2px_oklch(0_0_0/0.06)] dark:bg-primary/16 dark:text-primary dark:shadow-none"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span className="relative inline-flex items-center justify-center">
+                <Icon className="size-3.5" />
+                {BadgeComponent ? <BadgeComponent /> : null}
+              </span>
+              <span>{tab.label}</span>
+            </a>
+          )
+        })}
+      </div>
     </nav>
   )
 }
@@ -921,11 +969,24 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
               >
                 <ArrowLeft className="size-5" />
               </button>
-              <div className="hidden md:block">
+              <div className="hidden items-center gap-1 md:flex">
                 <SidebarTrigger
                   aria-label={t("shell.toggleSidebar")}
                   title={t("shell.toggleSidebar")}
                 />
+                {chrome.showBack && (
+                  <Button
+                    type="button"
+                    data-shell-desktop-back=""
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => props.handleBack(chrome.activePage)}
+                    aria-label={t("shell.back")}
+                    title={t("shell.back")}
+                  >
+                    <ArrowLeft className="size-4" />
+                  </Button>
+                )}
               </div>
               <div
                 className={cn(
@@ -1022,6 +1083,10 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
             </div>
             {headerBelowNode}
           </header>
+        )}
+
+        {!hideChromeShell && !chrome.fullscreen && (
+          <DesktopPluginTabs tabs={chrome.pluginTabs} ariaLabel={t("shell.pluginNav")} />
         )}
 
         <div

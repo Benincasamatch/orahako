@@ -312,7 +312,7 @@ export const uiShellPlugin = definePlugin<
         },
       })
 
-      const { tabs: mobileTabs } = buildMobileBottomTabs({
+      const { scope: mobileTabScope, tabs: mobileTabs } = buildMobileBottomTabs({
         navigation: ctx.navigation,
         pages: uiSnapshot.pages,
         activePage,
@@ -328,6 +328,7 @@ export const uiShellPlugin = definePlugin<
           })
         },
       })
+      const pluginTabs = mobileTabScope === "plugin" ? mobileTabs : []
 
       const showMobileThemeToggle = Boolean(
         activePage?.primary &&
@@ -349,6 +350,7 @@ export const uiShellPlugin = definePlugin<
         mainGroups,
         accountItems,
         mobileTabs,
+        pluginTabs,
       }
     }
 
