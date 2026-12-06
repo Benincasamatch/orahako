@@ -543,7 +543,7 @@ export async function followRedirects(
     currentUrl = nextUrl
 
     if (
-      response.status === 303 ||
+      (response.status === 303 && currentMethod !== "GET" && currentMethod !== "HEAD") ||
       ((response.status === 301 || response.status === 302) && currentMethod === "POST")
     ) {
       currentMethod = "GET"

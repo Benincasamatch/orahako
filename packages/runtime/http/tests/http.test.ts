@@ -19,7 +19,9 @@ import { PluginHost, PluginRuntime } from "@orahako/kernel"
 import { StatelessHttpService } from "../src"
 import {
   definePlugin,
+  followRedirects,
   PLUGIN_API_VERSION,
+  type HttpMethod,
   type HttpRequest,
   type HttpResponse,
   type PluginHttpService,
@@ -1128,6 +1130,208 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
     expect(fetchInit?.body).toBe(form)
     expect(new Headers(fetchInit?.headers).get("content-type")).toBeNull()
     vi.unstubAllGlobals()
+  })
+
+  it("supports PUT, PATCH, DELETE, and HEAD across Web proxy, Capacitor, and activity recording", async () => {
+    const methods: readonly HttpMethod[] = ["PUT", "PATCH", "DELETE", "HEAD"]
+    const fetchSpy = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response("", { status: 200, headers: { "x-proxy-status": "200" } })
+    )
+    vi.stubGlobal("fetch", fetchSpy)
+
+    const recorder = new HttpActivityRecorder()
+    for (const method of methods) {
+      const done = recorder.beginRequest("https://example.edu/items/1", method)
+      expect(recorder.getSnapshot().active.at(-1)?.method).toBe(method)
+      done("ok")
+      expect(recorder.getSnapshot().history.at(-1)?.method).toBe(method)
+
+      capacitorMocks.isNative = false
+      await executeStatelessTransport({
+        method,
+        url: "https://example.edu/items/1",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "demo" }),
+        redirect: "manual",
+      })
+      const webInit = fetchSpy.mock.calls.at(-1)?.[1]
+      expect(webInit?.method).toBe(method)
+      expect(new Headers(webInit?.headers).get("authorization")).toBe("Bearer tok")
+      if (method === "HEAD") {
+        expect(webInit?.body).toBeUndefined()
+      } else {
+        expect(webInit?.body).toBe(JSON.stringify({ name: "demo" }))
+      }
+
+      capacitorMocks.isNative = true
+      capacitorMocks.request.mockResolvedValueOnce({
+        status: 200,
+        headers: {},
+        data: "",
+        url: "https://example.edu/items/1",
+      })
+      await executeStatelessTransport({
+        method,
+        url: "https://example.edu/items/1",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "demo" }),
+        redirect: "manual",
+      })
+      const nativeOptions = capacitorMocks.request.mock.calls.at(-1)?.[0] as Record<string, unknown>
+      expect(nativeOptions.method).toBe(method)
+      expect((nativeOptions.headers as Record<string, string>).Authorization).toBe("Bearer tok")
+      if (method === "HEAD") {
+        expect("data" in nativeOptions).toBe(false)
+      } else {
+        expect(nativeOptions.data).toBe(JSON.stringify({ name: "demo" }))
+      }
+    }
+
+    recorder.dispose()
+    vi.unstubAllGlobals()
+  })
+
+  it("preserves HEAD on 303 redirects while downgrading PUT/PATCH/DELETE to GET and keeping methods on 307", async () => {
+    const seen: Array<{ method: HttpMethod; hasBody: boolean; contentType?: string }> = []
+
+    const sendHop = async (req: HttpRequest): Promise<HttpResponse> => {
+      seen.push({
+        method: req.method,
+        hasBody: req.body !== undefined,
+        contentType: req.headers?.["Content-Type"],
+      })
+      if (seen.length === 1) {
+        return {
+          status: 303,
+          headers: { location: "https://example.edu/after" },
+          url: req.url,
+          text: async () => "",
+          arrayBuffer: async () => new ArrayBuffer(0),
+        }
+      }
+      return {
+        status: 200,
+        headers: {},
+        url: req.url,
+        text: async () => "ok",
+        arrayBuffer: async () => new ArrayBuffer(0),
+      }
+    }
+
+    await followRedirects(
+      {
+        method: "HEAD",
+        url: "https://example.edu/head",
+        redirect: "follow",
+      },
+      sendHop
+    )
+    expect(seen.map((s) => s.method)).toEqual(["HEAD", "HEAD"])
+
+    seen.length = 0
+    await followRedirects(
+      {
+        method: "PATCH",
+        url: "https://example.edu/item",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ok: true }),
+        redirect: "follow",
+      },
+      sendHop
+    )
+    expect(seen).toEqual([
+      { method: "PATCH", hasBody: true, contentType: "application/json" },
+      { method: "GET", hasBody: false, contentType: undefined },
+    ])
+
+    const seen307: Array<{ method: HttpMethod; hasBody: boolean }> = []
+    await followRedirects(
+      {
+        method: "PUT",
+        url: "https://example.edu/item",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ok: true }),
+        redirect: "follow",
+      },
+      async (req): Promise<HttpResponse> => {
+        seen307.push({ method: req.method, hasBody: req.body !== undefined })
+        if (seen307.length === 1) {
+          return {
+            status: 307,
+            headers: { location: "https://example.edu/item-v2" },
+            url: req.url,
+            text: async () => "",
+            arrayBuffer: async () => new ArrayBuffer(0),
+          }
+        }
+        return {
+          status: 200,
+          headers: {},
+          url: req.url,
+          text: async () => "ok",
+          arrayBuffer: async () => new ArrayBuffer(0),
+        }
+      }
+    )
+    expect(seen307).toEqual([
+      { method: "PUT", hasBody: true },
+      { method: "PUT", hasBody: true },
+    ])
+  })
+
+  it("rejects in-flight Capacitor requests immediately when AbortSignal fires", async () => {
+    capacitorMocks.isNative = true
+    let rejectNative!: (err: Error) => void
+    capacitorMocks.request.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectNative = reject
+        })
+    )
+
+    const controller = new AbortController()
+    const pending = executeStatelessTransport({
+      method: "DELETE",
+      url: "https://example.edu/items/9",
+      signal: controller.signal,
+      redirect: "manual",
+    })
+
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" })
+
+    // Late rejection from CapacitorHttp after abort must not cause an unhandled rejection.
+    rejectNative(new Error("late native failure"))
+    await Promise.resolve()
+  })
+
+  it("skips invoking CapacitorHttp when AbortSignal fires during FormData serialization", async () => {
+    capacitorMocks.isNative = true
+    const controller = new AbortController()
+    const file = new File(["demo"], "demo.txt", { type: "text/plain" })
+    const originalArrayBuffer = file.arrayBuffer.bind(file)
+    file.arrayBuffer = async () => {
+      controller.abort()
+      return originalArrayBuffer()
+    }
+    const form = new FormData()
+    form.entries = function* (): FormDataIterator<[string, FormDataEntryValue]> {
+      yield ["file", file]
+      return undefined
+    }
+
+    await expect(
+      executeStatelessTransport({
+        method: "PUT",
+        url: "https://example.edu/upload",
+        body: form,
+        signal: controller.signal,
+        redirect: "manual",
+      })
+    ).rejects.toMatchObject({ name: "AbortError" })
+
+    expect(capacitorMocks.request).not.toHaveBeenCalled()
   })
 
   it("bypasses /api/proxy on Web when transport is 'direct' while preserving pipelines, activity, and Capacitor native transport", async () => {
