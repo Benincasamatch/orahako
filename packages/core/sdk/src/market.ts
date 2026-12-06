@@ -1,5 +1,13 @@
 import semver from "semver"
-import { isDeclaredHostArray, PLUGIN_API_VERSION, type PluginFormFactor } from "./manifest"
+import {
+  isDeclaredHostArray,
+  MANIFEST_RELEASE_METADATA_FIELDS,
+  pickPluginReleaseMetadata,
+  PLUGIN_API_VERSION,
+  type PluginFormFactor,
+  type PluginManifest,
+  type PluginReleaseMetadata,
+} from "./manifest"
 
 export type PluginPlatform = "web" | "android"
 export type MarketplacePluginTrust = "verified" | "unreviewed"
@@ -9,23 +17,90 @@ export interface MarketplacePluginWithdrawn {
   readonly replacedBy?: string
 }
 
-export interface MarketplaceRelease {
-  version: string
-  apiVersion: number
-  minAppVersion?: string
+export interface MarketplaceRelease extends PluginReleaseMetadata {
   platforms: PluginPlatform[]
-  formFactors?: PluginFormFactor[]
-  nativeCapabilities?: string[]
-  hosts?: string[]
-  customHosts?: boolean
-  inject?: string[]
-  provides?: string[]
-  requires?: Record<string, string>
   zipUrl: string
   sha256: string
   size: number
   publishedAt: string
   changelog?: string
+}
+
+export interface MarketplaceReleasePublishInfo {
+  platforms: PluginPlatform[]
+  zipUrl: string
+  sha256: string
+  size: number
+  publishedAt: string
+  changelog?: string
+}
+
+/**
+ * Build a complete `MarketplaceRelease` directly from a plugin `manifest.json`
+ * and archive publishing metadata so every manifest field (including `hosts`
+ * and `customHosts`) is preserved identically in `plugins.json`.
+ */
+export function createMarketplaceReleaseFromManifest(
+  manifest: PluginManifest,
+  publish: MarketplaceReleasePublishInfo
+): MarketplaceRelease {
+  return {
+    ...pickPluginReleaseMetadata(manifest),
+    platforms: [...publish.platforms],
+    zipUrl: publish.zipUrl,
+    sha256: publish.sha256,
+    size: publish.size,
+    publishedAt: publish.publishedAt,
+    ...(typeof publish.changelog === "string" && publish.changelog.length > 0
+      ? { changelog: publish.changelog }
+      : {}),
+  }
+}
+
+function normalizeComparableFieldValue(
+  field: keyof PluginReleaseMetadata,
+  value: unknown
+): unknown {
+  if (value === undefined) return undefined
+  if (
+    field === "formFactors" ||
+    field === "nativeCapabilities" ||
+    field === "hosts" ||
+    field === "inject" ||
+    field === "provides"
+  ) {
+    if (!Array.isArray(value)) return value
+    if (value.length === 0 && field !== "formFactors") return undefined
+    return [...value].sort()
+  }
+  if (field === "requires") {
+    if (!isPlainRecord(value)) return value
+    const keys = Object.keys(value).sort()
+    if (keys.length === 0) return undefined
+    return Object.fromEntries(keys.map((key) => [key, value[key]]))
+  }
+  return value
+}
+
+/**
+ * Compare every shared manifest/release field between a marketplace release entry
+ * and the packaged `manifest.json`, returning human-readable drift descriptions.
+ */
+export function findReleaseManifestMismatches(
+  release: PluginReleaseMetadata,
+  manifest: PluginManifest
+): string[] {
+  const issues: string[] = []
+  for (const field of MANIFEST_RELEASE_METADATA_FIELDS) {
+    const left = normalizeComparableFieldValue(field, release[field])
+    const right = normalizeComparableFieldValue(field, manifest[field])
+    if (JSON.stringify(left) !== JSON.stringify(right)) {
+      issues.push(
+        `${field} mismatch: release has ${JSON.stringify(release[field])}, manifest has ${JSON.stringify(manifest[field])}`
+      )
+    }
+  }
+  return issues
 }
 
 export interface MarketplacePlugin {

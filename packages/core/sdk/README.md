@@ -341,7 +341,13 @@ pnpm plugin pack packages/plugin-template /tmp/orahako-hello.zip
 
 Marketplace indexes use `schemaVersion: 1`; individual releases declare
 `apiVersion: 1`, `version`, `platforms` (`web` or `android`), `zipUrl`,
-`sha256`, `size`, and `publishedAt` (with optional `minAppVersion`).
+`sha256`, `size`, and `publishedAt` (with optional `minAppVersion`,
+`formFactors`, `nativeCapabilities`, `hosts`, `customHosts`, `inject`,
+`provides`, and `requires`). Always derive those shared release fields from the
+validated `manifest.json` via `pickPluginReleaseMetadata` /
+`createMarketplaceReleaseFromManifest` and verify index parity with
+`findReleaseManifestMismatches` (or `orahako verify-market`) so disclosure flags
+such as `customHosts` cannot drift between the ZIP manifest and `plugins.json`.
 Compatibility filters by API, platform, app version, and native capabilities
 before selecting the highest matching SemVer. To submit a plugin to the
 community marketplace, open a declarative source Pull Request against

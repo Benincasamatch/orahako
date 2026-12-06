@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 import {
+  createMarketplaceReleaseFromManifest,
   findAvailableUpdates,
+  findReleaseManifestMismatches,
   isAppVersionCompatible,
   loadPluginMarket,
+  pickPluginReleaseMetadata,
   PLATFORM_MODULES,
   PLUGIN_API_VERSION,
   PluginManifestError,
@@ -524,5 +527,52 @@ describe("marketplace index validation & v1 release selection", () => {
         ],
       })
     ).toThrow(/Invalid release/)
+  })
+
+  it("derives release entries cleanly from manifests and detects metadata drift", () => {
+    const manifest = validatePluginManifest({
+      id: "community.yuzu-jukebox",
+      name: "Yuzu Jukebox",
+      version: "1.2.0",
+      apiVersion: 1,
+      minAppVersion: "0.15.0",
+      kind: "feature",
+      entry: "dist/index.js",
+      formFactors: ["desktop", "mobile"],
+      hosts: ["music.163.com"],
+      customHosts: true,
+      inject: ["ui", "http"],
+      provides: ["jukebox.player@1"],
+      requires: { "core.helper": "^1.0.0" },
+    })
+
+    const releaseMeta = pickPluginReleaseMetadata(manifest)
+    expect(releaseMeta).toEqual({
+      version: "1.2.0",
+      apiVersion: 1,
+      minAppVersion: "0.15.0",
+      formFactors: ["desktop", "mobile"],
+      hosts: ["music.163.com"],
+      customHosts: true,
+      inject: ["ui", "http"],
+      provides: ["jukebox.player@1"],
+      requires: { "core.helper": "^1.0.0" },
+    })
+
+    const release = createMarketplaceReleaseFromManifest(manifest, {
+      platforms: ["web", "android"],
+      zipUrl: "https://example.com/jukebox-1.2.0.zip",
+      sha256: "d".repeat(64),
+      size: 2048,
+      publishedAt: "2026-12-06T12:00:00Z",
+      changelog: "Support self-hosted servers",
+    })
+    expect(findReleaseManifestMismatches(release, manifest)).toEqual([])
+
+    const driftedRelease = { ...release }
+    delete driftedRelease.customHosts
+    expect(findReleaseManifestMismatches(driftedRelease, manifest)).toEqual([
+      "customHosts mismatch: release has undefined, manifest has true",
+    ])
   })
 })
