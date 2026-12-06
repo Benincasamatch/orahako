@@ -251,6 +251,7 @@ export interface OverviewWidgetSpec<
 export interface OverviewWidgetContribution {
   readonly id: string
   readonly pluginId: string
+  readonly providerIndependent?: boolean
   readonly title?: string
   readonly titleKey?: string
   readonly description?: string

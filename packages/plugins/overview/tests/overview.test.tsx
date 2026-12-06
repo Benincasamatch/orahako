@@ -33,6 +33,7 @@ import {
   type PluginKeyValueStorage,
 } from "@orahako/sdk"
 import {
+  isWidgetSupportedByProvider,
   OVERVIEW_PLUGIN_ID,
   OVERVIEW_PROFILE_WIDGET_ID,
   OVERVIEW_WEEK_SUMMARY_WIDGET_ID,
@@ -648,6 +649,153 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
       runtime.stop(contributor.manifest.id)
       await registry.triggerRefresh()
       expect(onRefresh).toHaveBeenCalledTimes(1)
+    } finally {
+      runtime.dispose()
+    }
+  })
+
+  it("keeps providerIndependent widgets visible under restricted providers and guards missing icon/defaultVisible in the layout editor", async () => {
+    const runtime = new PluginRuntime()
+    runtime.context.set(
+      "storage",
+      new NamespacedStorageService({
+        local: createMemoryStorage(),
+        secure: createMemoryStorage(),
+      })
+    )
+    runtime.context.set("http", new StatelessHttpService())
+
+    const restrictedProvider: SchoolProvider = defineSchoolProvider({
+      id: "restricted-school",
+      name: "受限大学",
+      timeZone: "Asia/Shanghai",
+      supportedPlugins: [OVERVIEW_PLUGIN_ID],
+      slices: {},
+      async initialize() {},
+      async reset() {},
+      async logout() {},
+      async dispose() {},
+      async relogin() {
+        return true
+      },
+    })
+
+    const schoolProvidersPlugin = definePlugin({
+      manifest: {
+        id: "test.restricted-provider",
+        name: "Restricted Provider",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "provider",
+        entry: "index.js",
+        inject: ["providers"],
+      },
+      inject: ["providers"] as const,
+      apply(ctx) {
+        ctx.providers.registerProvider("restricted-school", () => restrictedProvider)
+      },
+    })
+
+    const independentPlugin = definePlugin({
+      manifest: {
+        id: "community.jukebox",
+        name: "Community Jukebox",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        providerIndependent: true,
+        inject: ["overview"],
+      },
+      inject: ["overview"] as const,
+      apply(ctx) {
+        // Simulate an external plugin that omits icon and defaultVisible at runtime.
+        ctx.overview.registerWidget(
+          {
+            id: "now-playing",
+            title: "Jukebox Now Playing",
+            region: "content",
+          } as unknown as Parameters<typeof ctx.overview.registerWidget>[0],
+          () => <div>Playing</div>
+        )
+        ctx.overview.registerWidget(
+          {
+            id: "requires-grades",
+            title: "Needs Grades",
+            icon: () => null,
+            region: "content",
+            defaultVisible: true,
+            slice: "grades",
+          },
+          () => <div>Grades</div>
+        )
+      },
+    })
+
+    try {
+      for (const p of [
+        slotRegistryPlugin,
+        uiRegistryPlugin,
+        settingsRegistryPlugin,
+        i18nRegistryPlugin,
+        routerRuntimePlugin,
+        navigationRuntimePlugin,
+        providerRegistryRuntimePlugin,
+        sessionRuntimePlugin,
+        providerRuntimePlugin,
+        queryRuntimePlugin,
+        schoolProvidersPlugin,
+        overviewPlugin,
+        independentPlugin,
+      ]) {
+        if (p.manifest.id === queryRuntimePlugin.manifest.id) {
+          runtime.register(p, "builtin", { policies: {} })
+        } else if (
+          p.manifest.id === sessionRuntimePlugin.manifest.id ||
+          p.manifest.id === providerRuntimePlugin.manifest.id
+        ) {
+          runtime.register(p, "builtin", { defaultSchoolId: "restricted-school" })
+        } else {
+          runtime.register(p, p === independentPlugin ? "external" : "builtin")
+        }
+        runtime.start(p.manifest.id)
+      }
+
+      const overviewService = runtime.context.get("overview")!
+      const slots = runtime.context.get("slots") as PluginSlotRegistry
+      const settings = runtime.context.get("settings") as PluginSettingsRegistry
+      const i18n = runtime.context.get("i18n") as PluginI18nRegistryService
+      const session = runtime.context.get("session")!
+      const providerRuntime = runtime.context.get("provider")!
+
+      await vi.waitFor(() => expect(session.getSnapshot().hasHydrated).toBe(true))
+      session.setCredential({
+        schoolId: "restricted-school",
+        credential: "ticket",
+        username: "20259999",
+      })
+      await providerRuntime.initialize()
+
+      const nowPlaying = overviewService
+        .getSnapshot()
+        .find((w) => w.pluginId === "community.jukebox" && w.id === "now-playing")!
+      const needsGrades = overviewService
+        .getSnapshot()
+        .find((w) => w.pluginId === "community.jukebox" && w.id === "requires-grades")!
+
+      expect(nowPlaying.providerIndependent).toBe(true)
+      expect(nowPlaying.defaultVisible).toBe(true)
+      expect(isWidgetSupportedByProvider(nowPlaying, restrictedProvider)).toBe(true)
+      // Explicit slice requirements still apply even for providerIndependent plugins.
+      expect(isWidgetSupportedByProvider(needsGrades, restrictedProvider)).toBe(false)
+
+      // Layout editor must render without throwing when an external widget omits `icon`.
+      const editorCategory = settings.getSnapshot().find((c) => c.id === "overview")!
+      const editorHtml = renderToStaticMarkup(
+        <ContributionOutlet entry={editorCategory} slots={slots} i18n={i18n} />
+      )
+      expect(editorHtml).toContain("Jukebox Now Playing")
+      expect(editorHtml).not.toContain("Needs Grades")
     } finally {
       runtime.dispose()
     }

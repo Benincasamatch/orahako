@@ -49,7 +49,7 @@ export function isWidgetSupportedByProvider(
   widget: OverviewWidgetContribution,
   provider: SchoolProvider | null
 ): boolean {
-  if (!supportsPlugin(provider?.supportedPlugins, widget.pluginId)) {
+  if (!widget.providerIndependent && !supportsPlugin(provider?.supportedPlugins, widget.pluginId)) {
     return false
   }
   if (widget.slice !== undefined && !hasSlice(provider, widget.slice)) {
