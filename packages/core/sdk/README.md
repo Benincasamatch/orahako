@@ -257,13 +257,14 @@ translation keys.
 
 ## HTTP and native boundaries
 
-Call `ctx.http.send` for platform transport (including `FormData` request bodies)
-and register middleware with `ctx.on("http/request", handler)` or
-`ctx.on("http/response", handler)` in `apply`. Long-running network or download
-tasks can report progress to the shared top-bar activity strip via `ctx.http.activity`.
-Request and response middleware run serially around transport, with the effective
-request supplied to response handlers. Return a replacement value, or `undefined`
-to preserve the current value.
+Call `ctx.http.send` for platform transport (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`,
+`HEAD`, including `FormData` request bodies; pass `transport: "direct"` to bypass
+`/api/proxy` on Web for CORS-enabled user-configured servers) and register middleware
+with `ctx.on("http/request", handler)` or `ctx.on("http/response", handler)` in
+`apply`. Long-running network or download tasks can report progress to the shared
+top-bar activity strip via `ctx.http.activity`. Request and response middleware run
+serially around transport, with the effective request supplied to response handlers.
+Return a replacement value, or `undefined` to preserve the current value.
 
 Use `ctx.native.capabilities` to discover (`list`, `has`), acquire and invoke
 versioned capabilities. `acquire` returns a release function. Handle missing Web
@@ -358,5 +359,5 @@ Orahako is in active **0.x** development: host APIs evolve cleanly without carry
 - **Use SemVer prereleases for internal iterations**: `plugin-registry` only accepts stable `MAJOR.MINOR.PATCH` releases (prereleases such as `1.0.2-beta.1` are rejected by CI). Use prereleases for internal/sideload testing, then cut a stable version when submitting to the registry; if a submission skips intermediate numbers (e.g. `1.0.1` → `1.0.4`), summarize all user-visible changes since the previous registry release in `changelog`.
 - **Three core hygiene baselines**:
   1. Never read or mutate other plugins' or host-internal storage keys, cookies, or credentials.
-  2. Declare every contacted external hostname in `hosts`; avoid obfuscated code or hidden build scripts.
+  2. Declare every contacted external hostname in `hosts` (and set `customHosts: true` when connecting to user-configured servers); avoid obfuscated code or hidden build scripts.
   3. Clean up any global DOM nodes, timers, or event listeners inside `ctx.effect` so disabling/uninstalling leaves no residue.
