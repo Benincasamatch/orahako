@@ -86,6 +86,7 @@ export interface OverviewPageInject {
     readonly layoutHydrated: ObservableSource<boolean>
     readonly widgets: ObservableSource<readonly OverviewWidgetContribution[]>
     readonly provider: ObservableSource<ProviderRuntimeSnapshot>
+    readonly editMode: ObservableSource<boolean>
   }
   readonly pluginId: string
   readonly resolveWidgetTitle: (widget: OverviewWidgetContribution, locale: PluginLocale) => string
@@ -94,6 +95,7 @@ export interface OverviewPageInject {
     locale: PluginLocale
   ) => ResolvedWidgetMeta
   readonly openSettings: () => void
+  readonly setEditMode: (editing: boolean) => void
 }
 
 export type OverviewPageProps = DerivedComponentProps<
@@ -104,17 +106,55 @@ export type OverviewPageProps = DerivedComponentProps<
   OverviewPageInject
 >
 
+export interface OverviewHeaderActionsInject {
+  readonly hooks: {
+    readonly editMode: ObservableSource<boolean>
+  }
+  readonly onToggle: () => void
+}
+
+export type OverviewHeaderActionsProps = DerivedComponentProps<
+  Record<string, never>,
+  OverviewDictionary,
+  undefined,
+  undefined,
+  OverviewHeaderActionsInject
+>
+
+export const OverviewHeaderActions: SlotComponent<OverviewHeaderActionsProps> = (props) => {
+  const { t, onToggle } = props
+  const editMode = props.useEditMode()
+  return (
+    <div className="hidden items-center md:flex">
+      <Button
+        type="button"
+        data-overview-customize-btn=""
+        variant={editMode ? "secondary" : "ghost"}
+        size="icon-sm"
+        onClick={onToggle}
+        aria-label={t("layout.editModeBtn")}
+        aria-pressed={editMode}
+        title={t("layout.editModeBtn")}
+      >
+        <SlidersHorizontal className="size-4" />
+      </Button>
+    </div>
+  )
+}
+
 export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
-  const { t, locale, useStore, actions, renderSlot } = props
+  const { t, locale, useStore, actions, renderSlot, setEditMode } = props
   const hydrated = props.useLayoutHydrated()
   const widgets = props.useWidgets()
   const providerSnap = props.useProvider()
+  const editMode = props.useEditMode()
   const storedLayout = useStore((s) => s.overviewLayout)
   const compact = useIsMobile()
-  const [editMode, setEditMode] = useState(false)
   const [draft, setDraft] = useState<OverviewLayout | null>(null)
 
   const isDesktopEditing = !compact && editMode
+
+  useEffect(() => () => setEditMode(false), [setEditMode])
 
   useEffect(() => {
     if (isDesktopEditing) {
@@ -236,21 +276,6 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
       )
     ) : null
 
-  const customizeBtn =
-    !compact && !isDesktopEditing && !showFallback ? (
-      <Button
-        type="button"
-        data-overview-customize-btn=""
-        size="sm"
-        variant="ghost"
-        className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-        onClick={() => setEditMode(true)}
-      >
-        <SlidersHorizontal className="size-3.5" />
-        <span>{t("layout.editModeBtn")}</span>
-      </Button>
-    ) : null
-
   const desktopSummaryStrip =
     summary.length > 0 ? (
       <div
@@ -277,24 +302,17 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
       </div>
     ) : null
 
-  const desktopHeroRight =
-    desktopSummaryStrip || customizeBtn ? (
-      <div className="flex flex-wrap items-center justify-end gap-4">
-        {desktopSummaryStrip}
-        {desktopSummaryStrip && customizeBtn && (
-          <span aria-hidden="true" className="hidden h-5 w-px bg-border/60 sm:inline-block" />
-        )}
-        {customizeBtn}
-      </div>
-    ) : undefined
-
   const profileNode = profileId
     ? {
         id: profileId,
         node: renderSlot(
           "overview.widget",
           {
-            children: compact ? inlineSummaries : !isDesktopEditing ? desktopHeroRight : undefined,
+            children: compact
+              ? inlineSummaries
+              : !isDesktopEditing
+                ? desktopSummaryStrip
+                : undefined,
           },
           { key: overviewWidgetSlotKey(props.pluginId, OVERVIEW_PROFILE_WIDGET_ID) }
         ),
@@ -579,7 +597,7 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
           </div>
         )
       ) : (
-        (profileNode !== null || desktopSummaryStrip !== null || customizeBtn !== null) &&
+        (profileNode !== null || desktopSummaryStrip !== null) &&
         (profileNode ? (
           <div
             data-overview-hero=""
@@ -589,12 +607,8 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
             {profileNode.node}
           </div>
         ) : (
-          <div
-            data-overview-hero=""
-            className="flex min-w-0 flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-4"
-          >
-            <div className="min-w-0">{desktopSummaryStrip}</div>
-            {customizeBtn}
+          <div data-overview-hero="" className="min-w-0 border-b border-border/50 pb-4">
+            {desktopSummaryStrip}
           </div>
         ))
       )}

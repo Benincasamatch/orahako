@@ -10,6 +10,7 @@ import {
 import type { PluginProfileService } from "@orahako/ui-profile"
 import { refreshActiveQueries } from "@orahako/academic-kit"
 import {
+  createObservableSource,
   definePlugin,
   PLUGIN_API_VERSION,
   type PluginLocale,
@@ -21,8 +22,12 @@ import {
   OVERVIEW_PAGE_CHILDREN,
   OVERVIEW_PROFILE_WIDGET_ID,
   OVERVIEW_WEEK_SUMMARY_WIDGET_ID,
+  OverviewHeaderActions,
   OverviewPage,
+  type OverviewHeaderActionsInject,
+  type OverviewHeaderActionsProps,
   type OverviewPageInject,
+  type OverviewPageProps,
 } from "./page"
 import { OverviewRegistry, overviewWidgetSlotKey, resolveOverviewWidgetText } from "./registry"
 import "./slots"
@@ -63,12 +68,17 @@ export {
   OverviewRegistry,
   OverviewStartupOption,
   overviewWidgetSlotKey,
+  OverviewHeaderActions,
   ProfileSummaryWidget,
   resolveOverviewWidgetText,
   WeekSummaryWidget,
   type OverviewDictionary,
+  type OverviewHeaderActionsInject,
+  type OverviewHeaderActionsProps,
   type OverviewLayoutState,
   type OverviewLayoutStoreInstance,
+  type OverviewPageInject,
+  type OverviewPageProps,
   type OverviewQueryLike,
   type ResolvedWidgetMeta,
 }
@@ -127,6 +137,13 @@ export const overviewPlugin = definePlugin({
     } = ctx
     i18n.register(overviewDictionary)
     let disposed = false
+    const desktopEditMode = createObservableSource(false)
+    const setDesktopEditMode = (editing: boolean): void => {
+      desktopEditMode.set(editing)
+    }
+    const toggleDesktopEditMode = (): void => {
+      desktopEditMode.set(!desktopEditMode.getSnapshot())
+    }
 
     query.registerPolicy("student-info", { ttl: LONG_TTL_MS, persist: true })
     query.registerPolicy("current-week", { ttl: SHORT_TTL_MS, persist: true })
@@ -181,15 +198,36 @@ export const overviewPlugin = definePlugin({
             layoutHydrated: layoutStore.hydrated,
             widgets: registry.state,
             provider: provider.state,
+            editMode: desktopEditMode,
           },
           pluginId: OVERVIEW_PLUGIN_ID,
           resolveWidgetTitle: (widget: OverviewWidgetContribution, locale: PluginLocale) =>
             resolveOverviewWidgetText(widget, "title", locale, i18n),
           resolveWidgetMeta,
           openSettings: openSettingsRoute,
+          setEditMode: setDesktopEditMode,
         }),
       },
       OverviewPage
+    )
+
+    slots.inject("shell.header.actions", () =>
+      slots.register(
+        {
+          id: "overview-header-actions",
+          slot: "shell.header.actions",
+          page: "index",
+          order: 10,
+          dictionary: overviewDictionary,
+          inject: (): OverviewHeaderActionsInject => ({
+            hooks: {
+              editMode: desktopEditMode,
+            },
+            onToggle: toggleDesktopEditMode,
+          }),
+        },
+        OverviewHeaderActions
+      )
     )
 
     ui.registerNavigation({
@@ -333,6 +371,7 @@ export const overviewPlugin = definePlugin({
 
     ctx.effect(() => () => {
       disposed = true
+      desktopEditMode.set(false)
       layoutStore.dispose()
     })
   },

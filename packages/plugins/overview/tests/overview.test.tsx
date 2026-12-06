@@ -887,6 +887,7 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
       }
 
       const slots = runtime.context.get("slots") as PluginSlotRegistry
+      slots.declare({ name: "shell.header.actions", kind: "list" })
       const ui = runtime.context.get("ui")!
       const i18n = runtime.context.get("i18n") as PluginI18nRegistryService
       const router = runtime.context.get("router")!
@@ -898,8 +899,18 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
       const overviewPage = ui
         .getSnapshot()
         .pages.find((p) => p.pluginId === OVERVIEW_PLUGIN_ID && p.id === "index")!
+      const headerActions = slots
+        .select("shell.header.actions")
+        .find((entry) => entry.pluginId === OVERVIEW_PLUGIN_ID)!
 
-      await dom.render(<ContributionOutlet entry={overviewPage} slots={slots} i18n={i18n} />)
+      await dom.render(
+        <div>
+          <header>
+            <ContributionOutlet entry={headerActions} slots={slots} i18n={i18n} />
+          </header>
+          <ContributionOutlet entry={overviewPage} slots={slots} i18n={i18n} />
+        </div>
+      )
 
       // 3 auto items balance into independent left (A, C) and right (B) lanes
       const leftLane = findAllNodes(
@@ -914,7 +925,7 @@ describe("@orahako/plugin-overview ownership, single store instantiation & keyed
       expect(leftLane.textContent).toContain("GAMMA_BODY")
       expect(rightLane.textContent).toContain("BETA_BODY")
 
-      // Enter live DIY edit mode via header action button
+      // Enter live DIY edit mode via shell header action button
       const customizeBtn = findAllNodes(dom.container, (n) =>
         n.attributes.has("data-overview-customize-btn")
       )[0]

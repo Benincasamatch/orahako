@@ -855,7 +855,9 @@ describe("@orahako/plugin-grades export discipline, gacha store & runtime integr
     expect(gradesSettingsHtml).not.toContain("成绩发布通知")
 
     // Render GradesPage: GPA starts masked (`***`), then reveals `4.60` + custom 5.0 scale `A+` band
-    const headerActions = slots.select("shell.header.actions")[0]!
+    const headerActions = slots
+      .select("shell.header.actions")
+      .find((entry) => entry.pluginId === GRADES_PLUGIN_ID)!
     await dom.render(
       <>
         <header>
@@ -1047,7 +1049,9 @@ describe("@orahako/plugin-grades export discipline, gacha store & runtime integr
     await act(async () => {
       runtime.stop(GRADES_PLUGIN_ID)
     })
-    expect(slots.select("shell.header.actions")).toEqual([])
+    expect(
+      slots.select("shell.header.actions").filter((entry) => entry.pluginId === GRADES_PLUGIN_ID)
+    ).toEqual([])
     expect(ui.getSnapshot().pages.filter((p) => p.pluginId === GRADES_PLUGIN_ID)).toEqual([])
     expect(ui.getSnapshot().navigation.filter((n) => n.pluginId === GRADES_PLUGIN_ID)).toEqual([])
     expect(settings.getSnapshot().filter((c) => c.pluginId === GRADES_PLUGIN_ID)).toEqual([])
