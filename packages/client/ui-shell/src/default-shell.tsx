@@ -1021,10 +1021,10 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
                     {chrome.pageTitle}
                   </span>
                 </h1>
-                {activityNode}
                 {!chrome.fullscreen && (
                   <DesktopPluginTabs tabs={chrome.pluginTabs} ariaLabel={t("shell.pluginNav")} />
                 )}
+                {activityNode}
               </div>
             </div>
             <div className="relative z-10 flex shrink-0 items-center gap-1 md:gap-2">
