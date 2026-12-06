@@ -219,7 +219,7 @@ export const ProfileSummaryWidget: SlotComponent<ProfileSummaryWidgetProps> = (p
   return (
     <div
       data-overview-profile-card=""
-      className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-0.5 py-1"
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-1"
     >
       <div className="flex min-w-0 items-center gap-3.5">
         <Avatar className="size-11 shrink-0 shadow-xs ring-2 ring-background">

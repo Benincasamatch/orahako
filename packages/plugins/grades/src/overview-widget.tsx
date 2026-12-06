@@ -100,12 +100,6 @@ export const GpaSummaryWidget: SlotComponent<GpaSummaryWidgetProps> = (props) =>
         <span className="truncate">{t(gpaLabelKey)}</span>
         {visible ? <EyeOff className="size-3 shrink-0" /> : <Eye className="size-3 shrink-0" />}
       </span>
-      {!compact && data !== undefined && (
-        <span className="truncate text-[11px] text-muted-foreground/85 tabular-nums">
-          {t("grades.weightedAvg")} {visible ? weightedAvg : "***"} · {t("grades.arithmeticAvg")}{" "}
-          {visible ? arithmeticAvg : "***"}
-        </span>
-      )}
     </button>
   )
 }

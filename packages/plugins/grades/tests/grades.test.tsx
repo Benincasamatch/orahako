@@ -1041,8 +1041,11 @@ describe("@orahako/plugin-grades export discipline, gacha store & runtime integr
     await vi.waitFor(() => {
       expect(dom.container.textContent).toContain("初始绩点")
       expect(dom.container.textContent).toContain("4.60")
-      expect(dom.container.textContent).toContain("93.2")
-      expect(dom.container.textContent).toContain("92.0")
+      const gpaBtn = dom.container.findAll(
+        (node) => node.getAttribute("data-overview-gpa-summary") !== null
+      )[0]!
+      expect(gpaBtn.getAttribute("title")).toContain("93.2")
+      expect(gpaBtn.getAttribute("title")).toContain("92.0")
     })
 
     // Stopping plugin removes all registrations cleanly

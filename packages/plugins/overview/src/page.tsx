@@ -607,7 +607,7 @@ export const OverviewPage: SlotComponent<OverviewPageProps> = (props) => {
             {profileNode.node}
           </div>
         ) : (
-          <div data-overview-hero="" className="min-w-0 border-b border-border/50 pb-4">
+          <div data-overview-hero="" className="min-w-0 border-b border-border/50 px-4 pb-4">
             {desktopSummaryStrip}
           </div>
         ))
