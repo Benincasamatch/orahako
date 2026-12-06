@@ -1305,4 +1305,32 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
     rejectNative(new Error("late native failure"))
     await Promise.resolve()
   })
+
+  it("skips invoking CapacitorHttp when AbortSignal fires during FormData serialization", async () => {
+    capacitorMocks.isNative = true
+    const controller = new AbortController()
+    const file = new File(["demo"], "demo.txt", { type: "text/plain" })
+    const originalArrayBuffer = file.arrayBuffer.bind(file)
+    file.arrayBuffer = async () => {
+      controller.abort()
+      return originalArrayBuffer()
+    }
+    const form = new FormData()
+    form.entries = function* (): FormDataIterator<[string, FormDataEntryValue]> {
+      yield ["file", file]
+      return undefined
+    }
+
+    await expect(
+      executeStatelessTransport({
+        method: "PUT",
+        url: "https://example.edu/upload",
+        body: form,
+        signal: controller.signal,
+        redirect: "manual",
+      })
+    ).rejects.toMatchObject({ name: "AbortError" })
+
+    expect(capacitorMocks.request).not.toHaveBeenCalled()
+  })
 })

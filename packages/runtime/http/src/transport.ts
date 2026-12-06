@@ -206,6 +206,12 @@ async function serializeCapacitorFormData(form: FormData): Promise<CapacitorForm
   return entries
 }
 
+/**
+ * Races an in-flight native promise against an AbortSignal. CapacitorHttp does
+ * not expose a native cancel handle, so the underlying call still runs to
+ * completion in the background while JS rejects immediately and suppresses any
+ * late settlement errors.
+ */
 function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise
   if (signal.aborted) {
@@ -282,6 +288,10 @@ async function capacitorHttpSend(req: HttpRequest): Promise<HttpResponse> {
       : requestBody !== undefined
         ? { data: requestBody instanceof URLSearchParams ? requestBody.toString() : requestBody }
         : {}),
+  }
+
+  if (req.signal?.aborted) {
+    throw new DOMException("The operation was aborted.", "AbortError")
   }
 
   const response = await raceWithAbort(CapacitorHttp.request(options), req.signal)
