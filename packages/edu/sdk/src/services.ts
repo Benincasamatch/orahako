@@ -148,6 +148,11 @@ export interface QueryDescriptor<T, K extends AcademicSliceKey = AcademicSliceKe
   readonly enabled?: boolean | (() => boolean)
   /** Release this source's in-memory handle and record after its last subscriber detaches. */
   readonly releaseOnInactive?: boolean
+  /**
+   * When true, masks cached data whenever the active session is unauthenticated
+   * or marked `sessionExpired` instead of serving stale cached results.
+   */
+  readonly requireActiveSession?: boolean
   fetcher(provider: SchoolProvider): Promise<T>
 }
 
