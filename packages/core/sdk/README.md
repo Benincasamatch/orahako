@@ -293,6 +293,33 @@ Use `getHapticsCapabilities()` before presenting device test controls; it return
 `{ hasVibrator }`, or `null` when the host lacks the capability. The capability
 intentionally exposes neither arbitrary waveforms nor composed vibration presets.
 
+Android hosts also expose `native.motion@1` for permission-free motion sensor
+streaming (`gyroscope`, `accelerometer`, and fused `gameRotationVector` orientation,
+clamped to `>= 16 ms` so it stays below Android 12's 200 Hz high-rate permission
+boundary). Inject the shared `motion` runtime service (`inject: ["motion"]` or
+`optionalInject: ["motion"]`), which multiplexes subscribers over a single native
+lease and automatically pauses sensors when the app moves to the background:
+
+```ts
+const caps = await ctx.motion.getCapabilities()
+if (caps?.hasGameRotationVector) {
+  const sub = ctx.motion.subscribe(
+    (sample) => {
+      if (sample.sensor === "gameRotationVector") {
+        // Drive parallax or tilt feedback from sample.pitch / sample.roll
+      }
+    },
+    { sensors: ["gameRotationVector"], rate: "ui" }
+  )
+  ctx.effect(() => () => sub.stop())
+}
+```
+
+`ctx.motion.getCapabilities()` returns `null` on Web or hosts without
+`native.motion@1` so plugins can cleanly hide or degrade motion-driven effects.
+Declare `"native.motion@1"` in `manifest.nativeCapabilities` only when a plugin
+strictly requires Android motion hardware.
+
 ## External module boundary and packing
 
 The packer externalizes exactly `PLATFORM_MODULES` from `@orahako/sdk`:
