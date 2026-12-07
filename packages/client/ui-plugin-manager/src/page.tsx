@@ -49,7 +49,13 @@ import {
   TabsTrigger,
   useIsMobile,
 } from "@orahako/ui-primitives"
-import { groupByPluginCategory, pluginCategory, type PluginCategory } from "./categories"
+import {
+  groupByPluginCategory,
+  pluginCategory,
+  resolveCategoryIconName,
+  resolveCategoryLabel,
+  resolvePluginCategories,
+} from "./categories"
 import type { PluginManagerActivitySnapshot, PluginManagerTab } from "./controller"
 import { PluginDetailContent } from "./detail-page"
 import type { PluginsDictionary } from "./dictionary"
@@ -125,18 +131,6 @@ const STATUS_KEYS: Readonly<Record<string, StatusKey>> = {
   starting: "starting",
   disabled: "disabled",
   failed: "failed",
-}
-
-const CATEGORY_LABEL_KEYS: Readonly<
-  Record<PluginCategory, Extract<TranslationKeyOf<PluginsDictionary>, `category.${string}`>>
-> = {
-  appearance: "category.appearance",
-  campus: "category.campus",
-  toybox: "category.toybox",
-  academic: "category.academic",
-  general: "category.general",
-  provider: "category.provider",
-  system: "category.system",
 }
 
 function isSupportedFeature(
@@ -470,12 +464,16 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       )
     : []
 
+  const categories = resolvePluginCategories(market?.index.categories)
+
   // External plugins are always visible so users can manage or uninstall anything they installed.
   const visibleRows = showSystemPlugins
     ? rows
-    : rows.filter((row) => row.source === "external" || pluginCategory(row) !== "system")
+    : rows.filter(
+        (row) => row.source === "external" || pluginCategory(row, categories) !== "system"
+      )
 
-  const installedGroups = groupByPluginCategory(visibleRows).map((group) => ({
+  const installedGroups = groupByPluginCategory(visibleRows, categories).map((group) => ({
     id: group.id,
     plugins: [...group.plugins].sort((left, right) => {
       if (left.source === right.source) return 0
@@ -486,7 +484,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const compatibleMarketPlugins =
     market?.index.plugins.filter(
       (plugin) =>
-        pluginCategory(plugin) !== "provider" &&
+        pluginCategory(plugin, categories) !== "provider" &&
         (Boolean(plugin.withdrawn) ||
           Boolean(selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)))
     ) ?? []
@@ -662,6 +660,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
           </div>
           {availableUpdates.map((update) => {
             const isUpdating = installing.includes(update.plugin.id) || busyId === update.plugin.id
+            const updateCategory = pluginCategory(update.plugin, categories)
             return (
               <div
                 key={update.plugin.id}
@@ -675,7 +674,8 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                 >
                   <PluginIcon
                     icon={update.plugin.icon}
-                    category={pluginCategory(update.plugin)}
+                    category={updateCategory}
+                    iconName={resolveCategoryIconName(updateCategory, categories)}
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
@@ -743,7 +743,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
           installedGroups.map((group) => (
             <SettingsSection
               key={group.id}
-              title={t(CATEGORY_LABEL_KEYS[group.id])}
+              title={resolveCategoryLabel(group.id, locale, categories)}
               data-plugin-group={group.id}
             >
               <GroupedList inset="edge">
@@ -873,6 +873,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const marketSection = marketUrl ? (
     <MarketSection
       t={t}
+      locale={locale}
       market={market}
       marketOffline={marketOffline}
       marketError={marketError}

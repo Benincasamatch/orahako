@@ -49,7 +49,7 @@ import {
   Spinner,
   useIsMobile,
 } from "@orahako/ui-primitives"
-import { pluginCategory } from "./categories"
+import { pluginCategory, resolveCategoryIconName, resolvePluginCategories } from "./categories"
 import type { PluginManagerActivitySnapshot } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
 import { PluginIcon } from "./market-section"
@@ -368,17 +368,24 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   const minAppVersion = installedManifest?.minAppVersion ?? latestRelease?.minAppVersion
   const platforms = latestRelease?.platforms ?? []
 
+  const categories = resolvePluginCategories(market?.index.categories)
   const category = pluginCategory(
     marketPlugin ??
       installedManifest ?? {
         kind: "feature",
-      }
+      },
+    categories
   )
 
   const summaryContent = (
     <div className={inDialog ? "flex flex-col gap-4" : "flex flex-col gap-4 px-1 pt-1"}>
       <div className="flex items-start gap-3.5">
-        <PluginIcon icon={marketPlugin?.icon} category={category} size="lg" />
+        <PluginIcon
+          icon={marketPlugin?.icon}
+          category={category}
+          iconName={resolveCategoryIconName(category, categories)}
+          size="lg"
+        />
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="text-lg leading-snug font-semibold text-foreground">{displayName}</h2>

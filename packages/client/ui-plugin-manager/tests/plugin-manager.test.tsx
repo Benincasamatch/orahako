@@ -32,6 +32,9 @@ import {
   groupByPluginCategory,
   pluginCategory,
   pluginManagerPlugin,
+  resolveCategoryIconName,
+  resolveCategoryLabel,
+  resolvePluginCategories,
   type PluginManagerPreferencesStoreInstance,
   type PluginsPageInject,
 } from "../src/index"
@@ -319,6 +322,30 @@ describe("@orahako/ui-plugin-manager", () => {
       "general",
       "provider",
     ])
+
+    const serverCategories = [
+      { id: "redshitone", labels: { zh: "赤石科技", en: "Redshitone Tech" }, icon: "zap" },
+      { id: "campus", labels: { zh: "校园生活", en: "Campus Life" }, icon: "compass" },
+    ]
+    const resolved = resolvePluginCategories(serverCategories)
+    expect(pluginCategory({ kind: "feature", categories: ["redshitone"] }, resolved)).toBe(
+      "redshitone"
+    )
+    expect(
+      pluginCategory({ kind: "feature", categories: ["campus", "redshitone"] }, resolved)
+    ).toBe("redshitone")
+    expect(resolveCategoryLabel("redshitone", "zh", resolved)).toBe("赤石科技")
+    expect(resolveCategoryLabel("redshitone", "en", resolved)).toBe("Redshitone Tech")
+    expect(resolveCategoryIconName("redshitone", resolved)).toBe("zap")
+    expect(
+      groupByPluginCategory(
+        [
+          { id: "c", kind: "feature" as const, categories: ["campus"] },
+          { id: "r", kind: "feature" as const, categories: ["redshitone"] },
+        ],
+        resolved
+      ).map((g) => g.id)
+    ).toEqual(["redshitone", "campus"])
   })
 
   it("registers plugins page & navigation, renders installed/shells/market/bundles, and supports sideload & uninstall", async () => {
@@ -2337,6 +2364,178 @@ describe("@orahako/ui-plugin-manager", () => {
       expect(
         detailDialog!.findAll((node) => node.attributes.has("data-plugin-version")).length
       ).toBe(3)
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("renders dynamic server-defined marketplace categories and localized labels", async () => {
+    const marketIndex: MarketplaceIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-08T00:00:00Z",
+      categories: [
+        {
+          id: "redshitone",
+          labels: { zh: "赤石科技", en: "Redshitone Tech" },
+          icon: "zap",
+        },
+        {
+          id: "campus",
+          labels: { zh: "校园生活", en: "Campus Life" },
+          icon: "compass",
+        },
+      ],
+      plugins: [
+        {
+          id: "community.cursed",
+          name: "Cursed Contraption",
+          summary: "Bizarre redstone gadget",
+          author: "tester",
+          trust: "verified",
+          categories: ["redshitone"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v1/cursed.zip",
+              sha256: "f".repeat(64),
+              size: 128,
+              publishedAt: "2026-12-08T00:00:00Z",
+            },
+          ],
+        },
+        {
+          id: "campus.canteen",
+          name: "Campus Canteen",
+          summary: "Menu lookup",
+          author: "tester",
+          trust: "verified",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web", "android"],
+              zipUrl: "v1/canteen.zip",
+              sha256: "e".repeat(64),
+              size: 128,
+              publishedAt: "2026-12-08T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(marketIndex), { status: 200 }))
+    )
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b1",
+        composition: {
+          id: "test.pm.dynamic-categories",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://market.example.com/dynamic-categories.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const dom = mountDom()
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      const marketTab = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-tab") === "market"
+      )[0]
+      expect(marketTab).toBeDefined()
+      await act(async () => {
+        const props = findReactProps(marketTab!)
+        const onMouseDown = props.onMouseDown as
+          | ((event: {
+              button: number
+              ctrlKey: boolean
+              defaultPrevented: boolean
+              preventDefault: () => void
+              currentTarget: { focus: () => void }
+            }) => void)
+          | undefined
+        const onFocus = props.onFocus as
+          ((event: { target: MiniDomNode; currentTarget: MiniDomNode }) => void) | undefined
+        const onKeyDown = props.onKeyDown as
+          | ((event: {
+              key: string
+              target: MiniDomNode
+              currentTarget: MiniDomNode
+              defaultPrevented: boolean
+              preventDefault: () => void
+            }) => void)
+          | undefined
+        const onClick = props.onClick as (() => void) | undefined
+        onMouseDown?.({
+          button: 0,
+          ctrlKey: false,
+          defaultPrevented: false,
+          preventDefault() {},
+          currentTarget: { focus() {} },
+        })
+        onFocus?.({ target: marketTab!, currentTarget: marketTab! })
+        onKeyDown?.({
+          key: "Enter",
+          target: marketTab!,
+          currentTarget: marketTab!,
+          defaultPrevented: false,
+          preventDefault() {},
+        })
+        onClick?.()
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(findButton(dom.container, "赤石科技 1")).toBeDefined()
+      const redshitoneGroup = dom.container.findAll(
+        (node) => node.attributes.get("data-market-group") === "redshitone"
+      )[0]
+      expect(redshitoneGroup).toBeDefined()
+      expect(redshitoneGroup?.textContent).toContain("赤石科技")
+      expect(redshitoneGroup?.textContent).toContain("Cursed Contraption")
     } finally {
       await dom.unmount()
       host.dispose()

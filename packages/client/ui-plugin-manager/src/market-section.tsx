@@ -2,15 +2,21 @@ import {
   ChevronRight,
   Compass,
   Cpu,
+  Flame,
+  FlaskConical,
   GraduationCap,
   Layers,
   Palette,
   Plug,
   Puzzle,
   Search,
+  Skull,
   Sparkles,
   Store,
+  Tag,
+  Wrench,
   X,
+  Zap,
 } from "lucide-react"
 import { useMemo, useState, type ComponentType, type ReactNode } from "react"
 import semver from "semver"
@@ -19,6 +25,7 @@ import {
   type MarketplaceBundle,
   type MarketplacePlugin,
   type PluginFormFactor,
+  type PluginLocale,
   type PluginMarketResult,
   type PluginPlatform,
   type TranslationKeyOf,
@@ -53,7 +60,14 @@ import {
   Spinner,
   useIsMobile,
 } from "@orahako/ui-primitives"
-import { groupByPluginCategory, pluginCategory, type PluginCategory } from "./categories"
+import {
+  groupByPluginCategory,
+  pluginCategory,
+  resolveCategoryIconName,
+  resolveCategoryLabel,
+  resolvePluginCategories,
+  type PluginCategory,
+} from "./categories"
 import type { PluginsDictionary } from "./dictionary"
 import { WithdrawnNotice } from "./shared"
 
@@ -62,21 +76,10 @@ type TranslateFn = (
   params?: Record<string, string | number>
 ) => string
 
-type CategoryLabelKey = Extract<TranslationKeyOf<PluginsDictionary>, `category.${string}`>
 type StatusKey = Extract<
   TranslationKeyOf<PluginsDictionary>,
   "registered" | "waiting" | "active" | "starting" | "disabled" | "failed"
 >
-
-const CATEGORY_LABEL_KEYS: Readonly<Record<PluginCategory, CategoryLabelKey>> = {
-  appearance: "category.appearance",
-  campus: "category.campus",
-  toybox: "category.toybox",
-  academic: "category.academic",
-  general: "category.general",
-  provider: "category.provider",
-  system: "category.system",
-}
 
 const STATUS_KEYS: Readonly<Record<string, StatusKey>> = {
   registered: "registered",
@@ -87,14 +90,20 @@ const STATUS_KEYS: Readonly<Record<string, StatusKey>> = {
   failed: "failed",
 }
 
-const CATEGORY_ICONS: Readonly<Record<PluginCategory, ComponentType<{ className?: string }>>> = {
-  appearance: Palette,
-  campus: Compass,
-  toybox: Sparkles,
-  academic: GraduationCap,
-  general: Puzzle,
-  provider: Plug,
-  system: Cpu,
+const CATEGORY_ICONS: Readonly<Record<string, ComponentType<{ className?: string }>>> = {
+  palette: Palette,
+  compass: Compass,
+  sparkles: Sparkles,
+  zap: Zap,
+  "graduation-cap": GraduationCap,
+  puzzle: Puzzle,
+  plug: Plug,
+  cpu: Cpu,
+  flame: Flame,
+  "flask-conical": FlaskConical,
+  skull: Skull,
+  wrench: Wrench,
+  tag: Tag,
 }
 
 export interface MarketInstalledLookup {
@@ -107,6 +116,7 @@ export interface MarketInstalledLookup {
 
 export interface MarketSectionProps {
   readonly t: TranslateFn
+  readonly locale: PluginLocale
   readonly market: PluginMarketResult | undefined
   readonly marketOffline: boolean
   readonly marketError: string | undefined
@@ -140,14 +150,17 @@ function exclusiveFormFactor(
 export function PluginIcon({
   icon,
   category,
+  iconName,
   size = "md",
 }: {
   readonly icon?: string
   readonly category: PluginCategory
+  readonly iconName?: string
   readonly size?: "sm" | "md" | "lg"
 }) {
   const [failedSrc, setFailedSrc] = useState<string | undefined>()
-  const FallbackIcon = CATEGORY_ICONS[category]
+  const FallbackIcon =
+    CATEGORY_ICONS[iconName ?? resolveCategoryIconName(category) ?? "puzzle"] ?? Puzzle
   const tone =
     category === "system"
       ? "bg-muted/70 text-muted-foreground"
@@ -186,6 +199,7 @@ export function PluginIcon({
 export function MarketSection(props: MarketSectionProps) {
   const {
     t,
+    locale,
     market,
     marketOffline,
     marketError,
@@ -224,9 +238,11 @@ export function MarketSection(props: MarketSectionProps) {
     [market]
   )
 
+  const categories = useMemo(() => resolvePluginCategories(market?.index.categories), [market])
+
   const allCategoryGroups = useMemo(
-    () => groupByPluginCategory(compatiblePlugins),
-    [compatiblePlugins]
+    () => groupByPluginCategory(compatiblePlugins, categories),
+    [compatiblePlugins, categories]
   )
 
   const effectiveCategory: PluginCategory | "all" =
@@ -242,15 +258,15 @@ export function MarketSection(props: MarketSectionProps) {
       { value: "all", label: `${t("marketCategoryAll")} ${compatiblePlugins.length}` },
       ...allCategoryGroups.map((group) => ({
         value: group.id,
-        label: `${t(CATEGORY_LABEL_KEYS[group.id])} ${group.plugins.length}`,
+        label: `${resolveCategoryLabel(group.id, locale, categories)} ${group.plugins.length}`,
       })),
     ],
-    [allCategoryGroups, compatiblePlugins.length, t]
+    [allCategoryGroups, categories, compatiblePlugins.length, locale, t]
   )
 
   const filteredPlugins = useMemo(() => {
     return compatiblePlugins.filter((plugin) => {
-      if (effectiveCategory !== "all" && pluginCategory(plugin) !== effectiveCategory) {
+      if (effectiveCategory !== "all" && pluginCategory(plugin, categories) !== effectiveCategory) {
         return false
       }
       if (normalizedQuery) {
@@ -260,9 +276,12 @@ export function MarketSection(props: MarketSectionProps) {
       }
       return true
     })
-  }, [compatiblePlugins, effectiveCategory, normalizedQuery])
+  }, [categories, compatiblePlugins, effectiveCategory, normalizedQuery])
 
-  const filteredGroups = useMemo(() => groupByPluginCategory(filteredPlugins), [filteredPlugins])
+  const filteredGroups = useMemo(
+    () => groupByPluginCategory(filteredPlugins, categories),
+    [categories, filteredPlugins]
+  )
 
   const resetFilters = () => {
     setSearchQuery("")
@@ -303,7 +322,8 @@ export function MarketSection(props: MarketSectionProps) {
         : null
     const exclusive = exclusiveFormFactor(release?.formFactors)
     const isPluginInstalling = installing.includes(plugin.id) || busyId === plugin.id
-    const category = pluginCategory(plugin)
+    const category = pluginCategory(plugin, categories)
+    const categoryIconName = resolveCategoryIconName(category, categories)
 
     const actionControl = appearanceAction ?? (
       <Button
@@ -335,7 +355,7 @@ export function MarketSection(props: MarketSectionProps) {
             onClick={() => onOpenPluginDetail?.(plugin.id)}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left transition-opacity hover:opacity-80"
           >
-            <PluginIcon icon={plugin.icon} category={category} />
+            <PluginIcon icon={plugin.icon} category={category} iconName={categoryIconName} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="truncate text-[15px] leading-snug font-medium text-foreground">
@@ -589,7 +609,7 @@ export function MarketSection(props: MarketSectionProps) {
       {filteredGroups.map((group) => (
         <SettingsSection
           key={group.id}
-          title={t(CATEGORY_LABEL_KEYS[group.id])}
+          title={resolveCategoryLabel(group.id, locale, categories)}
           data-market-group={group.id}
         >
           {isMobile ? (
@@ -625,7 +645,10 @@ export function MarketSection(props: MarketSectionProps) {
                   const marketPlugin = marketById.get(pluginId)
                   const name = installed?.name ?? marketPlugin?.name ?? pluginId
                   const summary = marketPlugin?.summary
-                  const category = marketPlugin ? pluginCategory(marketPlugin) : "general"
+                  const category = marketPlugin
+                    ? pluginCategory(marketPlugin, categories)
+                    : "general"
+                  const categoryIconName = resolveCategoryIconName(category, categories)
                   const statusLabel = installed
                     ? t(STATUS_KEYS[installed.status] ?? "disabled")
                     : t("bundlePluginNotInstalled")
@@ -643,7 +666,12 @@ export function MarketSection(props: MarketSectionProps) {
                       }}
                       className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors active:bg-muted/60"
                     >
-                      <PluginIcon icon={marketPlugin?.icon} category={category} size="sm" />
+                      <PluginIcon
+                        icon={marketPlugin?.icon}
+                        category={category}
+                        iconName={categoryIconName}
+                        size="sm"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="truncate text-[15px] font-medium text-foreground">

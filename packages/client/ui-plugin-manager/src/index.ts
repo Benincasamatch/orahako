@@ -7,8 +7,12 @@ import {
   type PluginHostPreferenceSnapshot,
 } from "@orahako/sdk"
 import {
+  DEFAULT_CATEGORIES,
   groupByPluginCategory,
   pluginCategory,
+  resolveCategoryIconName,
+  resolveCategoryLabel,
+  resolvePluginCategories,
   type PluginCategory,
   type PluginCategoryInput,
 } from "./categories"
@@ -39,9 +43,13 @@ import {
 } from "./store"
 
 export {
+  DEFAULT_CATEGORIES,
   createPluginManagerController,
   groupByPluginCategory,
   pluginCategory,
+  resolveCategoryIconName,
+  resolveCategoryLabel,
+  resolvePluginCategories,
   pluginManagerPreferencesStore,
   pluginsDictionary,
   PluginDetailPage,
