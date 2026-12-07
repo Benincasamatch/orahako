@@ -29,6 +29,16 @@ export interface PendingInstallConfirmation {
   readonly isUpdate: boolean
 }
 
+export function UpdatesDot() {
+  return (
+    <span
+      aria-hidden="true"
+      data-plugin-updates-dot=""
+      className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary ring-2 ring-background"
+    />
+  )
+}
+
 export function InstallConfirmDialog({
   pending,
   locked,
