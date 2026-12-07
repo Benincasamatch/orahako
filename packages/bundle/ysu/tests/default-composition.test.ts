@@ -106,6 +106,7 @@ describe("default composition", () => {
     expect(pwaSource.composition.plugins.find(({ id }) => id === "orahako.activation")).toEqual({
       id: "orahako.activation",
       config: { required: true },
+      protected: true,
     })
     expect(pwaSource.plugins.some(({ manifest }) => manifest.id === "orahako.activation")).toBe(
       true
