@@ -272,7 +272,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const [marketOffline, setMarketOffline] = useState(false)
   const [marketError, setMarketError] = useState<string | undefined>()
   const [checking, setChecking] = useState(false)
-  const [fallbackTab, setFallbackTab] = useState<PluginManagerTab>("installed")
+  const [fallbackTab, setFallbackTab] = useState<PluginManagerTab>("discover")
   const [categoriesInitialCategory, setCategoriesInitialCategory] = useState<
     PluginCategory | "all"
   >("all")
@@ -305,7 +305,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
     rawRouteTab === "discover" || rawRouteTab === "categories" || rawRouteTab === "installed"
       ? rawRouteTab
       : onPluginsRoute
-        ? "installed"
+        ? "discover"
         : undefined
   const activeTab: PluginManagerTab = !marketUrl
     ? "installed"

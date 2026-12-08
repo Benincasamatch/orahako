@@ -692,6 +692,9 @@ describe("@orahako/ui-plugin-manager", () => {
       preferences.actions.setShowSystemPlugins(true)
       host.preferences.setCustomMarketUrl("https://market.example.com/custom.json")
       host.preferences.setMarketEnabled(true)
+      host.runtime.context
+        .get("router")!
+        .replace({ route: "plugins", params: { tab: "installed" } })
       staticHtml = renderToStaticMarkup(
         <ContributionOutlet entry={pageEntry!} slots={host.slots} i18n={host.i18n} />
       )
@@ -859,6 +862,9 @@ describe("@orahako/ui-plugin-manager", () => {
       const pageEntry = host.ui?.findPage("orahako.plugin-manager", "plugins")
       const preferences = pageEntry!.store as PluginManagerPreferencesStoreInstance
       host.preferences.setMarketEnabled(true)
+      host.runtime.context
+        .get("router")!
+        .replace({ route: "plugins", params: { tab: "installed" } })
 
       const dom = mountDom()
       await dom.render(
@@ -954,6 +960,9 @@ describe("@orahako/ui-plugin-manager", () => {
       const pageEntry = host.ui?.findPage("orahako.plugin-manager", "plugins")
       const preferences = pageEntry!.store as PluginManagerPreferencesStoreInstance
       host.preferences.setMarketEnabled(true)
+      host.runtime.context
+        .get("router")!
+        .replace({ route: "plugins", params: { tab: "installed" } })
       preferences.actions.setLastUpdateCheck(Date.now())
 
       const dom = mountDom()
@@ -1997,6 +2006,8 @@ describe("@orahako/ui-plugin-manager", () => {
       // Pre-install one withdrawn plugin to verify installed-state migration notice + uninstall.
       const pkgRuntime = host.runtime.context.get("packageRuntime")!
       await pkgRuntime.installPackage!(legacyInstalledZip)
+      const router = host.runtime.context.get("router")!
+      router.replace({ route: "plugins", params: { tab: "installed" } })
 
       const listEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
       await dom.render(
@@ -2020,7 +2031,6 @@ describe("@orahako/ui-plugin-manager", () => {
       expect(findButton(dom.container, "卸载")?.attributes.has("disabled")).toBe(false)
 
       // Clicking replacement button on desktop opens the replacement plugin in a detail dialog.
-      const router = host.runtime.context.get("router")!
       await clickNode(installedReplacementBtn)
       const replacementDialog = dom.container.findAll(
         (node) => node.attributes.get("data-plugin-detail-dialog") === "campus.next"
@@ -2965,6 +2975,11 @@ describe("@orahako/ui-plugin-manager", () => {
         "plugins-categories",
         "plugins-installed",
       ])
+      expect(scopedItems().map((item) => item.params)).toEqual([
+        undefined,
+        { tab: "categories" },
+        { tab: "installed" },
+      ])
       expect(scopedItems().find((item) => item.id === "plugins-installed")?.badge).toBeUndefined()
 
       const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
@@ -3127,7 +3142,7 @@ describe("@orahako/ui-plugin-manager", () => {
       host.preferences.setMarketEnabled(true)
 
       const router = host.runtime.context.get("router")!
-      router.replace({ route: "plugins", params: { tab: "discover" } })
+      router.replace({ route: "plugins" })
 
       const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
       await dom.render(
@@ -3184,7 +3199,7 @@ describe("@orahako/ui-plugin-manager", () => {
 
       // Clicking "去更新" switches to the installed tab.
       await clickNode(findButton(updatesBanner!, "去更新"))
-      expect(router.current.getSnapshot().params.tab).toBeUndefined()
+      expect(router.current.getSnapshot().params.tab).toBe("installed")
       expect(
         dom.container.findAll(
           (node) => node.attributes.get("data-plugin-active-tab") === "installed"
@@ -3496,9 +3511,18 @@ describe("@orahako/ui-plugin-manager", () => {
 
       expect(
         dom.container
-          .findAll((node) => node.attributes.get("data-plugin-tab-panel") === "installed")[0]
+          .findAll((node) => node.attributes.get("data-plugin-tab-panel") === "discover")[0]
           ?.attributes.has("data-plugin-tab-transition")
       ).toBe(false)
+
+      await act(async () => {
+        router.replace({ route: "plugins", params: { tab: "installed" } })
+      })
+      expect(
+        dom.container
+          .findAll((node) => node.attributes.get("data-plugin-tab-panel") === "installed")[0]
+          ?.attributes.get("data-plugin-tab-transition")
+      ).toBe("next")
 
       // Clicking header search while on Installed tab switches to Categories and opens search.
       const searchTrigger = dom.container.findAll((node) =>
@@ -3745,7 +3769,7 @@ describe("@orahako/ui-plugin-manager", () => {
       await host.bootstrap()
       host.preferences.setMarketEnabled(true)
       const router = host.runtime.context.get("router")!
-      router.replace({ route: "plugins", params: { tab: "discover" } })
+      router.replace({ route: "plugins" })
 
       const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
       await dom.render(

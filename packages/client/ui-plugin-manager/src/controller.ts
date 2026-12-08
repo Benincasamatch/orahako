@@ -44,7 +44,7 @@ export function createPluginManagerController(options: {
   const activity = createObservableSource<PluginManagerActivitySnapshot>({
     busyId: null,
     packages: [],
-    activeTab: "installed",
+    activeTab: "discover",
     searchOpen: false,
     sessionInstalledIds: [],
   })
