@@ -6,7 +6,9 @@ import {
   ProviderErrorCode,
   wrapError,
   type LoginStep1Result,
-  type WechatQrPollResult,
+  type MfaMethodDescriptor,
+  type QrMfaContext,
+  type QrMfaPollResult,
 } from "@orahako/academic-sdk"
 import type { YSUContext } from "./context"
 import {
@@ -15,6 +17,7 @@ import {
   CASProtocolError,
   CASSessionChangedError,
   IPBlockedError,
+  isSupportedCasMfaMethod,
   LoginFailedError,
   MFAFailedError,
   MFARequiredError,
@@ -22,13 +25,10 @@ import {
   NotAuthenticatedError,
   type CASProtocol,
   type MFAChallenge,
-  type MfaMethodProbe,
-  type WechatMFAContext,
 } from "./protocol/cas"
 import { checkRateLimit, recordLoginAttempt } from "./rate-limit"
-import { getYSUMfaMethods, isYSUMfaMethod } from "./types"
 
-export type { LoginStep1Result, MFAChallenge, WechatMFAContext }
+export type { LoginStep1Result, MFAChallenge, QrMfaContext }
 
 export interface CasAuthApi {
   mapCASSessionError(error: unknown): ProviderError | undefined
@@ -42,14 +42,10 @@ export interface CasAuthApi {
   ): Promise<LoginStep1Result>
   requestMFACode(username: string, method: string): Promise<MFAChallenge>
   submitMFACode(challenge: MFAChallenge, code: string): Promise<string>
-  probeMFAMethods(): Promise<MfaMethodProbe[]>
-  initiateWechatMFA(): Promise<WechatMFAContext>
-  pollWechatQR(
-    uuid: string,
-    lastErrcode?: number,
-    signal?: AbortSignal
-  ): Promise<WechatQrPollResult>
-  completeWechatMFA(code: string, state: string): Promise<string>
+  discoverMFAMethods(signal?: AbortSignal): Promise<readonly MfaMethodDescriptor[]>
+  initiateQrMFA(method?: string): Promise<QrMfaContext>
+  pollQrMFA(uuid: string, lastErrcode?: number, signal?: AbortSignal): Promise<QrMfaPollResult>
+  completeQrMFA(code: string, state: string, method?: string): Promise<string>
   isAuthenticated(): Promise<boolean>
   saveCredential(credential: string, username?: string): void
 }
@@ -85,9 +81,7 @@ export function createCasAuth(ctx: YSUContext, cas: CASProtocol): CasAuthApi {
       return new ProviderError(ProviderErrorCode.AUTH_INVALID_CREDENTIAL, e.message, e, 401)
     }
     if (e instanceof MFARequiredError) {
-      return new ProviderError(ProviderErrorCode.AUTH_MFA_REQUIRED, e.message, e, 403, {
-        methods: [...getYSUMfaMethods()],
-      })
+      return new ProviderError(ProviderErrorCode.AUTH_MFA_REQUIRED, e.message, e, 403)
     }
     if (e instanceof MFAFailedError) {
       return new ProviderError(ProviderErrorCode.AUTH_INVALID_CREDENTIAL, e.message, e, 401)
@@ -158,6 +152,7 @@ export function createCasAuth(ctx: YSUContext, cas: CASProtocol): CasAuthApi {
         needsMfa: result.needsMfa,
         username: result.username,
         credential: credStr,
+        ...(result.mfaMethods ? { mfaMethods: result.mfaMethods } : {}),
       }
     } catch (e) {
       throw mapCASError(e)
@@ -165,13 +160,12 @@ export function createCasAuth(ctx: YSUContext, cas: CASProtocol): CasAuthApi {
   }
 
   async function requestMFACode(username: string, method: string): Promise<MFAChallenge> {
-    if (!isYSUMfaMethod(method)) {
+    if (!isSupportedCasMfaMethod(method)) {
       throw new ProviderError(
         ProviderErrorCode.FEATURE_NOT_SUPPORTED,
         `Unsupported YSU MFA method: ${method}`,
         undefined,
-        501,
-        { methods: [...getYSUMfaMethods()] }
+        501
       )
     }
 
@@ -191,37 +185,37 @@ export function createCasAuth(ctx: YSUContext, cas: CASProtocol): CasAuthApi {
     }
   }
 
-  async function probeMFAMethods(): Promise<MfaMethodProbe[]> {
+  async function discoverMFAMethods(signal?: AbortSignal): Promise<readonly MfaMethodDescriptor[]> {
     try {
-      return await cas.probeMFAMethods()
+      return await cas.discoverMFAMethods(signal)
     } catch (e) {
       throw mapCASError(e)
     }
   }
 
-  async function initiateWechatMFA(): Promise<WechatMFAContext> {
+  async function initiateQrMFA(method?: string): Promise<QrMfaContext> {
     try {
-      return await cas.initiateWechatMFA()
+      return await cas.initiateQrMFA(method)
     } catch (e) {
       throw mapCASError(e)
     }
   }
 
-  async function pollWechatQR(
+  async function pollQrMFA(
     uuid: string,
     lastErrcode?: number,
     signal?: AbortSignal
-  ): Promise<WechatQrPollResult> {
+  ): Promise<QrMfaPollResult> {
     try {
-      return await cas.pollWechatQR(uuid, lastErrcode, signal)
+      return await cas.pollQrMFA(uuid, lastErrcode, signal)
     } catch (e) {
       throw mapCASError(e)
     }
   }
 
-  async function completeWechatMFA(code: string, state: string): Promise<string> {
+  async function completeQrMFA(code: string, state: string, method?: string): Promise<string> {
     try {
-      const credential = await cas.completeWechatMFA(code, state)
+      const credential = await cas.completeQrMFA(code, state, method)
       return credential.toJSON()
     } catch (e) {
       throw mapCASError(e)
@@ -253,10 +247,10 @@ export function createCasAuth(ctx: YSUContext, cas: CASProtocol): CasAuthApi {
     loginStep1,
     requestMFACode,
     submitMFACode,
-    probeMFAMethods,
-    initiateWechatMFA,
-    pollWechatQR,
-    completeWechatMFA,
+    discoverMFAMethods,
+    initiateQrMFA,
+    pollQrMFA,
+    completeQrMFA,
     isAuthenticated,
     saveCredential,
   }

@@ -58,7 +58,7 @@ import type {
   MakeupExamCourseQueryOptions,
   MakeupExamSignupInput,
   MfaChallenge,
-  MfaMethodInfo,
+  MfaMethodDescriptor,
   MfaRequestInput,
   MfaSubmitInput,
   PageQueryOptions,
@@ -75,7 +75,7 @@ import type {
   TermQueryOptions,
   TrainingPlan,
   UnscheduledCourseQueryOptions,
-  WechatMfaProvider,
+  QrMfaProvider,
 } from "./entities"
 
 export interface AuthSlice {
@@ -89,9 +89,9 @@ export interface AuthSlice {
   checkCaptchaNeeded?(username: string): Promise<boolean>
   requestMfaCode?(input: MfaRequestInput): Promise<MfaChallenge>
   submitMfaCode?(input: MfaSubmitInput): Promise<string>
-  readonly wechatMfa?: WechatMfaProvider
-  /** Probes the school's official re-auth endpoint for usable MFA methods. */
-  discoverMfaMethods?(): Promise<readonly MfaMethodInfo[]>
+  readonly qrMfa?: QrMfaProvider
+  /** Discovers usable MFA methods for the active auth session on demand. */
+  discoverMfaMethods?(signal?: AbortSignal): Promise<readonly MfaMethodDescriptor[]>
   readonly diagnostics?: ProviderDiagnostics
 }
 

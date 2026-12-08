@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { ProviderErrorCode } from "@orahako/academic-sdk"
 import { createCasAuth } from "../src/cas-auth"
-import { createCAS, NotAuthenticatedError } from "../src/protocol/cas"
+import { createCAS, NotAuthenticatedError, parseReauthPageMethods } from "../src/protocol/cas"
 import { createTestContext, textResponse } from "./test-helper"
 
 describe("CAS auth wrapper", () => {
@@ -71,8 +71,8 @@ describe("CAS auth wrapper", () => {
     const { ctx } = createTestContext({ fetchWithJar })
     const auth = createCasAuth(ctx, createCAS(ctx))
 
-    await expect(auth.requestMFACode("20260001", "cpdaily")).resolves.toMatchObject({
-      method: "cpdaily",
+    await expect(auth.requestMFACode("20260001", "5")).resolves.toMatchObject({
+      method: "5",
       methodCode: "5",
       username: "20260001",
       raw: { res: "other_success", codeTime: 120 },
@@ -116,7 +116,7 @@ describe("CAS auth wrapper", () => {
     const { ctx } = createTestContext({ fetchWithJar, httpSend })
     const auth = createCasAuth(ctx, createCAS(ctx))
 
-    await expect(auth.initiateWechatMFA()).resolves.toMatchObject({
+    await expect(auth.initiateQrMFA("8")).resolves.toMatchObject({
       uuid: "wxb1c2d3",
       state: "st-1",
     })
@@ -134,14 +134,64 @@ describe("CAS auth wrapper", () => {
     const { ctx } = createTestContext({ fetchWithJar })
     const auth = createCasAuth(ctx, createCAS(ctx))
 
-    await expect(auth.initiateWechatMFA()).rejects.toMatchObject({
+    await expect(auth.initiateQrMFA("8")).rejects.toMatchObject({
       code: ProviderErrorCode.BACKEND_PROTOCOL_ERROR,
       message: "微信登录未开通",
     })
     expect(fetchWithJar).toHaveBeenCalledTimes(1)
   })
 
-  it("probes usable MFA methods through the official re-auth endpoint", async () => {
+  it("parses available MFA methods, order, and localized labels directly from reAuthLoginView HTML", () => {
+    const html = `
+      <script>
+        var reAuthParams = {
+          "reAuthDec3": "please use the dynamic code(<span>SMS</span>)",
+          "reAuthDec5": "please use the dynamic code(<span>Cpdaily</span>)",
+          "reAuthDec8": "please use <span>Wechat scanning code</span>",
+          "reAuthType": "8",
+          "noneAuthType": null
+        };
+      </script>
+      <div class="reauth-tab-list">
+        <div class="reauth-tab-item reauth-tab-active" id="tab_8" data-type="8" data-name="Wechat scanning code"></div>
+        <div class="reauth-tab-item" id="tab_3" data-type="3" data-name="SMS"></div>
+        <div class="reauth-tab-more-dropdown">
+          <a class="reauth-tab-more-item" id="4" data-name="WeChat Work">WeChat Work</a>
+          <a class="reauth-tab-more-item" id="5" data-name="Cpdaily">Cpdaily</a>
+        </div>
+      </div>
+    `
+    const parsed = parseReauthPageMethods(html, "en")
+    expect(parsed.parsedFromPage).toBe(true)
+    expect(parsed.methods).toEqual([
+      {
+        id: "8",
+        kind: "qr",
+        label: "Wechat scanning code",
+        description: "please use Wechat scanning code",
+        defaultSelected: true,
+      },
+      {
+        id: "3",
+        kind: "code",
+        label: "SMS",
+        description: "please use the dynamic code( SMS )",
+        requiresSend: true,
+        cooldownSeconds: 120,
+      },
+      {
+        id: "5",
+        kind: "code",
+        label: "Cpdaily",
+        description: "please use the dynamic code( Cpdaily )",
+        requiresSend: true,
+        cooldownSeconds: 120,
+        sentTargetFallback: "Cpdaily App",
+      },
+    ])
+  })
+
+  it("discovers usable MFA methods via fallback endpoint probing and drops broken WeChat QR", async () => {
     const fetchWithJar = vi.fn(async (_jar, req) => {
       if (req.url.includes("/authserver/reAuthCheck/changeReAuthType.do")) {
         const body = String(req.body)
@@ -160,48 +210,64 @@ describe("CAS auth wrapper", () => {
         return textResponse(req.url, JSON.stringify({ code: 0, message: "今日校园未开通" }))
       }
       if (req.url.includes("/authserver/combinedLogin.do")) {
-        return textResponse(req.url, "", 302, {
-          location: "https://open.weixin.qq.com/connect/qrconnect?appid=wx1&state=st-1",
-        })
+        return textResponse(req.url, "<html>微信模块不可用，请联系管理员！</html>")
       }
       throw new Error(`Unexpected request: ${req.url}`)
     })
     const { ctx } = createTestContext({ fetchWithJar })
     const auth = createCasAuth(ctx, createCAS(ctx))
 
-    await expect(auth.probeMFAMethods()).resolves.toEqual([
-      { method: "sms", code: "3", name: "短信验证", available: true },
+    await expect(auth.discoverMFAMethods()).resolves.toEqual([
       {
-        method: "cpdaily",
-        code: "5",
-        name: "cpdaily",
-        available: false,
-        error: "今日校园未开通",
+        id: "3",
+        kind: "code",
+        label: "短信验证",
+        requiresSend: true,
+        cooldownSeconds: 120,
       },
-      { method: "weixin", code: "8", name: "微信扫码", available: true },
     ])
   })
 
-  it("marks WeChat unavailable when combinedLogin does not redirect to the QR page", async () => {
+  it("supports OTP type 10 without send-code and aborts stale discovery on resetCAS", async () => {
+    const gate = Promise.withResolvers<void>()
+    const seenAuthHeaders: string[] = []
     const fetchWithJar = vi.fn(async (_jar, req) => {
+      seenAuthHeaders.push(String(req.headers?.["Accept-Language"] ?? ""))
       if (req.url.includes("/authserver/reAuthCheck/changeReAuthType.do")) {
-        return textResponse(
-          req.url,
-          JSON.stringify({ code: 1, data: { reAuthTypeName: "微信扫码" } })
-        )
+        await gate.promise
+        return textResponse(req.url, JSON.stringify({ code: 1, data: { reAuthTypeName: "OTP" } }))
       }
-      if (req.url.includes("/authserver/combinedLogin.do")) {
-        return textResponse(req.url, "<html>微信模块不可用，请联系管理员！</html>")
+      if (req.url.includes("/authserver/reAuthCheck/reAuthSubmit.do")) {
+        const body = String(req.body)
+        expect(body).toContain("reAuthType=10")
+        expect(body).toContain("otpCode=123456")
+        expect(body).toContain("dynamicCode=&")
+        return textResponse(req.url, JSON.stringify({ code: "reAuth_success" }))
       }
-      return textResponse(req.url, JSON.stringify({ code: 0, message: "not enabled" }))
+      if (req.url.includes("/authserver/index.do")) {
+        return textResponse(req.url, "", 302, {
+          location: "https://cer.ysu.edu.cn/personalInfo/personCenter/index.html",
+        })
+      }
+      throw new Error(`Unexpected request: ${req.url}`)
     })
     const { ctx } = createTestContext({ fetchWithJar })
-    const auth = createCasAuth(ctx, createCAS(ctx))
+    const cas = createCAS(ctx)
+    const auth = createCasAuth(ctx, cas)
 
-    const results = await auth.probeMFAMethods()
-    expect(results.find((item) => item.method === "weixin")).toMatchObject({
-      available: false,
-      error: "combinedLogin.do returned 200",
-    })
+    // In-flight discovery is cancelled cleanly when resetCAS() replaces the session jar.
+    const staleDiscovery = cas.discoverMFAMethods()
+    cas.resetCAS()
+    gate.resolve()
+    await expect(staleDiscovery).rejects.toMatchObject({ name: "AbortError" })
+
+    // OTP type 10 submits via otpCode without calling getDynamicCodeByReauth.do.
+    const cred = await cas.submitMFACode(
+      { method: "10", methodCode: "10", mobileHint: "", username: "20260001", raw: {} },
+      "123456"
+    )
+    expect(cred.cookies).toBeDefined()
+    expect(seenAuthHeaders.some((h) => h.startsWith("zh-CN"))).toBe(true)
+    expect(auth).toBeDefined()
   })
 })
