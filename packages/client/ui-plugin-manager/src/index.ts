@@ -314,6 +314,8 @@ export const pluginManagerPlugin = definePlugin({
               })
             },
             setHasUpdates,
+            markSessionInstalled: controller.markSessionInstalled,
+            clearSessionInstalled: controller.clearSessionInstalled,
             isSafeMode: () => ctx.packageRuntime.safeMode?.() ?? false,
             getPlatform: () => (isCapacitor() ? "android" : "web"),
             registerPullRefresh: (handler) => {
@@ -363,6 +365,18 @@ export const pluginManagerPlugin = definePlugin({
           getAppVersion: () => ctx.packageRuntime.appVersion?.() ?? "0.0.0",
           getNativeCapabilities: () => ctx.packageRuntime.nativeCapabilities(),
           getLoadErrors: () => ctx.packageRuntime.loadErrors?.() ?? EMPTY_LOAD_ERRORS,
+          getActiveShell: () => ctx.packageRuntime.getActiveShell?.(),
+          getDefaultShell: () => ctx.packageRuntime.defaultShell?.(),
+          setActiveShell: (shellId: string | undefined) =>
+            ctx.packageRuntime.setActiveShell?.(shellId),
+          getActiveTheme: () => ctx.packageRuntime.getActiveTheme?.(),
+          setActiveTheme: (themeId: string | undefined) =>
+            ctx.packageRuntime.setActiveTheme?.(themeId),
+          openThemeSettings: () => {
+            ctx.router.push({ route: "theme" })
+          },
+          markSessionInstalled: controller.markSessionInstalled,
+          clearSessionInstalled: controller.clearSessionInstalled,
           getPlatform: () => (isCapacitor() ? "android" : "web"),
           openPluginDetail: (id: string) => {
             ctx.router.push({ route: "plugin-detail", params: { id } })
@@ -377,6 +391,7 @@ export const pluginManagerPlugin = definePlugin({
           hooks: {
             location: ctx.router.current,
             states: ctx.pluginManager.state,
+            ui: ctx.ui.state,
             preference: preferenceSource,
             installing: installingSource,
             activity: controller.activity,

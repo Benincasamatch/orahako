@@ -3595,4 +3595,220 @@ describe("@orahako/ui-plugin-manager", () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it("keeps newly installed theme plugins in place without sinking/folding and offers immediate apply in market and detail", async () => {
+    let blobCounter = 0
+    const encoder = new TextEncoder()
+    const targetThemeZip = zipSync({
+      "manifest.json": encoder.encode(
+        JSON.stringify({
+          id: "appearance.mint",
+          name: "薄荷主题",
+          version: "1.0.0",
+          apiVersion: 1,
+          kind: "theme",
+          categories: ["theme"],
+          entry: "index.js",
+          inject: ["ui"],
+        })
+      ),
+      "index.js": encoder.encode(
+        `export default { apply(ctx) { ctx.ui.registerTheme({ id: "mint", name: "Mint", css: ":root { --primary: green; }" }) } }\n`
+      ),
+    })
+    const targetHash = await sha256Hex(targetThemeZip)
+
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const code =
+        blob instanceof Blob
+          ? `export default { apply(ctx) { ctx.ui.registerTheme({ id: "mint", name: "Mint", css: ":root { --primary: green; }" }) } }`
+          : ""
+      return `data:text/javascript;base64,${btoa(code)}#pm-pin-theme-${++blobCounter}`
+    })
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+
+    const makeThemeEntry = (
+      id: string,
+      name: string,
+      publishedAt: string,
+      sha256 = "e".repeat(64)
+    ) => ({
+      id,
+      name,
+      summary: `${name} summary`,
+      author: "tester",
+      trust: "verified" as const,
+      categories: ["theme"],
+      versions: [
+        {
+          version: "1.0.0",
+          apiVersion: 1,
+          platforms: ["web", "android"] as ("web" | "android")[],
+          zipUrl: `v1/${id}.zip`,
+          sha256,
+          size: 120,
+          publishedAt,
+        },
+      ],
+    })
+
+    const marketIndex: MarketplaceIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-08T00:00:00Z",
+      plugins: [
+        makeThemeEntry("appearance.mint", "薄荷主题", "2026-12-08T00:00:00Z", targetHash),
+        makeThemeEntry("appearance.a", "主题 A", "2026-12-07T00:00:00Z"),
+        makeThemeEntry("appearance.b", "主题 B", "2026-12-06T00:00:00Z"),
+        makeThemeEntry("appearance.c", "主题 C", "2026-12-05T00:00:00Z"),
+        makeThemeEntry("appearance.d", "主题 D", "2026-12-04T00:00:00Z"),
+        makeThemeEntry("appearance.e", "主题 E", "2026-12-03T00:00:00Z"),
+      ],
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input)
+        if (url === "https://market.example.com/v1/appearance.mint.zip") {
+          return new Response(targetThemeZip, { status: 200 })
+        }
+        return new Response(JSON.stringify(marketIndex), { status: 200 })
+      })
+    )
+
+    const shellPlugin = definePlugin({
+      manifest: {
+        id: "orahako.shell",
+        name: "Default Shell",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "shell",
+        required: true,
+        entry: "index.js",
+        inject: ["ui"],
+      },
+      inject: ["ui"] as const,
+      apply(ctx) {
+        ctx.ui.registerShell(
+          { id: "default", name: "默认界面", supportsThemes: true },
+          (props) => props.children
+        )
+      },
+    })
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-pin",
+        composition: {
+          id: "test.pm.pin",
+          version: 1,
+          defaults: { shell: "orahako.shell:default" },
+          market: { indexUrl: "https://market.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: shellPlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          shellPlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const dom = mountDom({ mobile: true })
+    const clickNode = async (node: MiniDomNode | undefined): Promise<void> => {
+      expect(node).toBeDefined()
+      await act(async () => {
+        const props = findReactProps(node!)
+        const onClick = props.onClick as (() => void) | undefined
+        onClick?.()
+      })
+    }
+
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const router = host.runtime.context.get("router")!
+      router.replace({ route: "plugins", params: { tab: "discover" } })
+
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+
+      await vi.waitFor(() => {
+        expect(
+          dom.container.findAll((node) => node.attributes.has("data-market-discover-appearance"))
+            .length
+        ).toBe(1)
+      })
+
+      const appearanceSection = () =>
+        dom.container.findAll((node) => node.attributes.has("data-market-discover-appearance"))[0]!
+
+      // Before install, appearance.mint is first in the folded 3-item list.
+      expect(
+        appearanceSection()
+          .findAll((node) => node.attributes.has("data-market-detail"))
+          .map((node) => node.attributes.get("data-market-detail"))
+      ).toEqual(["appearance.mint", "appearance.a", "appearance.b"])
+
+      // Install appearance.mint from the market card.
+      const installBtn = findButton(appearanceSection(), "安装")
+      await clickNode(installBtn)
+
+      await vi.waitFor(() => {
+        expect(
+          appearanceSection().findAll(
+            (node) => node.attributes.get("data-plugin-apply-theme") === "appearance.mint:mint"
+          ).length
+        ).toBe(1)
+      })
+
+      // appearance.mint MUST stay first in the visible list (not sink to bottom or get folded).
+      expect(
+        appearanceSection()
+          .findAll((node) => node.attributes.has("data-market-detail"))
+          .map((node) => node.attributes.get("data-market-detail"))
+      ).toEqual(["appearance.mint", "appearance.a", "appearance.b"])
+
+      // Navigating to mobile PluginDetailPage also exposes "应用主题" in the detail action bar.
+      router.push({ route: "plugin-detail", params: { id: "appearance.mint" } })
+      const detailEntry = host.ui!.findPage("orahako.plugin-manager", "detail")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={detailEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+      const detailApplyBtn = dom.container.findAll(
+        (node) => node.attributes.get("data-plugin-apply-theme") === "appearance.mint:mint"
+      )[0]
+      expect(detailApplyBtn?.textContent).toContain("应用主题")
+
+      await clickNode(detailApplyBtn)
+      expect(host.preferences.getActiveTheme()).toBe("appearance.mint:mint")
+    } finally {
+      await dom.unmount()
+      host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
 })
