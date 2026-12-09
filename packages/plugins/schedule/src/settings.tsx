@@ -823,7 +823,12 @@ export const ClassReminderSettings: SlotComponent<ClassReminderSettingsProps> = 
                           {scheduledAlarms.slice(0, 10).map((alarm) => {
                             const startAt =
                               alarm.startAt ?? alarm.alarmTime + alarm.remindMinutes * 60_000
-                            const isEvent = alarm.category === "event"
+                            const categoryKey =
+                              alarm.category === "exam"
+                                ? "settings.classReminderCategoryExam"
+                                : alarm.category === "event"
+                                  ? "settings.classReminderCategoryEvent"
+                                  : "settings.classReminderCategoryCourse"
                             return (
                               <li
                                 key={`${alarm.alarmId}-${alarm.alarmTime}`}
@@ -831,12 +836,15 @@ export const ClassReminderSettings: SlotComponent<ClassReminderSettingsProps> = 
                               >
                                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                                   <div className="flex items-center gap-1.5">
-                                    <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                                      {t(
-                                        isEvent
-                                          ? "settings.classReminderCategoryEvent"
-                                          : "settings.classReminderCategoryCourse"
+                                    <Badge
+                                      variant="secondary"
+                                      className={cn(
+                                        "h-4 px-1.5 text-[10px]",
+                                        alarm.category === "exam" &&
+                                          "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                                       )}
+                                    >
+                                      {t(categoryKey)}
                                     </Badge>
                                     <span className="truncate font-medium">{alarm.courseName}</span>
                                   </div>

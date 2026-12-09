@@ -36,9 +36,11 @@ import {
   type PluginWidgetService,
   type ScheduleEffectiveSnapshot,
   type ScheduleEntry,
+  type Translator,
   type WidgetSettings,
   type WidgetSnapshot,
 } from "@orahako/sdk"
+import type { ScheduleDictionary } from "./dictionary"
 import {
   computeEffectiveScheduleSnapshot,
   type ScheduleCustomizationsStoreInstance,
@@ -65,6 +67,21 @@ export interface CalendarSyncStatus {
 
 export { WIDGETS_GENERIC_CAPABILITY, WIDGETS_SCHEDULE_CAPABILITY }
 
+export interface ClassAlarmLabels {
+  readonly fallbackTitle?: string
+  readonly alarmText?: string
+  readonly beforeNow?: string
+  readonly before?: string
+  readonly during?: string
+  readonly ongoing?: string
+  readonly ended?: string
+  readonly capsule?: string
+  readonly conflict?: string
+  readonly soonTitle?: string
+}
+
+export type ClassAlarmCategory = "course" | "event" | "exam"
+
 export interface ClassAlarmConfig {
   alarmId: string
   alarmTime: number
@@ -73,7 +90,9 @@ export interface ClassAlarmConfig {
   classroom: string
   startTime: string
   remindMinutes: number
-  category?: "course" | "event"
+  category?: ClassAlarmCategory
+  deepLinkRoute?: string
+  labels?: ClassAlarmLabels
   liveUpdateEnabled?: boolean
   vibrationEnabled?: boolean
   conflictCount?: number
@@ -84,6 +103,8 @@ export interface ClassAlarmConfig {
 export interface ComputeClassAlarmsOptions {
   readonly includeOngoing?: boolean
   readonly nonRemindableCustomIds?: ReadonlySet<string>
+  readonly formatSeat?: (seatNumber: string) => string
+  readonly resolveLabels?: (category: ClassAlarmCategory) => ClassAlarmLabels
 }
 
 function parseClockToMinutes(timeStr: string): number | undefined {
@@ -122,6 +143,8 @@ export function computeClassAlarms(
   const nowMs = now.getTime()
   const includeOngoing = options.includeOngoing === true
   const nonRemindableCustomIds = options.nonRemindableCustomIds
+  const formatSeat = options.formatSeat
+  const resolveLabels = options.resolveLabels
 
   const isEligible = (alarmTime: number, startAt: number, expiresAt: number): boolean => {
     if (!Number.isFinite(alarmTime) || !Number.isFinite(startAt)) return false
@@ -186,6 +209,7 @@ export function computeClassAlarms(
           continue
         }
 
+        const alarmLabels = resolveLabels ? resolveLabels("course") : undefined
         alarms.push({
           alarmId,
           alarmTime,
@@ -195,13 +219,14 @@ export function computeClassAlarms(
           startTime,
           remindMinutes,
           category: "course",
+          ...(alarmLabels ? { labels: alarmLabels } : {}),
           ...(endAt !== undefined ? { endAt, endTime: endPeriod?.endTime } : {}),
         })
       }
     }
 
     for (const entry of extraEntries) {
-      if (!entry.remindable || entry.category === "exam") continue
+      if (!entry.remindable) continue
       if (!isScheduleEntryActiveOnDate(entry, date, weekday, targetWeek?.week)) continue
       const resolvedTime = resolveScheduleEntryTime(entry, timeMap)
       if (!resolvedTime) continue
@@ -214,15 +239,28 @@ export function computeClassAlarms(
       if (!isEligible(alarmTime, startAt, expiresAt)) {
         continue
       }
+      const category: ClassAlarmCategory =
+        entry.category === "exam"
+          ? "exam"
+          : entry.category === "course" || entry.category === "custom"
+            ? "course"
+            : "event"
+      const seatNumber =
+        typeof entry.metadata?.seatNumber === "string" ? entry.metadata.seatNumber.trim() : ""
+      const seatText = seatNumber ? (formatSeat ? formatSeat(seatNumber) : seatNumber) : ""
+      const classroom = [entry.location, seatText].filter(Boolean).join(" · ")
+      const alarmLabels = resolveLabels ? resolveLabels(category) : undefined
       alarms.push({
         alarmId: `entry:${date}|${entry.id}`,
         alarmTime,
         startAt,
         courseName: entry.title,
-        classroom: entry.location || "",
+        classroom,
         startTime: formatClockMinute(startMinutes),
         remindMinutes,
-        category: entry.category === "course" || entry.category === "custom" ? "course" : "event",
+        category,
+        ...(entry.route ? { deepLinkRoute: entry.route } : {}),
+        ...(alarmLabels ? { labels: alarmLabels } : {}),
         ...(endAt !== undefined ? { endAt, endTime: formatClockMinute(endMinutes) } : {}),
       })
     }
@@ -254,6 +292,7 @@ export interface ClassReminderAndWidgetControllerOptions {
   readonly periodsSource?: ObservableSource<QuerySnapshot<ClassPeriod[]>>
   readonly loadCapabilities?: () => Promise<unknown>
   readonly getExamTitlePrefix?: () => string
+  readonly getTranslator?: () => Translator<ScheduleDictionary>
   readonly now?: () => Date
 }
 
@@ -298,6 +337,7 @@ export class ClassReminderAndWidgetController {
   private readonly periodsSource: ObservableSource<QuerySnapshot<ClassPeriod[]>> | undefined
   private readonly ensureCapabilitiesLoaded: () => Promise<unknown>
   private readonly getExamTitlePrefix: () => string
+  private readonly getTranslator: (() => Translator<ScheduleDictionary>) | undefined
   private readonly now: () => Date
 
   private nativeQueue: Promise<void> = Promise.resolve()
@@ -363,6 +403,7 @@ export class ClassReminderAndWidgetController {
     this.periodsSource = options.periodsSource
     this.ensureCapabilitiesLoaded = options.loadCapabilities ?? loadNativeCapabilities
     this.getExamTitlePrefix = options.getExamTitlePrefix ?? (() => "【考试】")
+    this.getTranslator = options.getTranslator
     this.now = options.now ?? (() => new Date())
 
     const initialSession = this.session.getSnapshot()
@@ -876,6 +917,7 @@ export class ClassReminderAndWidgetController {
 
       const rawPeriods = this.periodsSource?.getSnapshot().data ?? []
       const fallbackPeriods = rawPeriods.filter(periodIsInUse).sort((a, b) => a.section - b.section)
+      const translator = this.getTranslator?.()
       const alarms = computeClassAlarms(
         schedule?.courses ?? [],
         schedule?.currentWeek ?? null,
@@ -889,6 +931,25 @@ export class ClassReminderAndWidgetController {
         {
           includeOngoing: settings.classLiveUpdateEnabled,
           nonRemindableCustomIds: this.resolveNonRemindableCustomIds(),
+          ...(translator
+            ? {
+                formatSeat: (num: string) => translator("overview.seatNumber", { num }),
+                resolveLabels: (category: ClassAlarmCategory): ClassAlarmLabels => ({
+                  fallbackTitle: translator(
+                    `settings.classReminderLabels.${category}.fallbackTitle`
+                  ),
+                  alarmText: translator(`settings.classReminderLabels.${category}.alarmText`),
+                  beforeNow: translator(`settings.classReminderLabels.${category}.beforeNow`),
+                  before: translator(`settings.classReminderLabels.${category}.before`),
+                  during: translator(`settings.classReminderLabels.${category}.during`),
+                  ongoing: translator(`settings.classReminderLabels.${category}.ongoing`),
+                  ended: translator(`settings.classReminderLabels.${category}.ended`),
+                  capsule: translator("settings.classReminderLabels.capsule"),
+                  conflict: translator("settings.classReminderLabels.conflict"),
+                  soonTitle: translator("settings.classReminderLabels.soonTitle"),
+                }),
+              }
+            : {}),
         }
       )
       for (const alarm of alarms) {
@@ -967,6 +1028,7 @@ export class ClassReminderAndWidgetController {
       const rawPeriods = this.periodsSource?.getSnapshot().data ?? []
       const fallbackPeriods = rawPeriods.filter(periodIsInUse).sort((a, b) => a.section - b.section)
       const settings = this.settingsStore.source.getSnapshot()
+      const translator = this.getTranslator?.()
       const snapshot = buildScheduleWidgetSnapshot(
         schedule?.courses ?? [],
         schedule?.currentWeek ?? null,
@@ -974,7 +1036,13 @@ export class ClassReminderAndWidgetController {
         schedule?.calendar,
         this.now(),
         this.resolveTimeZone(),
-        extraEntries
+        extraEntries,
+        {
+          examTitlePrefix: this.getExamTitlePrefix(),
+          ...(translator
+            ? { formatSeat: (num: string) => translator("overview.seatNumber", { num }) }
+            : {}),
+        }
       )
       const widgetSettings: ScheduleWidgetSettings = {
         syncReminderHours: settings.widgetSyncReminderHours,

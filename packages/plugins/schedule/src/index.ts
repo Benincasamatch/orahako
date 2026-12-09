@@ -38,7 +38,9 @@ import {
   WIDGETS_GENERIC_CAPABILITY,
   WIDGETS_SCHEDULE_CAPABILITY,
   type CalendarSyncStatus,
+  type ClassAlarmCategory,
   type ClassAlarmConfig,
+  type ClassAlarmLabels,
   type ClassReminderAndWidgetControllerOptions,
   type ScheduleSyncInput,
   type ScheduleWidgetId,
@@ -123,7 +125,9 @@ export const SCHEDULE_PLUGIN_ID = "orahako.schedule"
 export type {
   ActivePatchManager,
   CalendarSyncStatus,
+  ClassAlarmCategory,
   ClassAlarmConfig,
+  ClassAlarmLabels,
   ClassReminderAndWidgetControllerOptions,
   ClassReminderSettingsInject,
   ClassReminderSettingsProps,
@@ -677,6 +681,7 @@ export const schedulePlugin = definePlugin({
             periodsSource,
             getExamTitlePrefix: () =>
               i18n.translator(scheduleDictionary)("schedule.examTitlePrefix"),
+            getTranslator: () => i18n.translator(scheduleDictionary),
           })
         : null
 
@@ -1070,6 +1075,10 @@ export const schedulePlugin = definePlugin({
       },
       scheduleHref: router.href({ route: "schedule" }),
       openSchedule: openScheduleRoute,
+      routeHref: (route: string) => router.href({ route }),
+      openRoute: (route: string) => {
+        router.push({ route })
+      },
       mobileBridge,
     })
 
