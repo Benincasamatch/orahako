@@ -29,6 +29,27 @@ vi.mock("@capacitor/core", () => ({
   registerPlugin: () => ({}),
 }))
 
+const deviceMocks = vi.hoisted(() => ({
+  getInfo: vi.fn(async () => ({
+    name: "Secret User Phone",
+    model: "24129PN74C",
+    platform: "android",
+    operatingSystem: "android",
+    osVersion: "16",
+    androidSDKVersion: 36,
+    manufacturer: "Xiaomi",
+    isVirtual: false,
+    webViewVersion: "142.0.7444.102",
+  })),
+}))
+
+vi.mock("@capacitor/device", () => ({
+  Device: {
+    getInfo: deviceMocks.getInfo,
+    getId: vi.fn(async () => ({ identifier: "should-never-be-read" })),
+  },
+}))
+
 import { PluginRuntime } from "@orahako/kernel"
 import { PluginI18nRegistry } from "@orahako/runtime-i18n"
 import { ContributionOutlet, PluginSlotRegistry } from "@orahako/runtime-slots"
@@ -800,7 +821,34 @@ describe("@orahako/ui-analytics", () => {
           decided: true,
         },
       })
+
+      // Capacitor Android launch attaches non-identifying Device.getInfo() fields
+      capacitorMocks.isNative = true
+      localBackend.data.set(
+        `orahako-plugin:${ANALYTICS_PLUGIN_ID}:consent`,
+        JSON.stringify({ version: 1, state: { consent: true, decided: true } })
+      )
+      await act(async () => {
+        runtime.stop(analyticsPlugin.manifest.id)
+        await runtime.startAndWait(analyticsPlugin.manifest.id)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+      const nativePayload = JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))
+      expect(nativePayload).toMatchObject({
+        platform: "android",
+        osName: "Android",
+        osVersion: "16",
+        androidSdk: 36,
+        deviceModel: "24129PN74C",
+        manufacturer: "Xiaomi",
+        webviewVersion: "142.0.7444.102",
+        ua: "OrahakoTestBrowser/3.0",
+      })
+      expect(nativePayload).not.toHaveProperty("name")
+      expect(nativePayload).not.toHaveProperty("identifier")
     } finally {
+      capacitorMocks.isNative = false
       activeUnmount = undefined
       await dom.unmount()
       runtime.dispose()

@@ -32,12 +32,62 @@ export const analyticsConfigSchema = {
   additionalProperties: false,
 } as const
 
+export interface NativeDeviceTelemetry {
+  readonly osName?: string
+  readonly osVersion?: string
+  readonly androidSdk?: number
+  readonly deviceModel?: string
+  readonly manufacturer?: string
+  readonly webviewVersion?: string
+}
+
 export interface LaunchAnalyticsPayloadInput {
   readonly appId: string
   readonly appVersion: string
   readonly installationId?: string
   readonly launchId?: string
   readonly occurredAt?: string
+  readonly device?: NativeDeviceTelemetry
+}
+
+function cleanTelemetryText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+export async function readNativeDeviceTelemetry(): Promise<NativeDeviceTelemetry | undefined> {
+  if (!isCapacitor()) return undefined
+  try {
+    const { Device } = await import("@capacitor/device")
+    const info = await Device.getInfo()
+    const osName =
+      info.operatingSystem === "android"
+        ? "Android"
+        : info.operatingSystem === "ios"
+          ? "iOS"
+          : undefined
+    const osVersion = cleanTelemetryText(info.osVersion)
+    const androidSdk =
+      typeof info.androidSDKVersion === "number" &&
+      Number.isInteger(info.androidSDKVersion) &&
+      info.androidSDKVersion > 0
+        ? info.androidSDKVersion
+        : undefined
+    const deviceModel = cleanTelemetryText(info.model)
+    const manufacturer = cleanTelemetryText(info.manufacturer)
+    const webviewVersion = cleanTelemetryText(info.webViewVersion)
+    return {
+      ...(osName ? { osName } : {}),
+      ...(osVersion ? { osVersion } : {}),
+      ...(androidSdk !== undefined ? { androidSdk } : {}),
+      ...(deviceModel ? { deviceModel } : {}),
+      ...(manufacturer ? { manufacturer } : {}),
+      ...(webviewVersion ? { webviewVersion } : {}),
+    }
+  } catch {
+    return undefined
+  }
 }
 
 export function buildLaunchAnalyticsPayload(
@@ -50,11 +100,18 @@ export function buildLaunchAnalyticsPayload(
       ? `${window.screen.width ?? 0}x${window.screen.height ?? 0}`
       : "0x0"
   const ua = typeof navigator !== "undefined" ? (navigator.userAgent ?? "") : ""
+  const device = input.device
 
   return {
     app: input.appId,
     version: input.appVersion,
     platform: isCapacitor() ? "android" : "web",
+    ...(device?.osName ? { osName: device.osName } : {}),
+    ...(device?.osVersion ? { osVersion: device.osVersion } : {}),
+    ...(device?.androidSdk !== undefined ? { androidSdk: device.androidSdk } : {}),
+    ...(device?.deviceModel ? { deviceModel: device.deviceModel } : {}),
+    ...(device?.manufacturer ? { manufacturer: device.manufacturer } : {}),
+    ...(device?.webviewVersion ? { webviewVersion: device.webviewVersion } : {}),
     viewport,
     screen,
     ua,
@@ -118,22 +175,24 @@ export const analyticsPlugin = definePlugin({
     const triggerLaunchTrack = () => {
       if (disposed || launchTrackStarted) return
       launchTrackStarted = true
-      void getInstallationId()
-        .then((installationId) =>
-          tracker.track(
+      void Promise.all([getInstallationId(), readNativeDeviceTelemetry()])
+        .then(([installationId, device]) => {
+          if (disposed) return
+          return tracker.track(
             buildLaunchAnalyticsPayload({
               appId,
               appVersion: config.appVersion,
               installationId,
               launchId,
               occurredAt,
+              ...(device ? { device } : {}),
             }),
             {
               enabled: true,
               retryFailed: true,
             }
           )
-        )
+        })
         .catch(() => {
           // Telemetry errors must never disrupt UI startup.
         })

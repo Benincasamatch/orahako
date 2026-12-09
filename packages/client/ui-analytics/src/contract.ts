@@ -13,6 +13,12 @@ export interface LaunchAnalyticsPayload extends Record<string, unknown> {
   readonly app: string
   readonly version: string
   readonly platform: string
+  readonly osName?: string
+  readonly osVersion?: string
+  readonly androidSdk?: number
+  readonly deviceModel?: string
+  readonly manufacturer?: string
+  readonly webviewVersion?: string
   readonly viewport: string
   readonly screen: string
   readonly ua: string
