@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import me.uwen.orahako.nativebridge.capabilities.R
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
@@ -543,6 +545,7 @@ internal class AndroidMediaPlaybackBackend(
                 desiredPlaying = false
                 unregisterNoisyReceiver()
                 abandonAudioFocus()
+                releasePlayer()
                 status = MediaPlaybackStatus.ERROR
                 lastErrorMessage = "MediaPlayer error ($what, $extra)"
                 syncSessionAndNotification()
@@ -673,8 +676,7 @@ internal class AndroidMediaPlaybackBackend(
         httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             val body = response.body ?: return null
-            val bytes = body.bytes()
-            if (bytes.isEmpty() || bytes.size > MAX_ARTWORK_BYTES) return null
+            val bytes = readBoundedBytes(body, MAX_ARTWORK_BYTES) ?: return null
 
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -938,6 +940,25 @@ internal class AndroidMediaPlaybackBackend(
     companion object {
         private const val MAX_ARTWORK_BYTES = 2 * 1024 * 1024
         private const val MAX_ARTWORK_DIMENSION = 512
+
+        private fun readBoundedBytes(body: ResponseBody, maxBytes: Int): ByteArray? {
+            val contentLength = body.contentLength()
+            if (contentLength > maxBytes) return null
+            val initialCapacity = if (contentLength in 1..maxBytes) contentLength.toInt() else 8 * 1024
+            val out = ByteArrayOutputStream(initialCapacity)
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            body.byteStream().use { stream ->
+                while (true) {
+                    val read = stream.read(buffer)
+                    if (read <= 0) break
+                    total += read
+                    if (total > maxBytes) return null
+                    out.write(buffer, 0, read)
+                }
+            }
+            return if (total == 0) null else out.toByteArray()
+        }
 
         private fun calculateInSampleSize(width: Int, height: Int, maxDim: Int): Int {
             var inSampleSize = 1

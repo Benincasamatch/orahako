@@ -56,8 +56,8 @@ class MediaPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         running = this
         ensureChannel(this)
-        val notification = latestNotification ?: buildFallbackNotification(this)
-        promoteForeground(notification)
+        val activeNotification = latestNotification
+        promoteForeground(activeNotification ?: buildFallbackNotification(this))
 
         val action = when (intent?.action) {
             ACTION_PLAY -> MediaPlaybackAction.PLAY
@@ -67,10 +67,13 @@ class MediaPlaybackService : Service() {
             ACTION_STOP -> MediaPlaybackAction.STOP
             else -> null
         }
-        if (action != null) {
-            activeDelegate?.onNotificationAction(action)
+        val delegate = activeDelegate
+        if (action != null && delegate != null) {
+            delegate.onNotificationAction(action)
+        } else if (activeNotification == null) {
+            stopPlaybackNotification()
         } else if (!latestForegroundActive) {
-            demoteForeground(notification)
+            demoteForeground(activeNotification)
         }
         return START_NOT_STICKY
     }
