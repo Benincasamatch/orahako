@@ -3835,4 +3835,102 @@ describe("@orahako/ui-plugin-manager", () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it("shows a pre-picker warning dialog for ZIP sideload and respects don't-show-again", async () => {
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-sideload-warn",
+        composition: {
+          id: "test.pm.sideload-warn",
+          version: 1,
+          defaults: {},
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+    const dom = mountDom()
+
+    const clickNode = async (node: MiniDomNode | undefined) => {
+      expect(node).toBeDefined()
+      await act(async () => {
+        const props = findReactProps(node!)
+        const onClick = props.onClick as
+          ((e?: { stopPropagation(): void; isPropagationStopped(): boolean }) => void) | undefined
+        onClick?.({ stopPropagation() {}, isPropagationStopped: () => false })
+      })
+    }
+
+    try {
+      await host.bootstrap()
+      const router = host.runtime.context.get("router")!
+      router.replace({ route: "plugins", params: { tab: "installed" } })
+
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+
+      const trigger = dom.container.findAll((node) =>
+        node.attributes.has("data-plugin-sideload-trigger")
+      )[0]
+      const fileInput = dom.container.findAll((node) =>
+        node.attributes.has("data-plugin-sideload-input")
+      )[0]!
+      const clickSpy = vi.fn()
+      ;(fileInput as unknown as { click: () => void }).click = clickSpy
+
+      // First click opens the warning dialog instead of triggering the file input.
+      await clickNode(trigger)
+      expect(clickSpy).not.toHaveBeenCalled()
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-plugin-sideload-dialog"))
+      ).toHaveLength(1)
+
+      // Check "不再提醒" and confirm -> triggers file picker and remembers preference.
+      const dontShow = dom.container.findAll((node) =>
+        node.attributes.has("data-plugin-sideload-dont-show")
+      )[0]
+      await clickNode(dontShow)
+      const confirmBtn = dom.container.findAll((node) =>
+        node.attributes.has("data-plugin-sideload-confirm")
+      )[0]
+      await clickNode(confirmBtn)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-plugin-sideload-dialog"))
+      ).toHaveLength(0)
+
+      // Subsequent click goes straight to the file picker without reopening the dialog.
+      await clickNode(trigger)
+      expect(clickSpy).toHaveBeenCalledTimes(2)
+      expect(
+        dom.container.findAll((node) => node.attributes.has("data-plugin-sideload-dialog"))
+      ).toHaveLength(0)
+    } finally {
+      await dom.unmount()
+      host.dispose()
+    }
+  })
 })
