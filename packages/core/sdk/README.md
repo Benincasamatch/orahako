@@ -320,6 +320,18 @@ if (caps?.hasGameRotationVector) {
 Declare `"native.motion@1"` in `manifest.nativeCapabilities` only when a plugin
 strictly requires Android motion hardware.
 
+Android hosts also expose `native.media-playback@1` for native background audio
+streaming (`MediaPlayer`), audio focus & becoming-noisy handling, `MediaSession`
+lock-screen/Bluetooth controls, and `Notification.MediaStyle` foreground
+playback notifications. Inject `mediaPlayback` (`optionalInject: ["mediaPlayback"]`
+when Web fallback is supported) and call `ctx.mediaPlayback.createSession()` to
+obtain an isolated session handle. Call `session.setTrack({ url, ... })` to claim
+playback ownership, subscribe to `onAction` / `onInterrupted`, and call
+`session.dispose()` in `ctx.effect` on teardown. For Android 13+ notification
+visibility or strict OEM background limits, pair with
+`ctx.native.requestNotificationPermission()` and
+`ctx.native.requestBatteryOptimizationExemption()`.
+
 ## External module boundary and packing
 
 The packer externalizes exactly `PLATFORM_MODULES` from `@orahako/sdk`:
