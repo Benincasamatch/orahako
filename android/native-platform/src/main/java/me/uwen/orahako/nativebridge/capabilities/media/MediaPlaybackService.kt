@@ -17,6 +17,7 @@ import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import me.uwen.orahako.nativebridge.NativeHostApp
+import me.uwen.orahako.nativebridge.NativeWebViewKeepAlive
 import me.uwen.orahako.nativebridge.capabilities.R
 
 /**
@@ -109,6 +110,7 @@ class MediaPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        NativeWebViewKeepAlive.setActive(WEBVIEW_KEEP_ALIVE_TOKEN, false)
         releaseWakeLock()
         if (stopReceiverRegistered) {
             runCatching { unregisterReceiver(stopReceiver) }
@@ -173,6 +175,7 @@ class MediaPlaybackService : Service() {
     private fun stopPlaybackNotification() {
         latestNotification = null
         latestWakeLockActive = false
+        NativeWebViewKeepAlive.setActive(WEBVIEW_KEEP_ALIVE_TOKEN, false)
         releaseWakeLock()
         if (foregroundStarted) {
             runCatching {
@@ -187,6 +190,7 @@ class MediaPlaybackService : Service() {
     companion object {
         const val CHANNEL_ID = "orahako_media_playback"
         const val NOTIFICATION_ID = 41_201
+        private const val WEBVIEW_KEEP_ALIVE_TOKEN = "native.media-playback"
         private const val WAKE_LOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L
 
         const val ACTION_START = "me.uwen.orahako.media.ACTION_START"
@@ -245,6 +249,7 @@ class MediaPlaybackService : Service() {
             ensureChannel(context)
             latestNotification = notification
             latestWakeLockActive = wakeLockActive
+            NativeWebViewKeepAlive.setActive(WEBVIEW_KEEP_ALIVE_TOKEN, wakeLockActive)
 
             val service = running
             if (service != null) {
@@ -265,12 +270,14 @@ class MediaPlaybackService : Service() {
 
         internal fun syncWakeLockState(wakeLockActive: Boolean) {
             latestWakeLockActive = wakeLockActive
+            NativeWebViewKeepAlive.setActive(WEBVIEW_KEEP_ALIVE_TOKEN, wakeLockActive)
             running?.syncWakeLock(wakeLockActive)
         }
 
         internal fun clear(context: Context) {
             latestNotification = null
             latestWakeLockActive = false
+            NativeWebViewKeepAlive.setActive(WEBVIEW_KEEP_ALIVE_TOKEN, false)
             val service = running
             if (service != null) {
                 service.stopPlaybackNotification()
