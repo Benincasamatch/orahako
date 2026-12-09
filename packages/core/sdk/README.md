@@ -320,6 +320,13 @@ if (caps?.hasGameRotationVector) {
 Declare `"native.motion@1"` in `manifest.nativeCapabilities` only when a plugin
 strictly requires Android motion hardware.
 
+Android hosts also expose `native.media-playback@1` for background audio
+streaming (`MediaPlayer`), `MediaSession` lock-screen/system controls, audio focus
+handling, and `Notification.MediaStyle` foreground playback notifications.
+Inject `mediaPlayback` (`optionalInject: ["mediaPlayback"]` when Web fallback is
+supported) to drive native playback and subscribe to `onAction` (`play`,
+`pause`, `next`, `previous`, `seek`, `stop`) and `state`.
+
 ## External module boundary and packing
 
 The packer externalizes exactly `PLATFORM_MODULES` from `@orahako/sdk`:
