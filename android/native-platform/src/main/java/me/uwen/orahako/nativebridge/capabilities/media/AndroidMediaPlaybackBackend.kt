@@ -105,13 +105,24 @@ internal class AndroidMediaPlaybackBackend(
     private var hasAudioFocus = false
     private var pausedByTransientFocusLoss = false
     private var noisyReceiverRegistered = false
+    private var endTransitionGraceActive = false
+
+    private val endTransitionTimeoutRunnable = Runnable {
+        if (released || !endTransitionGraceActive) return@Runnable
+        endTransitionGraceActive = false
+        unregisterNoisyReceiver()
+        abandonAudioFocus()
+        if (currentUrl != null) {
+            syncSessionAndNotification()
+        }
+    }
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
                 runOnMain {
                     if (!released && currentUrl != null &&
-                        (desiredPlaying || status == MediaPlaybackStatus.PLAYING)
+                        (desiredPlaying || status == MediaPlaybackStatus.PLAYING || endTransitionGraceActive)
                     ) {
                         pauseInternal(emitState = true)
                         emitActionLocked(MediaPlaybackAction.PAUSE)
@@ -128,14 +139,14 @@ internal class AndroidMediaPlaybackBackend(
                 AudioManager.AUDIOFOCUS_LOSS -> {
                     pausedByTransientFocusLoss = false
                     ducked = false
-                    if (desiredPlaying || status == MediaPlaybackStatus.PLAYING) {
+                    if (desiredPlaying || status == MediaPlaybackStatus.PLAYING || endTransitionGraceActive) {
                         pauseInternal(emitState = true)
                         emitActionLocked(MediaPlaybackAction.PAUSE)
                     }
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                     ducked = false
-                    if (desiredPlaying || status == MediaPlaybackStatus.PLAYING) {
+                    if (desiredPlaying || status == MediaPlaybackStatus.PLAYING || endTransitionGraceActive) {
                         pausedByTransientFocusLoss = true
                         pauseInternal(emitState = true, abandonFocus = false)
                         emitActionLocked(MediaPlaybackAction.PAUSE)
@@ -215,6 +226,7 @@ internal class AndroidMediaPlaybackBackend(
 
             ensureSession()
             MediaPlaybackService.attachDelegate(serviceDelegate)
+            clearEndTransitionGrace()
 
             val trackChanged = spec.url != currentUrl || spec.headers != currentHeaders
             currentTrackId = spec.trackId
@@ -249,6 +261,10 @@ internal class AndroidMediaPlaybackBackend(
                 bufferedPositionMs = 0L
                 pendingSeekMs = spec.positionMs
                 desiredPlaying = spec.playing
+                if (!spec.playing) {
+                    unregisterNoisyReceiver()
+                    abandonAudioFocus()
+                }
                 status = if (spec.playing) MediaPlaybackStatus.BUFFERING else MediaPlaybackStatus.PAUSED
                 startPreparingPlayer(spec.url, spec.headers, gen)
             } else {
@@ -267,6 +283,10 @@ internal class AndroidMediaPlaybackBackend(
                 } else {
                     if (spec.positionMs != null) {
                         pendingSeekMs = spec.positionMs
+                    }
+                    if (!spec.playing) {
+                        unregisterNoisyReceiver()
+                        abandonAudioFocus()
                     }
                     status = if (spec.playing) MediaPlaybackStatus.BUFFERING else MediaPlaybackStatus.PAUSED
                 }
@@ -424,6 +444,7 @@ internal class AndroidMediaPlaybackBackend(
     private fun playInternal(positionMs: Long?): MediaPlaybackSnapshot {
         ensureSession()
         MediaPlaybackService.attachDelegate(serviceDelegate)
+        clearEndTransitionGrace()
         desiredPlaying = true
         pausedByTransientFocusLoss = false
         lastErrorMessage = null
@@ -457,6 +478,7 @@ internal class AndroidMediaPlaybackBackend(
         emitState: Boolean,
         abandonFocus: Boolean = true,
     ): MediaPlaybackSnapshot {
+        clearEndTransitionGrace()
         desiredPlaying = false
         if (abandonFocus) {
             pausedByTransientFocusLoss = false
@@ -491,6 +513,7 @@ internal class AndroidMediaPlaybackBackend(
     }
 
     private fun stopInternal(emitState: Boolean): MediaPlaybackSnapshot {
+        clearEndTransitionGrace()
         loadGeneration += 1L
         artworkGeneration += 1L
         artworkJob?.cancel()
@@ -587,14 +610,17 @@ internal class AndroidMediaPlaybackBackend(
                 if (released || generation != loadGeneration) return@setOnCompletionListener
                 if (loopEnabled) return@setOnCompletionListener
                 desiredPlaying = false
-                unregisterNoisyReceiver()
-                abandonAudioFocus()
                 status = MediaPlaybackStatus.ENDED
+                // Hold wake lock, audio focus, and ongoing media session briefly so the
+                // JS host/plugin can receive `ended`, resolve the next track, and call
+                // `setTrack()` before Doze or OEM background freezers suspend CPU/network.
+                startEndTransitionGrace()
                 syncSessionAndNotification()
                 emitStateLocked()
             }
             setOnErrorListener { _, what, extra ->
                 if (released || generation != loadGeneration) return@setOnErrorListener true
+                clearEndTransitionGrace()
                 prepared = false
                 desiredPlaying = false
                 unregisterNoisyReceiver()
@@ -806,12 +832,14 @@ internal class AndroidMediaPlaybackBackend(
 
         val isPlayingNow = status == MediaPlaybackStatus.PLAYING
         val isBufferingNow = status == MediaPlaybackStatus.BUFFERING && desiredPlaying
+        val isTransitioningAfterEnd = status == MediaPlaybackStatus.ENDED && endTransitionGraceActive
         val sessionState = when (status) {
             MediaPlaybackStatus.PLAYING -> PlaybackState.STATE_PLAYING
             MediaPlaybackStatus.BUFFERING ->
                 if (desiredPlaying) PlaybackState.STATE_BUFFERING else PlaybackState.STATE_PAUSED
-            MediaPlaybackStatus.PAUSED,
-            MediaPlaybackStatus.ENDED -> PlaybackState.STATE_PAUSED
+            MediaPlaybackStatus.ENDED ->
+                if (endTransitionGraceActive) PlaybackState.STATE_BUFFERING else PlaybackState.STATE_PAUSED
+            MediaPlaybackStatus.PAUSED -> PlaybackState.STATE_PAUSED
             MediaPlaybackStatus.ERROR -> PlaybackState.STATE_ERROR
             MediaPlaybackStatus.IDLE -> PlaybackState.STATE_NONE
         }
@@ -837,7 +865,7 @@ internal class AndroidMediaPlaybackBackend(
         }
         session.setPlaybackState(stateBuilder.build())
 
-        val activePlayback = isPlayingNow || isBufferingNow
+        val activePlayback = isPlayingNow || isBufferingNow || isTransitioningAfterEnd
         val renderKey = NotificationRenderKey(
             title = currentTitle,
             artist = currentArtist,
@@ -966,6 +994,18 @@ internal class AndroidMediaPlaybackBackend(
         hasAudioFocus = false
     }
 
+    private fun startEndTransitionGrace() {
+        mainHandler.removeCallbacks(endTransitionTimeoutRunnable)
+        endTransitionGraceActive = true
+        mainHandler.postDelayed(endTransitionTimeoutRunnable, END_TRANSITION_GRACE_MS)
+    }
+
+    private fun clearEndTransitionGrace() {
+        if (!endTransitionGraceActive) return
+        endTransitionGraceActive = false
+        mainHandler.removeCallbacks(endTransitionTimeoutRunnable)
+    }
+
     private fun registerNoisyReceiver() {
         if (noisyReceiverRegistered) return
         runCatching {
@@ -1049,6 +1089,7 @@ internal class AndroidMediaPlaybackBackend(
         private const val MAX_ARTWORK_BYTES = 2 * 1024 * 1024
         private const val MAX_ARTWORK_DIMENSION = 512
         private const val MAIN_SYNC_TIMEOUT_SECONDS = 5L
+        private const val END_TRANSITION_GRACE_MS = 15_000L
 
         private val sharedHttpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
