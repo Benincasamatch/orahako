@@ -50,6 +50,22 @@ import {
 
 export const NOTIFICATIONS_CORE_CAPABILITY = "notifications.core@1"
 export const REMINDERS_CLASSES_CAPABILITY = "reminders.classes@1"
+const ANDROID_LIVE_UPDATE_SDK = 36
+
+export function detectLiveUpdateSupported(isNative: boolean): boolean {
+  if (!isNative) return false
+  if (typeof navigator === "undefined" || typeof navigator.userAgent !== "string") {
+    return true
+  }
+  // Modern Android WebView freezes navigator.userAgent at "Android 10; K" via UA Reduction;
+  // defer exact API-level checks to the native capability / Device.getInfo().
+  if (/Android\s+10;\s*K\b/i.test(navigator.userAgent)) {
+    return true
+  }
+  const match = /Android\s+(\d+)/i.exec(navigator.userAgent)
+  if (!match) return true
+  return Number(match[1]) >= 16
+}
 export const CALENDAR_SYNC_CAPABILITY = "calendar.sync@1"
 export const CALENDAR_SYNC_NAMESPACE = "orahako.schedule"
 const CALENDAR_SYNC_DEBOUNCE_MS = 350
@@ -559,6 +575,44 @@ export class ClassReminderAndWidgetController {
       "checkExactAlarmPermission"
     )
     return result?.granted === true
+  }
+
+  async checkLiveUpdateSupported(): Promise<boolean> {
+    if (!this.native.isNative) return false
+    try {
+      await this.ensureCapabilitiesLoaded()
+    } catch {
+      // Fall through to Device / UA fallback.
+    }
+    const capabilityId = REMINDERS_CLASSES_CAPABILITY.replace(/@\d+$/, "")
+    const descriptor = this.native.capabilities
+      .list()
+      .find((entry) => entry.id === capabilityId || entry.id === REMINDERS_CLASSES_CAPABILITY)
+    if (descriptor?.methods.includes("checkLiveUpdateSupport")) {
+      try {
+        const result = await this.native.capabilities.invoke<{ supported?: boolean }>(
+          REMINDERS_CLASSES_CAPABILITY,
+          "checkLiveUpdateSupport"
+        )
+        return result?.supported === true
+      } catch {
+        // Fall through to Device / UA fallback.
+      }
+    }
+    try {
+      const { Device } = await import("@capacitor/device")
+      const info = await Device.getInfo()
+      if (typeof info.androidSDKVersion === "number") {
+        return info.androidSDKVersion >= ANDROID_LIVE_UPDATE_SDK
+      }
+      const parsed = Number.parseInt(info.osVersion, 10)
+      if (Number.isFinite(parsed)) {
+        return parsed >= 16
+      }
+    } catch {
+      // Ignore when @capacitor/device is unavailable.
+    }
+    return detectLiveUpdateSupported(this.native.isNative)
   }
 
   async openNotificationSettings(): Promise<boolean> {

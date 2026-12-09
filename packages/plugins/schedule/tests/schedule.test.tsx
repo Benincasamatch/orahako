@@ -53,6 +53,7 @@ import { CourseProgressWidget, TodayCoursesWidget } from "../src/overview-widget
 import {
   CALENDAR_SYNC_CAPABILITY,
   ClassReminderAndWidgetController,
+  detectLiveUpdateSupported,
   NATIVE_FILES_CAPABILITY,
   computeClassAlarms,
   NOTIFICATIONS_CORE_CAPABILITY,
@@ -1954,5 +1955,88 @@ describe("computeClassAlarms & ClassReminderAndWidgetController", () => {
     expect(todayHtml).toContain("高等数学期末考试")
     expect(todayHtml).toContain("东区 B201 · 座位 32")
     expect(todayHtml).toContain("考试")
+  })
+
+  it("detects Live Update support without breaking on reduced Android 10; K user agent", async () => {
+    expect(detectLiveUpdateSupported(false)).toBe(false)
+
+    const prevNavigator = globalThis.navigator
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Mobile Safari/537.36",
+      },
+      configurable: true,
+    })
+    try {
+      expect(detectLiveUpdateSupported(true)).toBe(true)
+    } finally {
+      Object.defineProperty(globalThis, "navigator", {
+        value: prevNavigator,
+        configurable: true,
+      })
+    }
+
+    const nativeSupported = createNativeService({
+      isNative: () => true,
+      loadCapabilities: async () => [],
+      capabilities: {
+        list: () => [
+          {
+            id: "reminders.classes",
+            version: 1,
+            methods: ["schedule", "cancel", "checkLiveUpdateSupport"],
+          },
+        ],
+        has: (id) => id === REMINDERS_CLASSES_CAPABILITY,
+        acquire: async () => async () => {},
+        invoke: (async () => ({ supported: true, sdkInt: 36 })) as never,
+      },
+    })
+    const settingsStore = scheduleSettingsStore.create()
+    const patchesStore = schedulePatchesStore.create()
+    const session = {
+      getSnapshot: () => ({
+        activeSchoolId: null,
+        credential: null,
+        username: null,
+        isAuthenticated: false,
+        sessionExpired: false,
+        hasHydrated: true,
+        artifacts: {},
+      }),
+      state: { getSnapshot: () => ({}) as never, subscribe: () => () => {} },
+    }
+    const provider = {
+      getSnapshot: () => ({
+        status: "unavailable",
+        schoolId: null,
+        provider: null,
+        error: null,
+        generation: 0,
+      }),
+      state: { getSnapshot: () => ({}) as never, subscribe: () => () => {} },
+    }
+    const controller = new ClassReminderAndWidgetController({
+      pluginId: SCHEDULE_PLUGIN_ID,
+      settingsStore,
+      patchesStore,
+      provider: provider as never,
+      session: session as never,
+      native: nativeSupported,
+      widgets: {
+        update: vi.fn(),
+        clear: vi.fn(),
+        requestPin: vi.fn(),
+        list: vi.fn(),
+        updateSettings: vi.fn(),
+        reconcile: vi.fn(),
+        invoke: vi.fn(),
+      } as never,
+      loadCapabilities: async () => [],
+    })
+    await expect(controller.checkLiveUpdateSupported()).resolves.toBe(true)
+    await controller.dispose()
+    settingsStore.dispose()
+    patchesStore.dispose()
   })
 })

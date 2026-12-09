@@ -32,6 +32,7 @@ import { AssistantMediaController } from "./assistant-media"
 import {
   CALENDAR_SYNC_CAPABILITY,
   ClassReminderAndWidgetController,
+  detectLiveUpdateSupported,
   NATIVE_FILES_CAPABILITY,
   NOTIFICATIONS_CORE_CAPABILITY,
   REMINDERS_CLASSES_CAPABILITY,
@@ -267,16 +268,6 @@ const scheduleConfigSchema = {
 function normalizeEndpoint(value: string | undefined): string | undefined {
   const trimmed = value?.trim()
   return trimmed ? trimmed : undefined
-}
-
-function detectLiveUpdateSupported(isNative: boolean): boolean {
-  if (!isNative) return false
-  if (typeof navigator === "undefined" || typeof navigator.userAgent !== "string") {
-    return true
-  }
-  const match = /Android\s+(\d+)/i.exec(navigator.userAgent)
-  if (!match) return true
-  return Number(match[1]) >= 16
 }
 
 const SCHEDULE_INJECT = [
@@ -1211,6 +1202,7 @@ export const schedulePlugin = definePlugin({
               pluginId: SCHEDULE_PLUGIN_ID,
               isNative: () => native.isNative,
               isLiveUpdateSupported: () => detectLiveUpdateSupported(native.isNative),
+              checkLiveUpdateSupported: () => controller.checkLiveUpdateSupported(),
               toggleClassReminder: (enabled) => controller.setClassReminderEnabled(enabled),
               requestExactAlarmPermission: () => native.requestExactAlarmPermission(),
               checkExactAlarmPermission,

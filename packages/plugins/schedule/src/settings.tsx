@@ -478,6 +478,7 @@ export interface ClassReminderSettingsInject {
   readonly pluginId: string
   readonly isNative: () => boolean
   readonly isLiveUpdateSupported: () => boolean
+  readonly checkLiveUpdateSupported?: () => Promise<boolean>
   readonly toggleClassReminder: (enabled: boolean) => Promise<boolean>
   readonly requestExactAlarmPermission: () => Promise<boolean>
   readonly checkExactAlarmPermission: () => Promise<boolean>
@@ -506,7 +507,7 @@ function formatAlarmTimestamp(timestamp: number): string {
 }
 
 export const ClassReminderSettings: SlotComponent<ClassReminderSettingsProps> = (props) => {
-  const { t, useStore, actions, checkExactAlarmPermission } = props
+  const { t, useStore, actions, checkExactAlarmPermission, checkLiveUpdateSupported } = props
   const { setClassLiveUpdateEnabled } = actions
   const providerSnap = props.useProvider()
   const scheduledAlarms = props.useScheduledAlarms()
@@ -524,6 +525,9 @@ export const ClassReminderSettings: SlotComponent<ClassReminderSettingsProps> = 
   const [liveUpdatePermissionPending, setLiveUpdatePermissionPending] = useState(false)
   const [calendarSyncPending, setCalendarSyncPending] = useState(false)
   const [exactAlarmGranted, setExactAlarmGranted] = useState<boolean | null>(null)
+  const [liveUpdateSupported, setLiveUpdateSupported] = useState(() =>
+    props.isLiveUpdateSupported()
+  )
   const awaitingExactAlarmPermission = useRef(false)
 
   const activeProvider = providerSnap.provider
@@ -532,12 +536,19 @@ export const ClassReminderSettings: SlotComponent<ClassReminderSettingsProps> = 
     Boolean(activeProvider) &&
     supportsPlugin(activeProvider?.supportedPlugins, props.pluginId) &&
     hasSlice(activeProvider, "timetable")
-  const liveUpdateSupported = props.isLiveUpdateSupported()
 
   useEffect(() => {
     if (!visible) return
     let disposed = false
     let listener: { remove(): void | Promise<void> } | undefined
+
+    if (checkLiveUpdateSupported) {
+      void checkLiveUpdateSupported()
+        .then((supported) => {
+          if (!disposed) setLiveUpdateSupported(supported)
+        })
+        .catch(() => {})
+    }
 
     const refreshExactAlarm = (): void => {
       void checkExactAlarmPermission()
@@ -589,7 +600,7 @@ export const ClassReminderSettings: SlotComponent<ClassReminderSettingsProps> = 
       }
       void listener?.remove()
     }
-  }, [checkExactAlarmPermission, setClassLiveUpdateEnabled, visible])
+  }, [checkExactAlarmPermission, checkLiveUpdateSupported, setClassLiveUpdateEnabled, visible])
 
   if (!visible) return null
 

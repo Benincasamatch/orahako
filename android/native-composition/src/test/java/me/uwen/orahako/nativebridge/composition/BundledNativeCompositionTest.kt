@@ -190,7 +190,7 @@ class BundledNativeCompositionTest {
             byId.getValue("background.tasks").methods,
         )
         assertEquals(
-            listOf("cancel", "debug", "schedule"),
+            listOf("cancel", "checkLiveUpdateSupport", "debug", "schedule"),
             byId.getValue("reminders.classes").methods,
         )
         assertEquals(
