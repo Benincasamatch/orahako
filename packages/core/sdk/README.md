@@ -360,6 +360,16 @@ visibility or strict OEM background limits, pair with
 `ctx.native.requestNotificationPermission()` and
 `ctx.native.requestBatteryOptimizationExemption()`.
 
+`setTrack()` and `setMetadata()` also accept a string map `extras` (for example
+`extras.lyricInfo`), which the Android host forwards verbatim to standard
+`MediaMetadata` string extras on the active `MediaSession` (standard
+`android.media.metadata.*` keys are rejected). Whether lock-screen or status-bar
+lyrics are rendered depends on the device's OEM media pipeline or external
+consumers that read standard `MediaMetadata`; the host intentionally stays on
+standard Android `MediaSession` / `Notification.MediaStyle` APIs and does not
+integrate vendor-private or Root/LSPosed-specific lyric channels (such as Flyme
+ticker flags, third-party manifest meta-data, or SuperLyric Binder SDKs).
+
 ## External module boundary and packing
 
 The packer externalizes exactly `PLATFORM_MODULES` from `@orahako/sdk`:
