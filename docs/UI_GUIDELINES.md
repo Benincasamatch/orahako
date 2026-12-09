@@ -31,7 +31,8 @@
 - **安全区与底栏避让（技术底线）**：全屏查看器、悬浮底部条与固定定位控件需依赖宿主 CSS 变量，避免与 Android 状态栏或底部导航栏重叠：
   - `--safe-area-inset-top`（回退 `env(safe-area-inset-top, 0px)`）
   - `--safe-area-inset-bottom`（回退 `env(safe-area-inset-bottom, 0px)`）
-  - `--mobile-bottom-nav-height`
+  - `--mobile-bottom-nav-height`（**已包含 `--safe-area-inset-bottom`**，禁止再额外累加安全区；回退值应写为 `calc(4rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))`，避免主底栏与插件底栏 Tab 数变化时产生一帧跳变）
+  - **页内 `position: fixed` 浮层须脱离页面过渡容器**：宿主页面进场动画会给页面容器施加 `transform`，导致内部 `fixed` 元素相对页面盒定位而漂移；悬浮底条/弹层应注册到 `shell.overlay` 或通过 `createPortal(..., document.body)` 渲染。
 - **双端适配与顶栏稳定**：移动端表单/筛选优先走底部抽屉，桌面端走弹层或行内布局，标题右侧 Badge 合理并入行内；会动态变宽的状态指示应置于弹性留白末端，不放在可点击标题或分段 Tab 前方引起控件水平抖动。
 
 ---
