@@ -36,6 +36,7 @@ import {
   type PluginsHeaderActionsProps,
 } from "./header-actions"
 import { PluginsPage, type PluginsPageInject, type PluginsPageProps } from "./page"
+import { clearReadmeCache } from "./readme"
 import { UpdatesDot } from "./shared"
 import "./slots-declare"
 import { PLUGIN_DETAIL_PAGE_CHILDREN, PLUGIN_MANAGER_PAGE_CHILDREN } from "./slots-declare"
@@ -201,6 +202,7 @@ export const pluginManagerPlugin = definePlugin({
     ctx.effect(() => () => {
       unsubscribePrefNav()
       clearScopedNav()
+      clearReadmeCache()
     })
 
     ctx.slots.inject("shell.header.actions", () =>

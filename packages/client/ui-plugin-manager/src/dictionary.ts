@@ -100,6 +100,7 @@ export const pluginsDictionary = defineDictionary({
     detailNotFound: "未找到该插件",
     detailNotFoundDesc: "该插件可能已卸载或未在当前插件市场中提供。",
     detailBackToPlugins: "返回插件列表",
+    detailSectionReadme: "详细介绍",
     detailSectionHosts: "声明访问的站点",
     detailSectionVersions: "可用版本",
     detailSectionInfo: "技术信息",
@@ -274,6 +275,7 @@ export const pluginsDictionary = defineDictionary({
     detailNotFoundDesc:
       "This plugin may have been uninstalled or is not in the active marketplace.",
     detailBackToPlugins: "Back to plugins",
+    detailSectionReadme: "Overview",
     detailSectionHosts: "Declared external hosts",
     detailSectionVersions: "Available versions",
     detailSectionInfo: "Technical details",

@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react"
-import { useEffect, useState, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react"
 import semver from "semver"
 import { toast } from "sonner"
 import {
@@ -51,6 +51,7 @@ import {
   EmptyMedia,
   EmptyTitle,
   GroupedList,
+  markdownComponents,
   SettingsSection,
   Skeleton,
   Spinner,
@@ -61,6 +62,7 @@ import type { PluginManagerActivitySnapshot } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
 import { formatDownloadCount } from "./market-helpers"
 import { PluginIcon } from "./market-section"
+import { loadPluginReadme, resolveSafeMarkdownUrl, type ReadmeLoadResult } from "./readme"
 import {
   confirmExclusiveFormFactor,
   exclusiveFormFactor,
@@ -116,6 +118,7 @@ export type PluginDetailPageProps = DerivedComponentProps<
 >
 
 const DEFAULT_VISIBLE_VERSIONS = 3
+const LazyMarkdown = lazy(() => import("react-markdown"))
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -292,6 +295,67 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   const displaySourceUrl =
     displayHomepage ?? (repositorySlug ? `https://github.com/${repositorySlug}` : undefined)
   const issuesUrl = repositorySlug ? `https://github.com/${repositorySlug}/issues` : undefined
+
+  const [readmeResult, setReadmeResult] = useState<ReadmeLoadResult | null>(null)
+
+  useEffect(() => {
+    if (!displayHomepage && !repositorySlug) {
+      setReadmeResult(null)
+      return
+    }
+    let cancelled = false
+    setReadmeResult(null)
+    void loadPluginReadme({
+      homepage: displayHomepage,
+      repository: repositorySlug,
+    })
+      .then((result) => {
+        if (!cancelled) setReadmeResult(result)
+      })
+      .catch(() => {
+        if (!cancelled) setReadmeResult(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [pluginId, displayHomepage, repositorySlug])
+
+  const detailMarkdownComponents = useMemo(() => {
+    if (!readmeResult) return markdownComponents
+    return {
+      ...markdownComponents,
+      a: ({ children, href }: { children?: ReactNode; href?: string }) => {
+        const safeHref = resolveSafeMarkdownUrl(href, readmeResult.linkBaseUrl, "link")
+        if (!safeHref) return <span className="text-foreground">{children}</span>
+        return (
+          <a
+            href={safeHref}
+            className="wrap-anywhere text-primary underline underline-offset-2"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {children}
+          </a>
+        )
+      },
+      img: ({ src, alt }: { src?: string | Blob; alt?: string }) => {
+        const safeSrc =
+          typeof src === "string"
+            ? resolveSafeMarkdownUrl(src, readmeResult.assetBaseUrl, "image")
+            : undefined
+        if (!safeSrc) return null
+        return (
+          // eslint-disable-next-line @next/next/no-img-element -- external README images cannot use next/image
+          <img
+            src={safeSrc}
+            alt={alt ?? ""}
+            loading="lazy"
+            className="my-2 max-h-72 max-w-full rounded-xl border border-border/50 object-contain"
+          />
+        )
+      },
+    }
+  }, [readmeResult])
   const displayHosts =
     installedManifest?.hosts && installedManifest.hosts.length > 0
       ? installedManifest.hosts
@@ -611,6 +675,21 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   return (
     <div className={inDialog ? "flex flex-col gap-5" : "flex flex-col gap-6"}>
       {summaryContent}
+
+      {readmeResult && (
+        <SettingsSection title={t("detailSectionReadme")}>
+          <div
+            data-detail-readme=""
+            className="space-y-2 overflow-hidden rounded-2xl bg-card px-4 py-3.5 text-sm"
+          >
+            <Suspense fallback={null}>
+              <LazyMarkdown components={detailMarkdownComponents}>
+                {readmeResult.markdown}
+              </LazyMarkdown>
+            </Suspense>
+          </div>
+        </SettingsSection>
+      )}
 
       {(displayHosts.length > 0 || displayCustomHosts) && (
         <SettingsSection title={t("detailSectionHosts")}>
