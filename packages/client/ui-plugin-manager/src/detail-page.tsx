@@ -4,6 +4,7 @@ import {
   ChevronUp,
   ExternalLink,
   Globe,
+  MessageSquare,
   Package,
   Power,
   Puzzle,
@@ -24,6 +25,7 @@ import {
   type MarketplacePlugin,
   type MarketplaceRelease,
   type ObservableSource,
+  type PluginDetailFooterSlotOwner,
   type PluginFormFactor,
   type PluginHostPreferenceSnapshot,
   type PluginManagerState,
@@ -61,6 +63,7 @@ import {
   renderPluginAppearanceAction,
   WithdrawnNotice,
 } from "./shared"
+import type { PLUGIN_DETAIL_PAGE_CHILDREN } from "./slots-declare"
 
 export interface PluginDetailPageInject {
   readonly enablePlugin: (id: string) => Promise<void>
@@ -102,7 +105,7 @@ export interface PluginDetailPageInject {
 export type PluginDetailPageProps = DerivedComponentProps<
   Record<string, never>,
   PluginsDictionary,
-  undefined,
+  typeof PLUGIN_DETAIL_PAGE_CHILDREN,
   undefined,
   PluginDetailPageInject
 >
@@ -162,6 +165,7 @@ export interface PluginDetailContentProps {
   readonly onUninstalled?: (pluginId: string) => void
   readonly openPluginDetail: (id: string) => void
   readonly navigateBack: () => void
+  readonly renderDetailFooter?: (owner: PluginDetailFooterSlotOwner) => ReactNode
 }
 
 export function PluginDetailContent(props: PluginDetailContentProps) {
@@ -191,6 +195,7 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
     onUninstalled,
     openPluginDetail,
     navigateBack,
+    renderDetailFooter,
   } = props
 
   const [fetchedMarket, setFetchedMarket] = useState<PluginMarketResult | undefined>(() =>
@@ -257,6 +262,10 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   const displayDescription = marketPlugin?.summary ?? installedManifest?.description
   const displayAuthor = marketPlugin?.author ?? installedManifest?.author
   const displayHomepage = marketPlugin?.homepage ?? installedManifest?.homepage
+  const repositorySlug = marketPlugin?.repository
+  const displaySourceUrl =
+    displayHomepage ?? (repositorySlug ? `https://github.com/${repositorySlug}` : undefined)
+  const issuesUrl = repositorySlug ? `https://github.com/${repositorySlug}/issues` : undefined
   const displayHosts =
     installedManifest?.hosts && installedManifest.hosts.length > 0
       ? installedManifest.hosts
@@ -536,11 +545,24 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
             {t(isEnabled ? "disable" : "enable")}
           </Button>
         )}
-        {displayHomepage && (
+        {displaySourceUrl && (
           <Button asChild size="sm" variant="outline">
-            <a href={displayHomepage} target="_blank" rel="noreferrer">
+            <a href={displaySourceUrl} target="_blank" rel="noreferrer">
               <ExternalLink data-icon="inline-start" className="size-3.5" />
               {t("detailSource")}
+            </a>
+          </Button>
+        )}
+        {issuesUrl && (
+          <Button asChild size="sm" variant="outline">
+            <a
+              href={issuesUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-plugin-detail-issues={repositorySlug}
+            >
+              <MessageSquare data-icon="inline-start" className="size-3.5" />
+              {t("detailReportIssue")}
             </a>
           </Button>
         )}
@@ -781,6 +803,15 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
         </GroupedList>
       </SettingsSection>
 
+      {renderDetailFooter?.({
+        pluginId,
+        marketPlugin,
+        installedVersion,
+        isInstalled,
+        isEnabled,
+        inDialog,
+      })}
+
       <InstallConfirmDialog
         pending={
           pendingRelease
@@ -803,6 +834,7 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
 export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) => {
   const {
     t,
+    renderSlot,
     enablePlugin,
     disablePlugin,
     isProtected,
@@ -905,6 +937,7 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
       onUninstalled={clearSessionInstalled}
       openPluginDetail={openPluginDetail}
       navigateBack={navigateBack}
+      renderDetailFooter={(owner) => renderSlot("plugins.detail.footer", owner)}
     />
   )
 }

@@ -110,10 +110,41 @@ export interface MarketplacePlugin {
   author: string
   trust: MarketplacePluginTrust
   readonly withdrawn?: MarketplacePluginWithdrawn
+  /** Optional GitHub `"owner/repo"` slug for source code and issue reporting. */
+  readonly repository?: string
   homepage?: string
   icon?: string
   categories: string[]
   versions: MarketplaceRelease[]
+}
+
+/** Owner props passed to `plugins.market.toolbar` list slot contributions. */
+export interface PluginMarketToolbarSlotOwner {
+  readonly mode: "discover" | "categories"
+  readonly selectedCategory: string
+  readonly searchQuery: string
+  readonly hideInstalled: boolean
+  readonly plugins: readonly MarketplacePlugin[]
+  readonly filteredPlugins: readonly MarketplacePlugin[]
+  readonly bundles: readonly MarketplaceBundle[]
+  readonly categories: readonly MarketplaceCategory[]
+}
+
+/** Owner props passed to `plugins.market.view` chain slot contributions. */
+export interface PluginMarketViewSlotOwner extends PluginMarketToolbarSlotOwner {
+  readonly installedIds: ReadonlySet<string>
+  readonly openPluginDetail: (id: string) => void
+  readonly selectCategory: (category: string) => void
+}
+
+/** Owner props passed to `plugins.detail.footer` list slot contributions. */
+export interface PluginDetailFooterSlotOwner {
+  readonly pluginId: string
+  readonly marketPlugin?: MarketplacePlugin
+  readonly installedVersion?: string
+  readonly isInstalled: boolean
+  readonly isEnabled: boolean
+  readonly inDialog: boolean
 }
 
 /** Curated set of plugins recommended for one school. */
@@ -327,6 +358,8 @@ function isFormFactor(value: unknown): value is PluginFormFactor {
   return value === "desktop" || value === "mobile"
 }
 
+const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+
 function isTrustLevel(value: unknown): value is MarketplacePluginTrust {
   return value === "verified" || value === "unreviewed"
 }
@@ -375,6 +408,12 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
     const withdrawn =
       rawPlugin.withdrawn !== undefined ? parseWithdrawn(rawPlugin.withdrawn) : undefined
     if (rawPlugin.withdrawn !== undefined && !withdrawn) {
+      throw new Error("Invalid plugin market entry")
+    }
+    if (
+      rawPlugin.repository !== undefined &&
+      (typeof rawPlugin.repository !== "string" || !GITHUB_REPO_PATTERN.test(rawPlugin.repository))
+    ) {
       throw new Error("Invalid plugin market entry")
     }
 
@@ -447,6 +486,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
       author: typeof rawPlugin.author === "string" ? rawPlugin.author : "",
       trust: rawPlugin.trust,
       ...(withdrawn !== undefined ? { withdrawn } : {}),
+      ...(typeof rawPlugin.repository === "string" ? { repository: rawPlugin.repository } : {}),
       ...(typeof rawPlugin.homepage === "string" ? { homepage: rawPlugin.homepage } : {}),
       ...(typeof rawPlugin.icon === "string" ? { icon: rawPlugin.icon } : {}),
       categories: Array.isArray(rawPlugin.categories)

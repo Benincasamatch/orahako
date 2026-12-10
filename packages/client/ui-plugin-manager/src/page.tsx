@@ -67,6 +67,7 @@ import {
   renderPluginAppearanceAction,
   WithdrawnNotice,
 } from "./shared"
+import type { PLUGIN_MANAGER_PAGE_CHILDREN } from "./slots-declare"
 import type { PluginManagerPreferencesStore } from "./store"
 
 const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -166,7 +167,7 @@ export interface PluginsPageInject {
 export type PluginsPageProps = DerivedComponentProps<
   Record<string, never>,
   PluginsDictionary,
-  undefined,
+  typeof PLUGIN_MANAGER_PAGE_CHILDREN,
   PluginManagerPreferencesStore,
   PluginsPageInject
 >
@@ -214,6 +215,8 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const {
     t,
     locale,
+    renderSlot,
+    renderSlotChain,
     useStore,
     actions,
     enablePlugin,
@@ -984,6 +987,10 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
           switchTab("categories")
         }}
         renderAppearanceAction={renderAppearanceAction}
+        renderToolbarSlot={(owner) => renderSlot("plugins.market.toolbar", owner)}
+        renderMarketViewSlot={(owner, children) =>
+          renderSlotChain("plugins.market.view", owner, children)
+        }
       />
     ) : null
 
@@ -1049,6 +1056,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                 onUninstalled={clearSessionInstalled}
                 openPluginDetail={(nextId) => setDetailPluginId(nextId)}
                 navigateBack={() => setDetailPluginId(null)}
+                renderDetailFooter={(owner) => renderSlot("plugins.detail.footer", owner)}
               />
             </div>
           </DialogContent>

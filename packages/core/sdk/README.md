@@ -203,11 +203,26 @@ apply(ctx) {
 }
 ```
 
-`ShellSpec.declareChildren` defaults to `true`; in that mode the shell owns its
-children and a duplicate declaration throws. With `false`, the runtime only
-verifies that each declared child slot already exists with the requested kind.
-Pages and settings categories continue to declare their own children and still
-reject duplicates.
+`ShellSpec.declareChildren` and `PageSpec.declareChildren` default to `true`; in that mode the
+contribution owns its children and a duplicate declaration throws. With `false`, the runtime only
+verifies that each declared child slot already exists with the requested kind (useful when multiple
+shells coexist or when two pages of the same plugin share a declared child slot). Settings
+categories continue to declare their own children and still reject duplicates.
+
+## Plugin marketplace extension slots
+
+The built-in plugin manager declares three public slots so external plugins can customize the
+marketplace browsing view and plugin detail screen without modifying host code:
+
+- `plugins.market.toolbar` (`kind: "list"`, owner `PluginMarketToolbarSlotOwner`) — renders extra
+  controls (such as a custom view toggle) alongside the category toolbar filters.
+- `plugins.market.view` (`kind: "chain"`, owner `PluginMarketViewSlotOwner`) — wraps the category
+  results list (`props.children`), enabling split-pane visualizations (such as a node/contour map),
+  banners, or full custom views while falling back cleanly to the default list. Mark interactive
+  canvases with `data-swipe-ignore=""` so mobile category swipes do not hijack pointer drags.
+- `plugins.detail.footer` (`kind: "list"`, owner `PluginDetailFooterSlotOwner`) — renders at the
+  bottom of plugin detail views (both the desktop dialog and mobile detail page), suitable for
+  community-hosted comments, ratings, or extra metadata cards.
 
 Shell and page contributions carry a monotonically increasing `generation`.
 Error boundaries use it as their key/reset key, so a plugin that re-registers a

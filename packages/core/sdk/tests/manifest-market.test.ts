@@ -614,4 +614,65 @@ describe("marketplace index validation & v1 release selection", () => {
       "customHosts mismatch: release has undefined, manifest has true",
     ])
   })
+
+  it("validates optional repository slug on marketplace plugins", () => {
+    const valid = validateMarketplaceIndex({
+      schemaVersion: 1,
+      updatedAt: "2026-12-10T00:00:00Z",
+      plugins: [
+        {
+          id: "community.sample",
+          name: "Sample",
+          summary: "Sample plugin",
+          author: "tester",
+          trust: "verified",
+          repository: "orahako-community/sample-plugin",
+          categories: ["utility"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://example.com/sample-1.0.0.zip",
+              sha256: "e".repeat(64),
+              size: 512,
+              publishedAt: "2026-12-10T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    })
+    expect(valid.plugins[0]?.repository).toBe("orahako-community/sample-plugin")
+
+    for (const badRepo of ["not-a-slug", "https://github.com/a/b", "a/b/c", ""]) {
+      expect(() =>
+        validateMarketplaceIndex({
+          schemaVersion: 1,
+          updatedAt: "2026-12-10T00:00:00Z",
+          plugins: [
+            {
+              id: "community.sample",
+              name: "Sample",
+              summary: "Sample plugin",
+              author: "tester",
+              trust: "verified",
+              repository: badRepo,
+              categories: ["utility"],
+              versions: [
+                {
+                  version: "1.0.0",
+                  apiVersion: 1,
+                  platforms: ["web"],
+                  zipUrl: "https://example.com/sample-1.0.0.zip",
+                  sha256: "e".repeat(64),
+                  size: 512,
+                  publishedAt: "2026-12-10T00:00:00Z",
+                },
+              ],
+            },
+          ],
+        })
+      ).toThrow("Invalid plugin market entry")
+    }
+  })
 })
