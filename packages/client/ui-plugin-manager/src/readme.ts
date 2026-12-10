@@ -24,8 +24,10 @@ const MAX_README_BYTES = 256 * 1024
 
 const readmeCache = new Map<string, ReadmeLoadResult | null>()
 const inflightRequests = new Map<string, Promise<ReadmeLoadResult | null>>()
+let cacheEpoch = 0
 
 export function clearReadmeCache(): void {
+  cacheEpoch += 1
   readmeCache.clear()
   inflightRequests.clear()
 }
@@ -186,6 +188,7 @@ export async function loadPluginReadme(options: {
   const fetcher = options.fetchImpl ?? globalThis.fetch
   if (typeof fetcher !== "function") return null
 
+  const epoch = cacheEpoch
   const task = (async (): Promise<ReadmeLoadResult | null> => {
     for (const candidateUrl of source.candidateUrls) {
       try {
@@ -211,16 +214,22 @@ export async function loadPluginReadme(options: {
           assetBaseUrl,
           linkBaseUrl,
         }
-        readmeCache.set(cacheKey, result)
+        if (epoch === cacheEpoch) {
+          readmeCache.set(cacheKey, result)
+        }
         return result
       } catch {
         // Try next candidate URL.
       }
     }
-    readmeCache.set(cacheKey, null)
+    if (epoch === cacheEpoch) {
+      readmeCache.set(cacheKey, null)
+    }
     return null
   })().finally(() => {
-    inflightRequests.delete(cacheKey)
+    if (epoch === cacheEpoch) {
+      inflightRequests.delete(cacheKey)
+    }
   })
 
   inflightRequests.set(cacheKey, task)

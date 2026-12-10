@@ -283,4 +283,33 @@ describe("README resolution and loading", () => {
     expect(second).toEqual(first)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it("does not repopulate cache when clearReadmeCache runs while a fetch is in flight", async () => {
+    let resolvePending: ((value: Response) => void) | undefined
+    const pendingFetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvePending = resolve
+        })
+    )
+    const freshFetch = vi.fn(async () => new Response("# Fresh README", { status: 200 }))
+
+    const stalePromise = loadPluginReadme({
+      homepage: "https://github.com/alice/orahako-plugins/tree/main/plugins/race",
+      fetchImpl: pendingFetch as typeof fetch,
+    })
+
+    // Plugin disposes & clears cache before the in-flight request resolves.
+    clearReadmeCache()
+    resolvePending?.(new Response("# Stale README", { status: 200 }))
+    await stalePromise
+
+    // Next load must NOT observe the stale cached value.
+    const next = await loadPluginReadme({
+      homepage: "https://github.com/alice/orahako-plugins/tree/main/plugins/race",
+      fetchImpl: freshFetch as typeof fetch,
+    })
+    expect(next?.markdown).toBe("# Fresh README")
+    expect(freshFetch).toHaveBeenCalledTimes(1)
+  })
 })

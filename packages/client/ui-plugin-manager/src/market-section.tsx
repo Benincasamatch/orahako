@@ -277,7 +277,12 @@ export function MarketSection(props: MarketSectionProps) {
   const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null)
   const [hoveredBundleId, setHoveredBundleId] = useState<string | null>(null)
   const [mobileMapOpen, setMobileMapOpen] = useState(false)
-  const [containerWide, setContainerWide] = useState(true)
+  const [pendingScrollPluginId, setPendingScrollPluginId] = useState<string | null>(null)
+  const [containerWide, setContainerWide] = useState(() =>
+    typeof window !== "undefined" && typeof window.innerWidth === "number"
+      ? window.innerWidth >= 860
+      : true
+  )
   const rootRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const chipScrollRef = useRef<HTMLDivElement>(null)
@@ -531,7 +536,10 @@ export function MarketSection(props: MarketSectionProps) {
   const handleSelectPluginFromMap = useCallback(
     (id: string | null) => {
       setSelectedPluginId(id)
-      if (!id) return
+      if (!id) {
+        setPendingScrollPluginId(null)
+        return
+      }
       const plugin = filteredPlugins.find((p) => p.id === id)
       const groupId = plugin ? pluginCategory(plugin, categories) : undefined
       if (groupId) {
@@ -542,11 +550,18 @@ export function MarketSection(props: MarketSectionProps) {
           return next
         })
       }
-      const el = cardRefs.current.get(id)
-      el?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+      setPendingScrollPluginId(id)
     },
     [categories, filteredPlugins]
   )
+
+  useEffect(() => {
+    if (!pendingScrollPluginId) return
+    const el = cardRefs.current.get(pendingScrollPluginId)
+    if (!el) return
+    el.scrollIntoView?.({ behavior: "smooth", block: "center" })
+    setPendingScrollPluginId(null)
+  }, [pendingScrollPluginId, expandedGroups, filteredPlugins])
 
   const getBundleStats = (bundle: MarketplaceBundle) => {
     let enabledCount = 0
@@ -1139,7 +1154,7 @@ export function MarketSection(props: MarketSectionProps) {
                         onShowMarketMapChange?.(!showMarketMap)
                       }}
                       className={cn(
-                        "hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors lg:inline-flex",
+                        "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
                         showMarketMap
                           ? "border-primary/35 bg-primary/12 text-primary dark:bg-primary/18"
                           : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -1269,12 +1284,10 @@ export function MarketSection(props: MarketSectionProps) {
       {mode === "categories" && market && compatiblePlugins.length > 0 ? (
         <div
           data-market-layout={dualPaneActive ? "dual" : "single"}
-          className={cn(dualPaneActive && "lg:flex lg:items-start lg:gap-5")}
+          className={cn(dualPaneActive && "flex items-start gap-5")}
         >
           <div
-            className={cn(
-              dualPaneActive ? "min-w-0 lg:w-[440px] lg:shrink-0 xl:w-[480px]" : "w-full"
-            )}
+            className={cn(dualPaneActive ? "w-[420px] min-w-0 shrink-0 xl:w-[460px]" : "w-full")}
           >
             {isMobile ? (
               <SwipeableTabsPanels
@@ -1297,7 +1310,7 @@ export function MarketSection(props: MarketSectionProps) {
           </div>
 
           {dualPaneActive && (
-            <div className="hidden lg:sticky lg:top-4 lg:block lg:h-[calc(100dvh-11rem)] lg:min-w-0 lg:flex-1">
+            <div className="sticky top-4 block h-[calc(100dvh-11rem)] min-w-0 flex-1">
               <PluginSurveyMap
                 plugins={filteredPlugins}
                 categories={categories}
