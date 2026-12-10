@@ -262,6 +262,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const lastUpdateCheck = useStore((s) => s.lastUpdateCheck)
   const showSystemPlugins = useStore((s) => s.showSystemPlugins)
   const skipSideloadWarning = useStore((s) => s.skipSideloadWarning)
+  const showMarketMap = useStore((s) => s.showMarketMap)
   const marketEnabled = preference.marketEnabled ?? false
   const customMarketUrl = preference.customMarketUrl ?? ""
   const [defaultMarketUrl] = useState(() => getMarketUrl())
@@ -958,6 +959,8 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         initialCategory={activeTab === "categories" ? categoriesInitialCategory : "all"}
         searchOpen={searchOpen}
         onSearchOpenChange={(open) => setSearchOpen?.(open)}
+        showMarketMap={showMarketMap}
+        onShowMarketMapChange={actions.setShowMarketMap}
         t={t}
         locale={locale}
         market={market}

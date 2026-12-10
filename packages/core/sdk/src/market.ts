@@ -111,6 +111,7 @@ export interface MarketplacePlugin {
   trust: MarketplacePluginTrust
   readonly withdrawn?: MarketplacePluginWithdrawn
   homepage?: string
+  readmeUrl?: string
   icon?: string
   categories: string[]
   versions: MarketplaceRelease[]
@@ -448,6 +449,7 @@ export function validateMarketplaceIndex(input: unknown): MarketplaceIndex {
       trust: rawPlugin.trust,
       ...(withdrawn !== undefined ? { withdrawn } : {}),
       ...(typeof rawPlugin.homepage === "string" ? { homepage: rawPlugin.homepage } : {}),
+      ...(typeof rawPlugin.readmeUrl === "string" ? { readmeUrl: rawPlugin.readmeUrl } : {}),
       ...(typeof rawPlugin.icon === "string" ? { icon: rawPlugin.icon } : {}),
       categories: Array.isArray(rawPlugin.categories)
         ? rawPlugin.categories.filter((c): c is string => typeof c === "string")

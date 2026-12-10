@@ -31,6 +31,23 @@ import {
   type PluginDetailPageProps,
 } from "./detail-page"
 import {
+  clearReadmeCache,
+  loadPluginReadme,
+  resolvePluginReadmeSource,
+  resolveSafeMarkdownUrl,
+  type ReadmeLoadResult,
+  type ResolvedReadmeSource,
+} from "./readme"
+import {
+  computeSurveyLayout,
+  PluginSurveyMap,
+  type PluginSurveyMapProps,
+  type SurveyEdgeLayout,
+  type SurveyMapLayout,
+  type SurveyNodeLayout,
+  type SurveySectorLayout,
+} from "./survey-map"
+import {
   PluginsHeaderActions,
   type PluginsHeaderActionsInject,
   type PluginsHeaderActionsProps,
@@ -55,8 +72,14 @@ export {
   pluginManagerPreferencesStore,
   pluginsDictionary,
   PluginDetailPage,
+  PluginSurveyMap,
   PluginsHeaderActions,
   PluginsPage,
+  clearReadmeCache,
+  computeSurveyLayout,
+  loadPluginReadme,
+  resolvePluginReadmeSource,
+  resolveSafeMarkdownUrl,
   type PluginCategory,
   type PluginCategoryInput,
   type PluginDetailPageInject,
@@ -68,11 +91,18 @@ export {
   type PluginManagerPreferencesState,
   type PluginManagerPreferencesStore,
   type PluginManagerPreferencesStoreInstance,
+  type PluginSurveyMapProps,
   type PluginsDictionary,
   type PluginsHeaderActionsInject,
   type PluginsHeaderActionsProps,
   type PluginsPageInject,
   type PluginsPageProps,
+  type ReadmeLoadResult,
+  type ResolvedReadmeSource,
+  type SurveyEdgeLayout,
+  type SurveyMapLayout,
+  type SurveyNodeLayout,
+  type SurveySectorLayout,
 }
 
 const EMPTY_LOAD_ERRORS: ReadonlyMap<string, string> = new Map()
@@ -106,7 +136,10 @@ export const pluginManagerPlugin = definePlugin({
   inject: ["ui", "slots", "router", "i18n", "storage", "pluginManager", "packageRuntime"] as const,
   apply(ctx) {
     const preferencesStore = pluginManagerPreferencesStore.create(ctx.storage)
-    ctx.effect(() => () => preferencesStore.dispose())
+    ctx.effect(() => () => {
+      preferencesStore.dispose()
+      clearReadmeCache()
+    })
 
     const environmentSource = ctx.pluginManager.environment ?? STATIC_ENVIRONMENT_SOURCE
 

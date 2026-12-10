@@ -9,6 +9,7 @@ import {
   FlaskConical,
   GraduationCap,
   Layers,
+  Map as MapIcon,
   Palette,
   Plug,
   Puzzle,
@@ -95,6 +96,7 @@ import {
   type MarketSortMode,
 } from "./market-helpers"
 import { exclusiveFormFactor, WithdrawnNotice } from "./shared"
+import { PluginSurveyMap } from "./survey-map"
 
 type TranslateFn = (
   key: TranslationKeyOf<PluginsDictionary>,
@@ -145,6 +147,8 @@ export interface MarketSectionProps {
   readonly initialCategory?: PluginCategory | "all"
   readonly searchOpen?: boolean
   readonly onSearchOpenChange?: (open: boolean) => void
+  readonly showMarketMap?: boolean
+  readonly onShowMarketMapChange?: (show: boolean) => void
   readonly t: TranslateFn
   readonly locale: PluginLocale
   readonly market: PluginMarketResult | undefined
@@ -230,6 +234,8 @@ export function MarketSection(props: MarketSectionProps) {
     initialCategory = "all",
     searchOpen,
     onSearchOpenChange,
+    showMarketMap = true,
+    onShowMarketMapChange,
     t,
     locale,
     market,
@@ -267,8 +273,30 @@ export function MarketSection(props: MarketSectionProps) {
   const [bundlesExpanded, setBundlesExpanded] = useState(false)
   const [activeBundle, setActiveBundle] = useState<MarketplaceBundle | null>(null)
   const [renderedBundle, setRenderedBundle] = useState<MarketplaceBundle | null>(null)
+  const [hoveredPluginId, setHoveredPluginId] = useState<string | null>(null)
+  const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null)
+  const [hoveredBundleId, setHoveredBundleId] = useState<string | null>(null)
+  const [mobileMapOpen, setMobileMapOpen] = useState(false)
+  const [containerWide, setContainerWide] = useState(true)
+  const rootRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const chipScrollRef = useRef<HTMLDivElement>(null)
+  const cardRefs = useRef<Map<string, HTMLElement>>(new Map())
+
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const updateWidth = (width: number) => {
+      if (width > 0) setContainerWide(width >= 860)
+    }
+    updateWidth(el.getBoundingClientRect?.().width ?? 0)
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect?.width ?? 0
+      updateWidth(width)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   const effectiveSearchOpen = (searchOpen ?? localSearchOpen) || searchQuery.length > 0
   const prevSearchOpenRef = useRef(effectiveSearchOpen)
@@ -306,6 +334,22 @@ export function MarketSection(props: MarketSectionProps) {
     () => new Map(installedRows.map((row) => [row.id, row])),
     [installedRows]
   )
+
+  const installedIdSet = useMemo(() => new Set(installedRows.map((row) => row.id)), [installedRows])
+
+  const updatableIdSet = useMemo(() => {
+    const set = new Set<string>()
+    for (const plugin of compatiblePlugins) {
+      if (plugin.withdrawn) continue
+      const installed = installedById.get(plugin.id)
+      if (!installed) continue
+      const release = selectCompatibleRelease(plugin, appVersion, platform, nativeCapabilities)
+      if (release && semver.gt(release.version, installed.version)) {
+        set.add(plugin.id)
+      }
+    }
+    return set
+  }, [appVersion, compatiblePlugins, installedById, nativeCapabilities, platform])
 
   const marketById = useMemo(
     () => new Map((market?.index.plugins ?? []).map((plugin) => [plugin.id, plugin])),
@@ -472,6 +516,7 @@ export function MarketSection(props: MarketSectionProps) {
     setSelectedCategory("all")
     setHideInstalled(false)
     onResetPinnedInstalled?.()
+    setSelectedPluginId(null)
   }
 
   const toggleGroupExpanded = (groupId: string) => {
@@ -482,6 +527,26 @@ export function MarketSection(props: MarketSectionProps) {
       return next
     })
   }
+
+  const handleSelectPluginFromMap = useCallback(
+    (id: string | null) => {
+      setSelectedPluginId(id)
+      if (!id) return
+      const plugin = filteredPlugins.find((p) => p.id === id)
+      const groupId = plugin ? pluginCategory(plugin, categories) : undefined
+      if (groupId) {
+        setExpandedGroups((prev) => {
+          if (prev.has(groupId)) return prev
+          const next = new Set(prev)
+          next.add(groupId)
+          return next
+        })
+      }
+      const el = cardRefs.current.get(id)
+      el?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+    },
+    [categories, filteredPlugins]
+  )
 
   const getBundleStats = (bundle: MarketplaceBundle) => {
     let enabledCount = 0
@@ -498,6 +563,13 @@ export function MarketSection(props: MarketSectionProps) {
       .join(" · ")
     return { enabledCount, totalCount, complete, names }
   }
+
+  const dualPaneCapable = !isMobile && containerWide
+  const dualPaneActive =
+    mode === "categories" &&
+    dualPaneCapable &&
+    showMarketMap &&
+    Boolean(market && compatiblePlugins.length > 0)
 
   const renderPluginContent = (
     plugin: MarketplacePlugin,
@@ -531,6 +603,8 @@ export function MarketSection(props: MarketSectionProps) {
     const freshDateLabel = showFreshTag
       ? formatPublishedRelative(release?.publishedAt, t)
       : undefined
+    const isHighlighted =
+      dualPaneActive && (selectedPluginId === plugin.id || hoveredPluginId === plugin.id)
 
     const actionControl = appearanceAction ?? (
       <Button
@@ -554,7 +628,24 @@ export function MarketSection(props: MarketSectionProps) {
     )
 
     const body = (
-      <div className={cn("flex flex-col gap-2 px-4 py-3.5", inGrid && "h-full")}>
+      <div
+        ref={(node) => {
+          if (node) cardRefs.current.set(plugin.id, node)
+          else cardRefs.current.delete(plugin.id)
+        }}
+        data-market-card={plugin.id}
+        onMouseEnter={() => {
+          if (dualPaneActive) setHoveredPluginId(plugin.id)
+        }}
+        onMouseLeave={() => {
+          if (dualPaneActive) setHoveredPluginId((prev) => (prev === plugin.id ? null : prev))
+        }}
+        className={cn(
+          "flex flex-col gap-2 px-4 py-3.5 transition-colors",
+          inGrid && "h-full",
+          !inGrid && isHighlighted && "bg-primary/6"
+        )}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -657,7 +748,14 @@ export function MarketSection(props: MarketSectionProps) {
 
     if (inGrid) {
       return (
-        <Card key={plugin.id} className={cn("py-0", cardClassName)}>
+        <Card
+          key={plugin.id}
+          className={cn(
+            "py-0 transition-shadow",
+            isHighlighted && "ring-2 ring-primary/45",
+            cardClassName
+          )}
+        >
           <CardContent className="h-full p-0">{body}</CardContent>
         </Card>
       )
@@ -676,7 +774,7 @@ export function MarketSection(props: MarketSectionProps) {
   }) => {
     const { groupId, title, plugins, canFold, headerAction, dataAttr } = options
     if (plugins.length === 0) return null
-    const foldLimit = isMobile ? 3 : 4
+    const foldLimit = isMobile ? 3 : dualPaneActive ? 5 : 4
     const isExpanded = expandedGroups.has(groupId)
     const shouldFold = canFold && plugins.length > foldLimit + 1
     const visiblePlugins = shouldFold && !isExpanded ? plugins.slice(0, foldLimit) : plugins
@@ -698,7 +796,7 @@ export function MarketSection(props: MarketSectionProps) {
 
     return (
       <SettingsSection key={groupId} title={titleNode} {...dataAttr}>
-        {isMobile ? (
+        {isMobile || dualPaneActive ? (
           <GroupedList inset="edge">
             {visiblePlugins.map((plugin) => renderPluginContent(plugin, { inGrid: false }))}
             {shouldFold && (
@@ -719,7 +817,7 @@ export function MarketSection(props: MarketSectionProps) {
           </GroupedList>
         ) : (
           <div className="flex flex-col gap-2.5">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 p-0.5 sm:grid-cols-2">
               {visiblePlugins.map((plugin) => renderPluginContent(plugin, { inGrid: true }))}
             </div>
             {shouldFold && (
@@ -867,6 +965,14 @@ export function MarketSection(props: MarketSectionProps) {
                 <Card
                   key={bundle.id}
                   data-market-bundle={bundle.id}
+                  onMouseEnter={() => {
+                    if (dualPaneActive) setHoveredBundleId(bundle.id)
+                  }}
+                  onMouseLeave={() => {
+                    if (dualPaneActive) {
+                      setHoveredBundleId((prev) => (prev === bundle.id ? null : prev))
+                    }
+                  }}
                   className={cn(
                     "py-0",
                     singleBundle
@@ -970,7 +1076,7 @@ export function MarketSection(props: MarketSectionProps) {
   )
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={rootRef} className="flex flex-col gap-5">
       {market && compatiblePlugins.length > 0 && (searchBar || mode === "categories") && (
         <div className="flex flex-col gap-3">
           {searchBar}
@@ -991,24 +1097,59 @@ export function MarketSection(props: MarketSectionProps) {
                   />
                 </div>
               )}
-              <div data-market-toolbar="" className="flex items-center justify-between gap-2.5">
-                <button
-                  type="button"
-                  data-market-hide-installed=""
-                  aria-pressed={hideInstalled}
-                  onClick={() => {
-                    onResetPinnedInstalled?.()
-                    setHideInstalled((prev) => !prev)
-                  }}
-                  className={cn(
-                    "inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full border px-3 text-xs font-medium transition-colors",
-                    hideInstalled
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card text-foreground active:bg-muted/60"
+              <div
+                data-market-toolbar=""
+                className="flex flex-wrap items-center justify-between gap-2.5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-market-hide-installed=""
+                    aria-pressed={hideInstalled}
+                    onClick={() => {
+                      onResetPinnedInstalled?.()
+                      setHideInstalled((prev) => !prev)
+                    }}
+                    className={cn(
+                      "inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full border px-3 text-xs font-medium transition-colors",
+                      hideInstalled
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-foreground active:bg-muted/60"
+                    )}
+                  >
+                    {t("marketHideInstalled")}
+                  </button>
+                  {!dualPaneCapable ? (
+                    <button
+                      type="button"
+                      data-market-map-fullscreen-trigger=""
+                      onClick={() => setMobileMapOpen(true)}
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors active:bg-muted/60"
+                    >
+                      <MapIcon className="size-3.5 text-primary" />
+                      {t("marketMapOpenFullscreen")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-market-map-toggle=""
+                      aria-pressed={showMarketMap}
+                      onClick={() => {
+                        performHaptic(showMarketMap ? "toggleOff" : "toggleOn")
+                        onShowMarketMapChange?.(!showMarketMap)
+                      }}
+                      className={cn(
+                        "hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors lg:inline-flex",
+                        showMarketMap
+                          ? "border-primary/35 bg-primary/12 text-primary dark:bg-primary/18"
+                          : "border-border bg-card text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <MapIcon className="size-3.5" />
+                      {t("marketMapToggle")}
+                    </button>
                   )}
-                >
-                  {t("marketHideInstalled")}
-                </button>
+                </div>
                 <div className="min-w-0 shrink-0">
                   <ResponsiveSelect
                     value={sortMode}
@@ -1126,23 +1267,85 @@ export function MarketSection(props: MarketSectionProps) {
       )}
 
       {mode === "categories" && market && compatiblePlugins.length > 0 ? (
-        <SwipeableTabsPanels
-          values={categoryValues}
-          value={effectiveCategory}
-          onValueChange={(next) => {
-            if (next !== effectiveCategory) {
-              performHaptic("segmentTick")
-              setSelectedCategory(next as PluginCategory | "all")
-            }
-          }}
-          disabled={allCategoryGroups.length <= 1}
-          className="min-h-[calc(100dvh-16rem)] md:min-h-0"
+        <div
+          data-market-layout={dualPaneActive ? "dual" : "single"}
+          className={cn(dualPaneActive && "lg:flex lg:items-start lg:gap-5")}
         >
-          <div className="flex flex-col gap-5">{categoryResultsContent}</div>
-        </SwipeableTabsPanels>
+          <div
+            className={cn(
+              dualPaneActive ? "min-w-0 lg:w-[440px] lg:shrink-0 xl:w-[480px]" : "w-full"
+            )}
+          >
+            {isMobile ? (
+              <SwipeableTabsPanels
+                values={categoryValues}
+                value={effectiveCategory}
+                onValueChange={(next) => {
+                  if (next !== effectiveCategory) {
+                    performHaptic("segmentTick")
+                    setSelectedCategory(next as PluginCategory | "all")
+                  }
+                }}
+                disabled={allCategoryGroups.length <= 1}
+                className="min-h-[calc(100dvh-16rem)] md:min-h-0"
+              >
+                <div className="flex flex-col gap-5">{categoryResultsContent}</div>
+              </SwipeableTabsPanels>
+            ) : (
+              <div className="flex flex-col gap-5">{categoryResultsContent}</div>
+            )}
+          </div>
+
+          {dualPaneActive && (
+            <div className="hidden lg:sticky lg:top-4 lg:block lg:h-[calc(100dvh-11rem)] lg:min-w-0 lg:flex-1">
+              <PluginSurveyMap
+                plugins={filteredPlugins}
+                categories={categories}
+                bundles={recommendedBundles}
+                locale={locale}
+                installedIds={installedIdSet}
+                updatableIds={updatableIdSet}
+                hoveredPluginId={hoveredPluginId}
+                selectedPluginId={selectedPluginId}
+                activeBundleId={hoveredBundleId}
+                t={t}
+                onHoverPlugin={setHoveredPluginId}
+                onSelectPlugin={handleSelectPluginFromMap}
+                onOpenPluginDetail={onOpenPluginDetail}
+              />
+            </div>
+          )}
+        </div>
       ) : (
         categoryResultsContent
       )}
+
+      {mode === "categories" &&
+        !dualPaneCapable &&
+        mobileMapOpen &&
+        market &&
+        compatiblePlugins.length > 0 && (
+          <PluginSurveyMap
+            fullscreen
+            plugins={filteredPlugins}
+            categories={categories}
+            bundles={recommendedBundles}
+            locale={locale}
+            installedIds={installedIdSet}
+            updatableIds={updatableIdSet}
+            hoveredPluginId={hoveredPluginId}
+            selectedPluginId={selectedPluginId}
+            activeBundleId={hoveredBundleId}
+            t={t}
+            onHoverPlugin={setHoveredPluginId}
+            onSelectPlugin={setSelectedPluginId}
+            onOpenPluginDetail={(id) => {
+              setMobileMapOpen(false)
+              onOpenPluginDetail?.(id)
+            }}
+            onCloseFullscreen={() => setMobileMapOpen(false)}
+          />
+        )}
 
       <ResponsiveModal
         open={activeBundle !== null}

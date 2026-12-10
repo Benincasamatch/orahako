@@ -269,6 +269,19 @@ describe("marketplace index validation & v1 release selection", () => {
       reason: "Upstream API discontinued",
     })
 
+    const withReadme = validateMarketplaceIndex({
+      ...marketJson,
+      plugins: [
+        {
+          ...mixedPlugin,
+          readmeUrl: "https://raw.githubusercontent.com/example/plugin/main/README.md",
+        },
+      ],
+    })
+    expect(withReadme.plugins[0]?.readmeUrl).toBe(
+      "https://raw.githubusercontent.com/example/plugin/main/README.md"
+    )
+
     const withReplacement = validateMarketplaceIndex({
       ...marketJson,
       plugins: [

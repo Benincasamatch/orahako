@@ -5,6 +5,7 @@ export interface PluginManagerPreferencesState {
   readonly lastUpdateCheck: number
   readonly showSystemPlugins: boolean
   readonly skipSideloadWarning: boolean
+  readonly showMarketMap: boolean
 }
 
 const initialPreferences = (): PluginManagerPreferencesState => ({
@@ -12,6 +13,7 @@ const initialPreferences = (): PluginManagerPreferencesState => ({
   lastUpdateCheck: 0,
   showSystemPlugins: false,
   skipSideloadWarning: false,
+  showMarketMap: true,
 })
 
 export const pluginManagerPreferencesStore = defineStore({
@@ -41,6 +43,9 @@ export const pluginManagerPreferencesStore = defineStore({
       ctx.set((prev) =>
         prev.skipSideloadWarning === skipSideloadWarning ? prev : { ...prev, skipSideloadWarning }
       )
+    },
+    setShowMarketMap(ctx, showMarketMap: boolean) {
+      ctx.set((prev) => (prev.showMarketMap === showMarketMap ? prev : { ...prev, showMarketMap }))
     },
   },
 })

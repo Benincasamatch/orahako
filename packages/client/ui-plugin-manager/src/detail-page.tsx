@@ -12,7 +12,8 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+import Markdown from "react-markdown"
 import semver from "semver"
 import { toast } from "sonner"
 import {
@@ -45,6 +46,7 @@ import {
   EmptyMedia,
   EmptyTitle,
   GroupedList,
+  markdownComponents,
   SettingsSection,
   Skeleton,
   Spinner,
@@ -54,6 +56,7 @@ import { pluginCategory, resolveCategoryIconName, resolvePluginCategories } from
 import type { PluginManagerActivitySnapshot } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
 import { PluginIcon } from "./market-section"
+import { loadPluginReadme, resolveSafeMarkdownUrl, type ReadmeLoadResult } from "./readme"
 import {
   confirmExclusiveFormFactor,
   exclusiveFormFactor,
@@ -257,6 +260,72 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   const displayDescription = marketPlugin?.summary ?? installedManifest?.description
   const displayAuthor = marketPlugin?.author ?? installedManifest?.author
   const displayHomepage = marketPlugin?.homepage ?? installedManifest?.homepage
+  const displayReadmeUrl = marketPlugin?.readmeUrl
+  const [readmeState, setReadmeState] = useState<{
+    readonly status: "idle" | "loading" | "ready" | "empty"
+    readonly result: ReadmeLoadResult | null
+  }>({ status: "idle", result: null })
+
+  useEffect(() => {
+    if (!displayReadmeUrl && !displayHomepage) {
+      setReadmeState({ status: "empty", result: null })
+      return
+    }
+    let cancelled = false
+    setReadmeState({ status: "loading", result: null })
+    void loadPluginReadme({
+      readmeUrl: displayReadmeUrl,
+      homepage: displayHomepage,
+    })
+      .then((result) => {
+        if (cancelled) return
+        setReadmeState(result ? { status: "ready", result } : { status: "empty", result: null })
+      })
+      .catch(() => {
+        if (!cancelled) setReadmeState({ status: "empty", result: null })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [pluginId, displayReadmeUrl, displayHomepage])
+
+  const detailMarkdownComponents = useMemo(() => {
+    const result = readmeState.result
+    if (!result) return markdownComponents
+    return {
+      ...markdownComponents,
+      a: ({ children, href }: { children?: ReactNode; href?: string }) => {
+        const safeHref = resolveSafeMarkdownUrl(href, result.linkBaseUrl, "link")
+        if (!safeHref) return <span className="text-foreground">{children}</span>
+        return (
+          <a
+            href={safeHref}
+            className="wrap-anywhere text-primary underline underline-offset-2"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {children}
+          </a>
+        )
+      },
+      img: ({ src, alt }: { src?: string | Blob; alt?: string }) => {
+        const safeSrc =
+          typeof src === "string"
+            ? resolveSafeMarkdownUrl(src, result.assetBaseUrl, "image")
+            : undefined
+        if (!safeSrc) return null
+        return (
+          // eslint-disable-next-line @next/next/no-img-element -- external README images inside package cannot use next/image
+          <img
+            src={safeSrc}
+            alt={alt ?? ""}
+            loading="lazy"
+            className="my-2 max-h-72 max-w-full rounded-xl border border-border/50 object-contain"
+          />
+        )
+      },
+    }
+  }, [readmeState.result])
   const displayHosts =
     installedManifest?.hosts && installedManifest.hosts.length > 0
       ? installedManifest.hosts
@@ -563,6 +632,25 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   return (
     <div className={inDialog ? "flex flex-col gap-5" : "flex flex-col gap-6"}>
       {summaryContent}
+
+      {readmeState.status === "loading" && (
+        <SettingsSection title={t("detailSectionReadme")}>
+          <div data-detail-readme-loading="" className="rounded-2xl bg-card px-4 py-3.5">
+            <Skeleton className="h-20 w-full rounded-xl" />
+          </div>
+        </SettingsSection>
+      )}
+
+      {readmeState.status === "ready" && readmeState.result && (
+        <SettingsSection title={t("detailSectionReadme")}>
+          <div
+            data-detail-readme=""
+            className="space-y-2 overflow-hidden rounded-2xl bg-card px-4 py-3.5 text-sm"
+          >
+            <Markdown components={detailMarkdownComponents}>{readmeState.result.markdown}</Markdown>
+          </div>
+        </SettingsSection>
+      )}
 
       {(displayHosts.length > 0 || displayCustomHosts) && (
         <SettingsSection title={t("detailSectionHosts")}>
