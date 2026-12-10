@@ -348,6 +348,8 @@ async function buildPluginUtilities(directory: string, hostRoot?: string): Promi
     "@custom-variant dark (&:is(.dark *));",
     '@source not "./node_modules";',
     '@source not "./dist";',
+    // Plugin source trees can be outside the host's workspace or Git-ignored.
+    '@source "./**/*.{js,jsx,ts,tsx,mjs,cjs,html}";',
     hostTokens,
   ].join("\n")
 
