@@ -19,14 +19,18 @@ import { toast } from "sonner"
 import {
   listCompatibleReleases,
   loadCachedPluginMarket,
+  loadCachedPluginMarketStats,
   loadPluginMarket,
+  loadPluginMarketStats,
   type DerivedComponentProps,
   type InstalledPluginSummary,
   type MarketplacePlugin,
+  type MarketplacePluginStats,
   type MarketplaceRelease,
   type ObservableSource,
   type PluginDetailFooterSlotOwner,
   type PluginFormFactor,
+  type PluginLocale,
   type PluginHostPreferenceSnapshot,
   type PluginManagerState,
   type PluginManifest,
@@ -55,6 +59,7 @@ import {
 import { pluginCategory, resolveCategoryIconName, resolvePluginCategories } from "./categories"
 import type { PluginManagerActivitySnapshot } from "./controller"
 import type { PluginsDictionary } from "./dictionary"
+import { formatDownloadCount } from "./market-helpers"
 import { PluginIcon } from "./market-section"
 import {
   confirmExclusiveFormFactor,
@@ -134,8 +139,10 @@ export interface PluginDetailContentProps {
   readonly pluginId: string
   readonly inDialog?: boolean
   readonly market?: PluginMarketResult
+  readonly marketStats?: Readonly<Record<string, MarketplacePluginStats>>
   readonly marketUrl?: string
   readonly t: TranslateFn
+  readonly locale: PluginLocale
   readonly states: readonly PluginManagerState[]
   readonly packages: readonly InstalledPluginSummary[]
   readonly installing: readonly string[]
@@ -173,8 +180,10 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
     pluginId,
     inDialog = false,
     market: initialMarket,
+    marketStats: initialMarketStats,
     marketUrl,
     t,
+    locale,
     states,
     packages,
     installing,
@@ -201,7 +210,13 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   const [fetchedMarket, setFetchedMarket] = useState<PluginMarketResult | undefined>(() =>
     !initialMarket && marketUrl ? loadCachedPluginMarket(marketUrl) : undefined
   )
+  const [fetchedStats, setFetchedStats] = useState<
+    Readonly<Record<string, MarketplacePluginStats>> | undefined
+  >(() =>
+    !initialMarketStats && marketUrl ? loadCachedPluginMarketStats(marketUrl)?.plugins : undefined
+  )
   const market = initialMarket ?? fetchedMarket
+  const marketStats = initialMarketStats ?? fetchedStats
   const [loadingMarket, setLoadingMarket] = useState(() => Boolean(marketUrl && !market))
   const [pendingRelease, setPendingRelease] = useState<{
     plugin: MarketplacePlugin
@@ -237,6 +252,17 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
       cancelled = true
     }
   }, [initialMarket, marketUrl])
+
+  useEffect(() => {
+    if (initialMarketStats || !marketUrl) return
+    let cancelled = false
+    void loadPluginMarketStats(marketUrl).then((statsIndex) => {
+      if (!cancelled && statsIndex) setFetchedStats(statsIndex.plugins)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [initialMarketStats, marketUrl])
 
   const stateEntry = states.find((entry) => entry.manifest.id === pluginId)
   const packageEntry = packages.find((entry) => entry.manifest.id === pluginId)
@@ -759,6 +785,22 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
               <span className="font-mono text-xs text-foreground">{displayAuthor}</span>
             </div>
           )}
+          {(marketStats?.[pluginId]?.downloadsTotal ?? 0) > 0 && (
+            <div
+              data-detail-downloads={pluginId}
+              className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+            >
+              <span className="text-muted-foreground">{t("detailDownloads")}</span>
+              <span className="font-mono text-xs text-foreground">
+                {formatDownloadCount(marketStats![pluginId]!.downloadsTotal, locale)}
+                {marketStats![pluginId]!.downloads7d > 0
+                  ? ` · ${t("detailDownloads7d", {
+                      count: formatDownloadCount(marketStats![pluginId]!.downloads7d, locale),
+                    })}`
+                  : ""}
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
             <span className="text-muted-foreground">{t("detailPluginId")}</span>
             <span className="font-mono text-xs text-foreground">{pluginId}</span>
@@ -806,6 +848,7 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
       {renderDetailFooter?.({
         pluginId,
         marketPlugin,
+        stats: marketStats?.[pluginId],
         installedVersion,
         isInstalled,
         isEnabled,
@@ -834,6 +877,7 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
 export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) => {
   const {
     t,
+    locale,
     renderSlot,
     enablePlugin,
     disablePlugin,
@@ -917,6 +961,7 @@ export const PluginDetailPage: SlotComponent<PluginDetailPageProps> = (props) =>
       pluginId={pluginId}
       marketUrl={marketUrl}
       t={t}
+      locale={locale}
       states={states}
       packages={packages}
       installing={installing}

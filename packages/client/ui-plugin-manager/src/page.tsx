@@ -4,7 +4,9 @@ import { toast } from "sonner"
 import {
   findAvailableUpdates,
   loadCachedPluginMarket,
+  loadCachedPluginMarketStats,
   loadPluginMarket,
+  loadPluginMarketStats,
   selectCompatibleRelease,
   type AvailablePluginUpdate,
   type DerivedComponentProps,
@@ -12,6 +14,7 @@ import {
   type MarketplaceBundle,
   type MarketplaceIndex,
   type MarketplacePlugin,
+  type MarketplacePluginStats,
   type MarketplacePluginWithdrawn,
   type MarketplaceRelease,
   type ObservableSource,
@@ -273,6 +276,9 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
   const [market, setMarket] = useState<PluginMarketResult | undefined>(() =>
     marketUrl ? loadCachedPluginMarket(marketUrl) : undefined
   )
+  const [marketStats, setMarketStats] = useState<
+    Readonly<Record<string, MarketplacePluginStats>> | undefined
+  >(() => (marketUrl ? loadCachedPluginMarketStats(marketUrl)?.plugins : undefined))
   // Only show the offline fallback notice when a network request actually failed
   // and fell back to cache — never simply because initial state hydrated from cache.
   const [marketOffline, setMarketOffline] = useState(false)
@@ -373,6 +379,9 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
       setMarket(resolved)
       setMarketOffline(resolved.stale)
       if (!resolved.stale) actions.setLastUpdateCheck(Date.now())
+      void loadPluginMarketStats(marketUrl).then((statsIndex) => {
+        if (statsIndex) setMarketStats(statsIndex.plugins)
+      })
     } catch (error) {
       setMarketOffline(false)
       setMarketError(error instanceof Error ? error.message : String(error))
@@ -384,6 +393,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
 
   useEffect(() => {
     setMarket(marketUrl ? loadCachedPluginMarket(marketUrl) : undefined)
+    setMarketStats(marketUrl ? loadCachedPluginMarketStats(marketUrl)?.plugins : undefined)
     setMarketOffline(false)
     setMarketError(undefined)
     if (!marketUrl) {
@@ -964,6 +974,7 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
         t={t}
         locale={locale}
         market={market}
+        marketStats={marketStats}
         marketOffline={marketOffline}
         marketError={marketError}
         compatiblePlugins={compatibleMarketPlugins}
@@ -1034,8 +1045,10 @@ export const PluginsPage: SlotComponent<PluginsPageProps> = (props) => {
                 pluginId={(detailPluginId ?? renderedDetailId)!}
                 inDialog
                 market={market}
+                marketStats={marketStats}
                 marketUrl={marketUrl}
                 t={t}
+                locale={locale}
                 states={states}
                 packages={packages}
                 installing={installing}

@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Compass,
   Cpu,
+  Download,
   Flame,
   FlaskConical,
   GraduationCap,
@@ -36,6 +37,7 @@ import {
   type MarketplaceBundle,
   type MarketplaceCategory,
   type MarketplacePlugin,
+  type MarketplacePluginStats,
   type PluginFormFactor,
   type PluginKind,
   type PluginLocale,
@@ -90,6 +92,7 @@ import {
 import type { PluginsDictionary } from "./dictionary"
 import {
   collectBundlePluginIds,
+  formatDownloadCount,
   formatPublishedRelative,
   matchesMarketSearch,
   pluginAppearanceRoles,
@@ -151,6 +154,7 @@ export interface MarketSectionProps {
   readonly t: TranslateFn
   readonly locale: PluginLocale
   readonly market: PluginMarketResult | undefined
+  readonly marketStats?: Readonly<Record<string, MarketplacePluginStats>>
   readonly marketOffline: boolean
   readonly marketError: string | undefined
   readonly compatiblePlugins: readonly MarketplacePlugin[]
@@ -241,6 +245,7 @@ export function MarketSection(props: MarketSectionProps) {
     t,
     locale,
     market,
+    marketStats,
     marketOffline,
     marketError,
     compatiblePlugins,
@@ -380,9 +385,13 @@ export function MarketSection(props: MarketSectionProps) {
         effectiveOnlyCurrentFormFactor
       : normalizedQuery.length > 0
 
+  const hasStats = Boolean(marketStats && Object.keys(marketStats).length > 0)
+  const effectiveSortMode: MarketSortMode =
+    !hasStats && (sortMode === "popular" || sortMode === "trending") ? "recommended" : sortMode
+
   const sortOptions = useMemo(
     () => ({
-      sortMode: mode === "categories" ? sortMode : ("recommended" as const),
+      sortMode: mode === "categories" ? effectiveSortMode : ("recommended" as const),
       locale,
       appVersion,
       platform,
@@ -391,18 +400,20 @@ export function MarketSection(props: MarketSectionProps) {
       installedById,
       bundlePluginIds,
       pinnedInstalledIds,
+      statsById: marketStats,
     }),
     [
       appVersion,
       bundlePluginIds,
       currentFormFactor,
+      effectiveSortMode,
       installedById,
       locale,
+      marketStats,
       mode,
       nativeCapabilities,
       pinnedInstalledIds,
       platform,
-      sortMode,
     ]
   )
 
@@ -420,10 +431,16 @@ export function MarketSection(props: MarketSectionProps) {
   const sortSelectItems = useMemo(
     () => [
       { value: "recommended", label: t("marketSortRecommended") },
+      ...(hasStats
+        ? [
+            { value: "popular", label: t("marketSortPopular") },
+            { value: "trending", label: t("marketSortTrending") },
+          ]
+        : []),
       { value: "updated", label: t("marketSortUpdated") },
       { value: "name", label: t("marketSortName") },
     ],
-    [t]
+    [hasStats, t]
   )
 
   const filteredPlugins = useMemo(() => {
@@ -537,12 +554,14 @@ export function MarketSection(props: MarketSectionProps) {
       filteredPlugins,
       bundles: recommendedBundles,
       categories: slotCategories,
+      ...(marketStats ? { stats: marketStats } : {}),
     }),
     [
       compatiblePlugins,
       effectiveCategory,
       filteredPlugins,
       hideInstalled,
+      marketStats,
       mode,
       recommendedBundles,
       searchQuery,
@@ -712,6 +731,18 @@ export function MarketSection(props: MarketSectionProps) {
                   <>
                     <span>·</span>
                     <span className="font-sans">{freshDateLabel}</span>
+                  </>
+                )}
+                {(marketStats?.[plugin.id]?.downloadsTotal ?? 0) > 0 && (
+                  <>
+                    <span>·</span>
+                    <span
+                      data-plugin-downloads={plugin.id}
+                      className="inline-flex items-center gap-0.5 font-sans"
+                    >
+                      <Download className="size-3 shrink-0" />
+                      {formatDownloadCount(marketStats![plugin.id]!.downloadsTotal, locale)}
+                    </span>
                   </>
                 )}
               </div>
@@ -1122,7 +1153,7 @@ export function MarketSection(props: MarketSectionProps) {
                 </div>
                 <div className="min-w-0 shrink-0">
                   <ResponsiveSelect
-                    value={sortMode}
+                    value={effectiveSortMode}
                     onValueChange={(next) => setSortMode(next as MarketSortMode)}
                     items={sortSelectItems}
                     title={t("marketSortLabel")}

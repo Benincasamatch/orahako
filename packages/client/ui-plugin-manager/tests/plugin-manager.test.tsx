@@ -4160,4 +4160,187 @@ describe("@orahako/ui-plugin-manager", () => {
       host.dispose()
     }
   })
+
+  it("loads companion download stats, displays counts in market/detail, and forwards stats to slots", async () => {
+    const marketIndex = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-10T00:00:00Z",
+      plugins: [
+        {
+          id: "community.alpha",
+          name: "Alpha",
+          summary: "Alpha plugin",
+          author: "author-a",
+          trust: "verified",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://example.com/alpha-1.0.0.zip",
+              sha256: "a".repeat(64),
+              size: 1024,
+              publishedAt: "2026-12-10T00:00:00Z",
+            },
+          ],
+        },
+        {
+          id: "community.beta",
+          name: "Beta",
+          summary: "Beta plugin",
+          author: "author-b",
+          trust: "verified",
+          categories: ["campus"],
+          versions: [
+            {
+              version: "1.0.0",
+              apiVersion: 1,
+              platforms: ["web"],
+              zipUrl: "https://example.com/beta-1.0.0.zip",
+              sha256: "b".repeat(64),
+              size: 1024,
+              publishedAt: "2026-12-10T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    }
+    const statsPayload = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-10T00:15:00Z",
+      lastCompletedDay: "2026-12-09",
+      plugins: {
+        "community.alpha": { downloadsTotal: 1500, downloads7d: 20, downloads30d: 300 },
+        "community.beta": { downloadsTotal: 420, downloads7d: 180, downloads30d: 400 },
+      },
+    }
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith("/stats.json")) {
+        return new Response(JSON.stringify(statsPayload), { status: 200 })
+      }
+      return new Response(JSON.stringify(marketIndex), { status: 200 })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const statsObserverPlugin = definePlugin({
+      manifest: {
+        id: "community.stats-observer",
+        name: "Stats Observer",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        providerIndependent: true,
+      },
+      inject: ["slots"] as const,
+      apply(ctx) {
+        ctx.slots.inject("plugins.market.view", () =>
+          ctx.slots.register({ id: "stats-view", slot: "plugins.market.view" }, (owner) => (
+            <div
+              data-slot-stats-alpha={String(owner.stats?.["community.alpha"]?.downloadsTotal ?? 0)}
+            >
+              {owner.children}
+            </div>
+          ))
+        )
+        ctx.slots.inject("plugins.detail.footer", () =>
+          ctx.slots.register({ id: "stats-footer", slot: "plugins.detail.footer" }, (owner) => (
+            <div data-detail-slot-downloads={String(owner.stats?.downloads7d ?? 0)} />
+          ))
+        )
+      },
+    })
+
+    const host = new PluginHost(
+      {
+        appVersion: "0.17.0",
+        appBuild: "b-market-stats",
+        composition: {
+          id: "test.pm.market-stats",
+          version: 1,
+          defaults: {},
+          market: { indexUrl: "https://stats-test.example.com/plugins.json" },
+          plugins: [
+            { id: slotRegistryPlugin.manifest.id, protected: true },
+            { id: uiRegistryPlugin.manifest.id, protected: true },
+            { id: routerRuntimePlugin.manifest.id, protected: true },
+            { id: i18nRegistryPlugin.manifest.id, protected: true },
+            { id: storageRuntimePlugin.manifest.id, protected: true },
+            { id: pluginManagerPlugin.manifest.id, protected: true },
+            { id: statsObserverPlugin.manifest.id },
+          ],
+        },
+        plugins: [
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          routerRuntimePlugin,
+          i18nRegistryPlugin,
+          storageRuntimePlugin,
+          pluginManagerPlugin,
+          statsObserverPlugin,
+        ],
+      },
+      {
+        platformModules: { "@orahako/sdk": SdkNamespace },
+        packages: new PluginPackageStore({ backend: createMemoryPackageBackend() }),
+      }
+    )
+
+    const dom = mountDom({ mobile: true })
+    try {
+      await host.bootstrap()
+      host.preferences.setMarketEnabled(true)
+      const router = host.runtime.context.get("router")!
+      router.replace({ route: "plugins", params: { tab: "categories" } })
+
+      const pageEntry = host.ui!.findPage("orahako.plugin-manager", "plugins")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={pageEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+
+      await vi.waitFor(() => {
+        expect(
+          dom.container.findAll(
+            (node) => node.attributes.get("data-plugin-downloads") === "community.alpha"
+          ).length
+        ).toBe(1)
+      })
+      expect(
+        dom.container
+          .findAll((node) => node.attributes.has("data-slot-stats-alpha"))[0]
+          ?.attributes.get("data-slot-stats-alpha")
+      ).toBe("1500")
+
+      // Navigate to detail page and confirm download row & footer slot stats.
+      router.replace({ route: "plugin-detail", params: { id: "community.beta" } })
+      const detailEntry = host.ui!.findPage("orahako.plugin-manager", "detail")!
+      await dom.render(
+        <DialogScopeProvider container={dom.container as never} scopedModal>
+          <ContributionOutlet entry={detailEntry} slots={host.slots} i18n={host.i18n} />
+        </DialogScopeProvider>
+      )
+
+      await vi.waitFor(() => {
+        expect(
+          dom.container.findAll(
+            (node) => node.attributes.get("data-detail-downloads") === "community.beta"
+          ).length
+        ).toBe(1)
+      })
+      expect(
+        dom.container
+          .findAll((node) => node.attributes.has("data-detail-slot-downloads"))[0]
+          ?.attributes.get("data-detail-slot-downloads")
+      ).toBe("180")
+    } finally {
+      vi.unstubAllGlobals()
+      await dom.unmount()
+      host.dispose()
+    }
+  })
 })

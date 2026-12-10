@@ -118,6 +118,21 @@ export interface MarketplacePlugin {
   versions: MarketplaceRelease[]
 }
 
+/** Aggregated per-plugin download metrics published alongside the market index. */
+export interface MarketplacePluginStats {
+  readonly downloadsTotal: number
+  readonly downloads7d: number
+  readonly downloads30d: number
+}
+
+/** Public schemaVersion 1 download stats payload (`/api/plugins/stats`). */
+export interface MarketplaceStatsIndex {
+  readonly schemaVersion: 1
+  readonly updatedAt: string
+  readonly lastCompletedDay?: string
+  readonly plugins: Readonly<Record<string, MarketplacePluginStats>>
+}
+
 /** Owner props passed to `plugins.market.toolbar` list slot contributions. */
 export interface PluginMarketToolbarSlotOwner {
   readonly mode: "discover" | "categories"
@@ -128,6 +143,7 @@ export interface PluginMarketToolbarSlotOwner {
   readonly filteredPlugins: readonly MarketplacePlugin[]
   readonly bundles: readonly MarketplaceBundle[]
   readonly categories: readonly MarketplaceCategory[]
+  readonly stats?: Readonly<Record<string, MarketplacePluginStats>>
 }
 
 /** Owner props passed to `plugins.market.view` chain slot contributions. */
@@ -141,6 +157,7 @@ export interface PluginMarketViewSlotOwner extends PluginMarketToolbarSlotOwner 
 export interface PluginDetailFooterSlotOwner {
   readonly pluginId: string
   readonly marketPlugin?: MarketplacePlugin
+  readonly stats?: MarketplacePluginStats
   readonly installedVersion?: string
   readonly isInstalled: boolean
   readonly isEnabled: boolean
@@ -173,7 +190,9 @@ export interface MarketplaceIndex {
 }
 
 const MARKET_CACHE_PREFIX = "orahako-plugin-market-cache:"
+const MARKET_STATS_CACHE_PREFIX = "orahako-plugin-market-stats-cache:"
 const DEFAULT_MARKET_API_URL = "https://orahako.welain.com/api/plugins"
+const DEFAULT_MARKET_STATS_URL = "https://orahako.welain.com/api/plugins/stats"
 const DEFAULT_MARKET_RAW_URL =
   "https://raw.githubusercontent.com/orahako-community/plugin-registry/index/plugins.json"
 const GITHUB_RAW_PREFIX = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/
@@ -198,6 +217,29 @@ export function resolveMarketUrls(url: string): readonly string[] {
     return [url, `https://raw.githubusercontent.com/${owner}/${repo}/${ref}/${filePath}`]
   }
   return [url]
+}
+
+/**
+ * Resolve the companion download stats endpoint for a marketplace index URL.
+ */
+export function resolveMarketStatsUrl(indexUrl: string): string | undefined {
+  if (indexUrl === DEFAULT_MARKET_API_URL || indexUrl === DEFAULT_MARKET_RAW_URL) {
+    return DEFAULT_MARKET_STATS_URL
+  }
+  try {
+    const parsed = new URL(indexUrl)
+    if (parsed.pathname.endsWith("/plugins")) {
+      parsed.pathname = `${parsed.pathname}/stats`
+      return parsed.toString()
+    }
+    if (parsed.pathname.endsWith("/plugins.json")) {
+      parsed.pathname = parsed.pathname.replace(/\/plugins\.json$/, "/stats.json")
+      return parsed.toString()
+    }
+    return undefined
+  } catch {
+    return undefined
+  }
 }
 
 export interface PluginMarketResult {
@@ -587,4 +629,96 @@ function validateMarketplaceCategories(categories: unknown): MarketplaceCategory
     })
   }
   return validated
+}
+
+function isNonNegativeSafeInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+}
+
+export function validateMarketplaceStatsIndex(input: unknown): MarketplaceStatsIndex {
+  if (!isPlainRecord(input)) throw new Error("Plugin market stats must be an object")
+  if (
+    input.schemaVersion !== 1 ||
+    typeof input.updatedAt !== "string" ||
+    input.updatedAt.trim().length === 0 ||
+    !isPlainRecord(input.plugins)
+  ) {
+    throw new Error("Unsupported plugin market stats")
+  }
+  if (
+    input.lastCompletedDay !== undefined &&
+    (typeof input.lastCompletedDay !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(input.lastCompletedDay))
+  ) {
+    throw new Error("Invalid plugin market stats lastCompletedDay")
+  }
+  const plugins: Record<string, MarketplacePluginStats> = {}
+  for (const [id, rawEntry] of Object.entries(input.plugins)) {
+    if (
+      !id.trim() ||
+      !isPlainRecord(rawEntry) ||
+      !isNonNegativeSafeInt(rawEntry.downloadsTotal) ||
+      !isNonNegativeSafeInt(rawEntry.downloads7d) ||
+      !isNonNegativeSafeInt(rawEntry.downloads30d)
+    ) {
+      throw new Error(`Invalid stats entry for plugin ${id}`)
+    }
+    plugins[id] = {
+      downloadsTotal: rawEntry.downloadsTotal,
+      downloads7d: rawEntry.downloads7d,
+      downloads30d: rawEntry.downloads30d,
+    }
+  }
+  return {
+    schemaVersion: 1,
+    updatedAt: input.updatedAt,
+    ...(typeof input.lastCompletedDay === "string"
+      ? { lastCompletedDay: input.lastCompletedDay }
+      : {}),
+    plugins,
+  }
+}
+
+export function loadCachedPluginMarketStats(
+  indexUrl: string,
+  cache: MarketCacheStorage | null | undefined = defaultMarketCache()
+): MarketplaceStatsIndex | undefined {
+  if (!cache) return undefined
+  try {
+    const cached = cache.getItem(`${MARKET_STATS_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`)
+    return cached ? validateMarketplaceStatsIndex(JSON.parse(cached)) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Best-effort loader for companion marketplace download stats.
+ * Returns cached stats or `undefined` when unavailable so stats never block the marketplace.
+ */
+export async function loadPluginMarketStats(
+  indexUrl: string,
+  options: LoadPluginMarketOptions = {}
+): Promise<MarketplaceStatsIndex | undefined> {
+  const cache = options.cache === undefined ? defaultMarketCache() : options.cache
+  const statsUrl = resolveMarketStatsUrl(indexUrl)
+  if (!statsUrl) return undefined
+  try {
+    const response = await fetch(statsUrl, { cache: "no-store" })
+    if (!response.ok) {
+      return loadCachedPluginMarketStats(indexUrl, cache)
+    }
+    const stats = validateMarketplaceStatsIndex(await response.json())
+    try {
+      cache?.setItem(
+        `${MARKET_STATS_CACHE_PREFIX}${encodeURIComponent(indexUrl)}`,
+        JSON.stringify(stats)
+      )
+    } catch {
+      // Cache quota errors are non-fatal.
+    }
+    return stats
+  } catch {
+    return loadCachedPluginMarketStats(indexUrl, cache)
+  }
 }

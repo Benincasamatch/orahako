@@ -5,13 +5,16 @@ import {
   findReleaseManifestMismatches,
   isAppVersionCompatible,
   loadPluginMarket,
+  loadPluginMarketStats,
   pickPluginReleaseMetadata,
   PLATFORM_MODULES,
   PLUGIN_API_VERSION,
   PluginManifestError,
+  resolveMarketStatsUrl,
   resolveMarketUrls,
   selectCompatibleRelease,
   validateMarketplaceIndex,
+  validateMarketplaceStatsIndex,
   validatePluginManifest,
   type MarketplaceIndex,
   type MarketplacePlugin,
@@ -673,6 +676,68 @@ describe("marketplace index validation & v1 release selection", () => {
           ],
         })
       ).toThrow("Invalid plugin market entry")
+    }
+  })
+
+  it("resolves, validates, caches, and gracefully degrades marketplace download stats", async () => {
+    expect(resolveMarketStatsUrl("https://orahako.welain.com/api/plugins")).toBe(
+      "https://orahako.welain.com/api/plugins/stats"
+    )
+    expect(
+      resolveMarketStatsUrl(
+        "https://raw.githubusercontent.com/orahako-community/plugin-registry/index/plugins.json"
+      )
+    ).toBe("https://orahako.welain.com/api/plugins/stats")
+    expect(resolveMarketStatsUrl("https://example.com/custom/plugins.json")).toBe(
+      "https://example.com/custom/stats.json"
+    )
+
+    const valid = validateMarketplaceStatsIndex({
+      schemaVersion: 1,
+      updatedAt: "2026-12-10T00:15:00Z",
+      lastCompletedDay: "2026-12-09",
+      plugins: {
+        "ysu.library-seat": { downloadsTotal: 1240, downloads7d: 186, downloads30d: 620 },
+      },
+    })
+    expect(valid.plugins["ysu.library-seat"]?.downloadsTotal).toBe(1240)
+    expect(() =>
+      validateMarketplaceStatsIndex({
+        schemaVersion: 1,
+        updatedAt: "2026-12-10T00:15:00Z",
+        plugins: { bad: { downloadsTotal: -1, downloads7d: 0, downloads30d: 0 } },
+      })
+    ).toThrow("Invalid stats entry")
+
+    const cacheMap = new Map<string, string>()
+    const cache = {
+      getItem: (k: string) => cacheMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        cacheMap.set(k, v)
+      },
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(valid), { status: 200 }))
+      .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+    vi.stubGlobal("fetch", fetchMock)
+    try {
+      const loaded = await loadPluginMarketStats("https://orahako.welain.com/api/plugins", {
+        cache,
+      })
+      expect(loaded?.plugins["ysu.library-seat"]?.downloads7d).toBe(186)
+
+      // 404 falls back to cached stats cleanly without throwing.
+      const fallback = await loadPluginMarketStats("https://orahako.welain.com/api/plugins", {
+        cache,
+      })
+      expect(fallback?.plugins["ysu.library-seat"]?.downloadsTotal).toBe(1240)
+
+      // Cold 404 returns undefined.
+      const cold = await loadPluginMarketStats("https://other.example/api/plugins", { cache })
+      expect(cold).toBeUndefined()
+    } finally {
+      vi.unstubAllGlobals()
     }
   })
 })
