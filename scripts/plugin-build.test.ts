@@ -208,16 +208,26 @@ describe("plugin packaging styles", () => {
     expect(read(PLUGIN_TAILWIND_STYLESHEET)).toContain("letter-spacing: 0.31em")
   })
 
-  it("scans Git-ignored sources in external plugin repositories", async () => {
+  it("scans Git-ignored sources in external plugin repositories without scanning node_modules or dist", async () => {
     const { manifest, read } = await packFixture(
       {},
-      { "src/index.tsx": 'export const badge = "tracking-[0.31em]"\nexport default null' },
+      {
+        "src/index.tsx":
+          'import { nested } from "./generated/view"\nexport const badge = `tracking-[0.31em] ${nested}`\nexport default null',
+        "src/generated/view.tsx": 'export const nested = "tracking-[0.42em]"',
+        "node_modules/ignored-pkg/index.js": 'export const unused = "tracking-[0.99em]"',
+        "dist/stale.js": 'export const stale = "tracking-[0.88em]"',
+      },
       {},
       true
     )
 
     expect(manifest.styles).toEqual([PLUGIN_TAILWIND_STYLESHEET])
-    expect(read(PLUGIN_TAILWIND_STYLESHEET)).toContain("letter-spacing: 0.31em")
+    const css = read(PLUGIN_TAILWIND_STYLESHEET)
+    expect(css).toContain("letter-spacing: 0.31em")
+    expect(css).toContain("letter-spacing: 0.42em")
+    expect(css).not.toContain("0.99em")
+    expect(css).not.toContain("0.88em")
   })
 
   it("leaves the manifest untouched when a plugin uses no utilities", async () => {
