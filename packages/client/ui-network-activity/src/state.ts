@@ -7,6 +7,7 @@ export interface ActivitySettingsState {
   readonly showRequestLabel: boolean
   readonly showTiming: boolean
   readonly showCompletionCheck: boolean
+  readonly showDebugHost: boolean
   readonly showMascots: boolean
   readonly longMascots: boolean
 }
@@ -20,6 +21,7 @@ export const DEFAULT_ACTIVITY_SETTINGS: ActivitySettingsState = {
   showRequestLabel: true,
   showTiming: false,
   showCompletionCheck: true,
+  showDebugHost: false,
   showMascots: true,
   longMascots: false,
 }
@@ -48,6 +50,9 @@ export const activitySettingsStore = defineStore({
       ctx.set((prev) =>
         prev.showCompletionCheck === showCompletionCheck ? prev : { ...prev, showCompletionCheck }
       )
+    },
+    setShowDebugHost(ctx, showDebugHost: boolean) {
+      ctx.set((prev) => (prev.showDebugHost === showDebugHost ? prev : { ...prev, showDebugHost }))
     },
     setShowMascots(ctx, showMascots: boolean) {
       ctx.set((prev) => (prev.showMascots === showMascots ? prev : { ...prev, showMascots }))

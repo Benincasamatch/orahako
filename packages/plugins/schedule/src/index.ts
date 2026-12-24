@@ -877,6 +877,7 @@ export const schedulePlugin = definePlugin({
             body,
             redirect: "follow",
             transport: "direct",
+            label: "schedule.webcalSyncActivity",
           })
           return {
             ok: response.status >= 200 && response.status < 300,

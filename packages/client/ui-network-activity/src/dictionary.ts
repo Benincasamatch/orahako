@@ -36,6 +36,8 @@ export const networkActivityDictionary = defineDictionary({
       showTimingDescription: "在简洁模式下显示当前请求的实时耗时。",
       showCompletionCheck: "简洁模式显示完成对勾",
       showCompletionCheckDescription: "请求完成后短暂显示打勾动画。",
+      showDebugHost: "调试模式显示请求主机名",
+      showDebugHostDescription: "在调试加载流中显示目标域名（不含路径与查询参数）。",
       showMascots: "显示嘿咻",
       showMascotsDescription: "嘿咻！",
       longMascotsOff: "不那么长嘿咻",
@@ -95,6 +97,9 @@ export const networkActivityDictionary = defineDictionary({
       showTimingDescription: "Show live request duration in compact mode.",
       showCompletionCheck: "Show completion checkmark in compact mode",
       showCompletionCheckDescription: "Briefly show a checkmark when requests finish.",
+      showDebugHost: "Show hostname in debug mode",
+      showDebugHostDescription:
+        "Show the target hostname in the debug load flow (without paths or queries).",
       showMascots: "Show Heixiu",
       showMascotsDescription: "Heixiu!",
       longMascotsOff: "Not-so-long Heixiu",

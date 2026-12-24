@@ -11,12 +11,14 @@ import {
   type HttpResponse,
   type HttpValuePipelineContext,
   type NetworkActivityOutcome,
+  type NetworkActivityRequestMeta,
   type NetworkActivitySink,
   type NetworkActivitySnapshot,
   type ObservableSource,
   type PluginHttpActivityService,
   type PluginHttpRegistryService,
   type PluginHttpService,
+  type PluginManifest,
   type ScopedPluginService,
 } from "@orahako/sdk"
 import {
@@ -77,13 +79,29 @@ export interface HttpServiceOptions extends TransportOptions {
   readonly ctx?: HttpValuePipelineContext
 }
 
+function mergeRequestMeta(
+  sourceMeta: NetworkActivityRequestMeta | undefined,
+  overrideMeta: NetworkActivityRequestMeta | undefined
+): NetworkActivityRequestMeta | undefined {
+  if (!sourceMeta && !overrideMeta) return undefined
+  return {
+    ...sourceMeta,
+    ...overrideMeta,
+  }
+}
+
 function beginActivity(
   sink: NetworkActivitySink | undefined,
-  req: HttpRequest
+  req: HttpRequest,
+  sourceMeta?: NetworkActivityRequestMeta
 ): (outcome: NetworkActivityOutcome) => void {
   let finish: ((outcome?: NetworkActivityOutcome) => void) | undefined
   try {
-    finish = sink?.beginRequest(req.url, req.method)
+    const meta = mergeRequestMeta(
+      sourceMeta,
+      req.label !== undefined ? { label: req.label } : undefined
+    )
+    finish = sink?.beginRequest(req.url, req.method, meta)
   } catch {
     finish = undefined
   }
@@ -123,8 +141,14 @@ export class StatelessHttpService
     this.recorder.dispose()
   }
 
-  [PLUGIN_SERVICE_SCOPE](consumerCtx: Context): PluginHttpService {
+  [PLUGIN_SERVICE_SCOPE](consumerCtx: Context, manifest?: PluginManifest): PluginHttpService {
     const pipelineCtx: HttpValuePipelineContext = this.options.ctx ?? consumerCtx
+    const sourceMeta: NetworkActivityRequestMeta | undefined = manifest
+      ? {
+          sourcePluginId: manifest.id,
+          sourcePluginName: manifest.name,
+        }
+      : undefined
 
     const scopedSubscribe = (listener: () => void): (() => void) =>
       trackPluginRegistration(consumerCtx, () => this.recorder.subscribe(listener))
@@ -137,7 +161,7 @@ export class StatelessHttpService
     return {
       send: async (request: HttpRequest): Promise<HttpResponse> => {
         const effectiveRequest = await runHttpRequestPipeline(pipelineCtx, request)
-        const finish = beginActivity(this.recorder, effectiveRequest)
+        const finish = beginActivity(this.recorder, effectiveRequest, sourceMeta)
         try {
           const response = await executeStatelessTransport(effectiveRequest, this.options)
           const finalResponse = await runHttpResponsePipeline(
@@ -161,7 +185,8 @@ export class StatelessHttpService
       activity: {
         state,
         getSnapshot: this.recorder.getSnapshot,
-        beginRequest: this.recorder.beginRequest,
+        beginRequest: (url, method, meta) =>
+          this.recorder.beginRequest(url, method, mergeRequestMeta(sourceMeta, meta)),
         reportTask: this.recorder.reportTask,
         beginTask: this.recorder.beginTask,
         subscribe: scopedSubscribe,

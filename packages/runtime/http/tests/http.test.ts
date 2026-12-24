@@ -932,10 +932,32 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
       expect(snap1.history[0]).toMatchObject({
         category: "academic",
         label: "activity.grades",
+        host: "jwxt.ysu.edu.cn",
+        sourcePluginId: "plugin.observer",
+        sourcePluginName: "Observer",
         outcome: "ok",
       })
       expect(JSON.stringify(snap1)).not.toContain("topsecret")
+      expect(JSON.stringify(snap1)).not.toContain("/grades")
       expect(listener).toHaveBeenCalledTimes(2)
+
+      // Per-request explicit label overrides registered URL labelers
+      await observerHttp.send({
+        method: "POST",
+        url: "https://jwxt.ysu.edu.cn/grades?token=topsecret",
+        redirect: "manual",
+        label: "Custom grade sync",
+      })
+      const snapExplicit = observerHttp.activity.getSnapshot()
+      expect(snapExplicit.history[1]).toMatchObject({
+        category: "academic",
+        label: "Custom grade sync",
+        method: "POST",
+        host: "jwxt.ysu.edu.cn",
+        sourcePluginId: "plugin.observer",
+        sourcePluginName: "Observer",
+        outcome: "ok",
+      })
 
       // Stopping contributor automatically revokes its classifier, labeler, and state subscription
       runtime.stop(contributor.manifest.id)
@@ -948,8 +970,15 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
       })
 
       const snap2 = observerHttp.activity.getSnapshot()
-      expect(snap2.history[1]).toMatchObject({ category: "other", outcome: "ok" })
-      expect(snap2.history[1]?.label).toBeUndefined()
+      expect(snap2.history[2]).toMatchObject({
+        category: "other",
+        host: "jwxt.ysu.edu.cn",
+        sourcePluginId: "plugin.observer",
+        sourcePluginName: "Observer",
+        outcome: "ok",
+      })
+      expect(snap2.history[2]?.label).toBeUndefined()
+      expect(snap2.session?.slowestSourcePluginName).toBe("Observer")
       expect(listener).not.toHaveBeenCalled()
     } finally {
       runtime.dispose()

@@ -335,12 +335,15 @@ translation keys.
 
 Call `ctx.http.send` for platform transport (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`,
 `HEAD`, including `FormData` request bodies; pass `transport: "direct"` to bypass
-`/api/proxy` on Web for CORS-enabled user-configured servers) and register middleware
-with `ctx.on("http/request", handler)` or `ctx.on("http/response", handler)` in
-`apply`. Long-running network or download tasks can report progress to the shared
-top-bar activity strip via `ctx.http.activity`. Request and response middleware run
-serially around transport, with the effective request supplied to response handlers.
-Return a replacement value, or `undefined` to preserve the current value.
+`/api/proxy` on Web for CORS-enabled user-configured servers, and pass `label`
+with an i18n key or plain string to name the request in the top-bar network
+activity indicator—unlabeled requests automatically fall back to the initiating
+plugin's manifest name) and register middleware with `ctx.on("http/request", handler)`
+or `ctx.on("http/response", handler)` in `apply`. Long-running network or download
+tasks can report progress to the shared top-bar activity strip via `ctx.http.activity`.
+Request and response middleware run serially around transport, with the effective
+request supplied to response handlers. Return a replacement value, or `undefined` to
+preserve the current value.
 
 For multi-hop redirect flows that need an in-memory cookie jar, use
 `SimpleCookieJar` and `fetchWithCookieJar(ctx.http, jar, request)` from

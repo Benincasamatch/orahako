@@ -215,6 +215,7 @@ describe("@orahako/ui-network-activity", () => {
     first.actions.setShowRequestLabel(false)
     first.actions.setShowTiming(true)
     first.actions.setShowCompletionCheck(false)
+    first.actions.setShowDebugHost(true)
     first.actions.setShowMascots(true)
     first.actions.setLongMascots(true)
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -227,6 +228,7 @@ describe("@orahako/ui-network-activity", () => {
       showRequestLabel: false,
       showTiming: true,
       showCompletionCheck: false,
+      showDebugHost: true,
       showMascots: true,
       longMascots: true,
     })
@@ -265,6 +267,7 @@ describe("@orahako/ui-network-activity", () => {
       showRequestLabel: true,
       showTiming: true,
       showCompletionCheck: true,
+      showDebugHost: false,
       showMascots: false,
       longMascots: false,
     })
@@ -355,6 +358,7 @@ describe("@orahako/ui-network-activity", () => {
       )
       expect(settingsHtmlZh).toContain("显示模式")
       expect(settingsHtmlZh).toContain("简洁模式显示请求名称")
+      expect(settingsHtmlZh).toContain("调试模式显示请求主机名")
       expect(settingsHtmlZh).toContain("显示嘿咻")
 
       i18n.setLocale("en")
@@ -363,6 +367,7 @@ describe("@orahako/ui-network-activity", () => {
       )
       expect(settingsHtmlEn).toContain("Display mode")
       expect(settingsHtmlEn).toContain("Show request name in compact mode")
+      expect(settingsHtmlEn).toContain("Show hostname in debug mode")
       expect(settingsHtmlEn).toContain("Show Heixiu")
       i18n.setLocale("zh")
 
@@ -651,6 +656,56 @@ describe("@orahako/ui-network-activity", () => {
         finishCompact("ok")
       })
       expect(dom.container.toHtml()).not.toContain("data-network-compact-done")
+
+      // Unlabeled requests fall back to the initiating plugin's name instead of generic "网络请求"
+      let finishUnlabeled!: (outcome?: "ok" | "error" | "aborted") => void
+      await act(async () => {
+        finishUnlabeled = http.activity.beginRequest(
+          "https://calendar.example.com/feed.ics?secret=1",
+          "PUT"
+        )
+      })
+      const unlabeledCompactHtml = renderStrip()
+      expect(unlabeledCompactHtml).toContain("Observer")
+      expect(unlabeledCompactHtml).not.toContain("网络请求")
+      expect(unlabeledCompactHtml).not.toContain("calendar.example.com")
+
+      // Plain-text per-request labels render directly without needing an i18n registration
+      let finishPlainLabel!: (outcome?: "ok" | "error" | "aborted") => void
+      await act(async () => {
+        finishUnlabeled("ok")
+        finishPlainLabel = http.activity.beginRequest("https://sync.example.com/v1/items", "POST", {
+          label: "自定义同步",
+        })
+      })
+      const plainLabelHtml = renderStrip()
+      expect(plainLabelHtml).toContain("自定义同步")
+      expect(plainLabelHtml).not.toContain("网络请求")
+
+      // Debug mode shows HTTP method and only reveals hostnames when showDebugHost is enabled
+      await act(async () => {
+        sharedStore.actions.setDensity("debug")
+      })
+      const debugWithoutHostHtml = renderPanel()
+      expect(debugWithoutHostHtml).toContain("POST")
+      expect(debugWithoutHostHtml).toContain("自定义同步")
+      expect(debugWithoutHostHtml).not.toContain("sync.example.com")
+      expect(debugWithoutHostHtml).not.toContain("data-network-debug-host")
+
+      await act(async () => {
+        sharedStore.actions.setShowDebugHost(true)
+      })
+      const debugWithHostHtml = renderPanel()
+      expect(debugWithHostHtml).toContain("data-network-debug-host")
+      expect(debugWithHostHtml).toContain("sync.example.com")
+      expect(debugWithHostHtml).not.toContain("/v1/items")
+      expect(debugWithHostHtml).not.toContain("secret=1")
+
+      await act(async () => {
+        finishPlainLabel("ok")
+        sharedStore.actions.setShowDebugHost(false)
+        sharedStore.actions.setDensity("compact")
+      })
 
       await dom.unmount()
       disposeActivitySlot()

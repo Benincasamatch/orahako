@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type {
   DerivedComponentProps,
+  HttpMethod,
   NetworkActivityCategory,
   NetworkActivityOutcome,
   NetworkActivitySnapshot,
@@ -153,20 +154,27 @@ function resolveActivityLabel(
   translateExternal: (key: string, locale: PluginLocale) => string,
   locale: PluginLocale,
   label: string | undefined,
-  category: NetworkActivityCategory
+  category: NetworkActivityCategory,
+  sourcePluginName?: string
 ): string {
   if (label) {
-    const external = translateExternal(label, locale)
-    if (external !== label) return external
+    return translateExternal(label, locale)
   }
-  const categoryKey = CATEGORY_KEYS[category] ?? "category.other"
-  return t(categoryKey)
+  if (category !== "other") {
+    const categoryKey = CATEGORY_KEYS[category]
+    if (categoryKey) return t(categoryKey)
+  }
+  if (sourcePluginName) return sourcePluginName
+  return t("category.other")
 }
 
 interface FlowRow {
   readonly id: number
   readonly category: NetworkActivityCategory
   readonly label?: string
+  readonly method: HttpMethod
+  readonly host?: string
+  readonly sourcePluginName?: string
   readonly startedAt: number
   readonly durationMs: number
   readonly outcome?: NetworkActivityOutcome
@@ -177,6 +185,9 @@ function buildFlow(snapshot: NetworkActivitySnapshot, now: number): FlowRow[] {
     id: record.id,
     category: record.category,
     label: record.label,
+    method: record.method,
+    host: record.host,
+    sourcePluginName: record.sourcePluginName,
     startedAt: record.startedAt,
     durationMs: record.durationMs,
     outcome: record.outcome,
@@ -185,6 +196,9 @@ function buildFlow(snapshot: NetworkActivitySnapshot, now: number): FlowRow[] {
     id: entry.id,
     category: entry.category,
     label: entry.label,
+    method: entry.method,
+    host: entry.host,
+    sourcePluginName: entry.sourcePluginName,
     startedAt: entry.startedAt,
     durationMs: Math.max(0, now - entry.startedAt),
     outcome: undefined,
@@ -232,6 +246,7 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   const showRequestLabel = useStore((state) => state.showRequestLabel)
   const showTiming = useStore((state) => state.showTiming)
   const showCompletionCheck = useStore((state) => state.showCompletionCheck)
+  const showDebugHost = useStore((state) => state.showDebugHost)
   const snapshot = useActivity()
   const hasActive = snapshot.active.length > 0
   const tasks = snapshot.tasks
@@ -386,7 +401,8 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
               translateExternal,
               locale,
               primaryFailed.label,
-              primaryFailed.category
+              primaryFailed.category,
+              primaryFailed.sourcePluginName
             )
           : null
         const errorBadgeText =
@@ -440,7 +456,14 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
                   className="flex items-center justify-between gap-2 py-0.5 text-[11px]"
                 >
                   <span className="min-w-0 flex-1 truncate text-foreground">
-                    {resolveActivityLabel(t, translateExternal, locale, item.label, item.category)}
+                    {resolveActivityLabel(
+                      t,
+                      translateExternal,
+                      locale,
+                      item.label,
+                      item.category,
+                      item.sourcePluginName
+                    )}
                   </span>
                   <span className="shrink-0 text-muted-foreground tabular-nums">
                     {formatDuration(item.durationMs)}
@@ -541,7 +564,14 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
         <Loader2 className="size-3 shrink-0 animate-spin" />
         {showRequestLabel && (
           <span className="max-w-[7rem] truncate">
-            {resolveActivityLabel(t, translateExternal, locale, current.label, current.category)}
+            {resolveActivityLabel(
+              t,
+              translateExternal,
+              locale,
+              current.label,
+              current.category,
+              current.sourcePluginName
+            )}
           </span>
         )}
         {showTiming && (
@@ -581,7 +611,8 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
                           translateExternal,
                           locale,
                           session.slowestLabel,
-                          session.slowestCategory ?? "other"
+                          session.slowestCategory ?? "other",
+                          session.slowestSourcePluginName
                         ),
                         duration: formatDuration(session.slowestMs),
                       })
@@ -615,13 +646,31 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
                 <span className="w-10 shrink-0 text-right text-muted-foreground/60 tabular-nums">
                   {formatOffset(row.startedAt - flowStart)}
                 </span>
+                <span className="shrink-0 text-[10px] text-muted-foreground/70">{row.method}</span>
                 <span
                   className={cn(
-                    "min-w-0 flex-1 truncate",
+                    "flex min-w-0 flex-1 items-baseline gap-1.5",
                     row.outcome === "error" && "text-destructive"
                   )}
                 >
-                  {resolveActivityLabel(t, translateExternal, locale, row.label, row.category)}
+                  <span className="truncate">
+                    {resolveActivityLabel(
+                      t,
+                      translateExternal,
+                      locale,
+                      row.label,
+                      row.category,
+                      row.sourcePluginName
+                    )}
+                  </span>
+                  {showDebugHost && row.host && (
+                    <span
+                      data-network-debug-host=""
+                      className="min-w-0 truncate text-[10px] text-muted-foreground/60"
+                    >
+                      {row.host}
+                    </span>
+                  )}
                 </span>
                 <span className="w-12 shrink-0 text-right text-foreground/70 tabular-nums">
                   {formatDuration(row.durationMs)}
@@ -674,7 +723,8 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
                       translateExternal,
                       locale,
                       entry.label,
-                      entry.category
+                      entry.category,
+                      entry.sourcePluginName
                     )}
                   </span>
                   <span className="text-foreground/60">
@@ -695,7 +745,8 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
                 translateExternal,
                 locale,
                 session.slowestLabel,
-                session.slowestCategory ?? "other"
+                session.slowestCategory ?? "other",
+                session.slowestSourcePluginName
               ),
               duration: formatDuration(session.slowestMs),
             })}

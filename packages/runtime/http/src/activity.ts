@@ -4,6 +4,7 @@ import type {
   NetworkActivityEntry,
   NetworkActivityOutcome,
   NetworkActivityRecord,
+  NetworkActivityRequestMeta,
   NetworkActivitySession,
   NetworkActivitySnapshot,
   NetworkTaskHandle,
@@ -32,6 +33,8 @@ interface MutableGroup {
   endedAt: number
   category: NetworkActivityCategory
   label?: string
+  sourcePluginName?: string
+  host?: string
 }
 
 interface MutableTask extends NetworkTaskSpec {
@@ -41,6 +44,34 @@ interface MutableTask extends NetworkTaskSpec {
   received?: number
   byteTotal?: number
   startedAt: number
+}
+
+function extractHostname(url: string): string | undefined {
+  try {
+    const hostname = new URL(url).hostname.trim().toLowerCase()
+    return hostname.length > 0 ? hostname : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function normalizeNonEmpty(value: string | undefined): string | undefined {
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+function buildGroupKey(
+  category: NetworkActivityCategory,
+  label: string | undefined,
+  sourcePluginId: string | undefined,
+  sourcePluginName: string | undefined
+): string {
+  if (label !== undefined) return label
+  if (category !== "other") return `category:${category}`
+  const source = sourcePluginId ?? sourcePluginName
+  if (source !== undefined) return `plugin:${source}`
+  return `category:${category}`
 }
 
 function normalizeTargetKey(method: HttpMethod, url: string): string {
@@ -68,8 +99,9 @@ interface MutableSession {
  * Host-side transport activity recorder.
  *
  * Classifies URLs synchronously through registered classifiers/labelers and
- * retains only coarse categories, labels, HTTP methods, and monotonic timings;
- * raw URLs, headers, bodies, and cookies never enter snapshots.
+ * retains only coarse categories, labels, initiating plugin identity, target
+ * hostnames, HTTP methods, and monotonic timings; raw URLs, paths, queries,
+ * headers, bodies, and cookies never enter snapshots.
  */
 export class HttpActivityRecorder implements PluginHttpActivityService {
   readonly state: ObservableSource<NetworkActivitySnapshot>
@@ -259,17 +291,31 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
     }
   }
 
-  beginRequest = (url: string, method: HttpMethod): FinishRequest => {
+  beginRequest = (
+    url: string,
+    method: HttpMethod,
+    meta?: NetworkActivityRequestMeta
+  ): FinishRequest => {
     if (this.disposed) return () => {}
     try {
       const startedAt = performance.now()
       const currentSession = this.ensureSession(startedAt)
       const category = this.classifyRequest(url)
-      const label = this.resolveLabel(url)
+      const label = normalizeNonEmpty(meta?.label) ?? this.resolveLabel(url)
+      const host = extractHostname(url)
+      const sourcePluginId = normalizeNonEmpty(meta?.sourcePluginId)
+      const sourcePluginName = normalizeNonEmpty(meta?.sourcePluginName)
       const targetKey = normalizeTargetKey(method, url)
-      const groupKey = label ?? `category:${category}`
+      const groupKey = buildGroupKey(category, label, sourcePluginId, sourcePluginName)
       if (!currentSession.groups.has(groupKey)) {
-        currentSession.groups.set(groupKey, { startedAt, endedAt: startedAt, category, label })
+        currentSession.groups.set(groupKey, {
+          startedAt,
+          endedAt: startedAt,
+          category,
+          ...(label !== undefined ? { label } : {}),
+          ...(sourcePluginName !== undefined ? { sourcePluginName } : {}),
+          ...(host !== undefined ? { host } : {}),
+        })
       }
       const id = this.nextId++
       const entry: NetworkActivityEntry = {
@@ -277,6 +323,9 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
         category,
         ...(label !== undefined ? { label } : {}),
         method,
+        ...(host !== undefined ? { host } : {}),
+        ...(sourcePluginId !== undefined ? { sourcePluginId } : {}),
+        ...(sourcePluginName !== undefined ? { sourcePluginName } : {}),
         startedAt,
       }
       this.active.set(id, entry)
@@ -293,12 +342,21 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
           this.active.delete(id)
           const current = this.session ?? this.createSession(startedAt)
           this.session = current
-          const key = entry.label ?? `category:${entry.category}`
+          const key = buildGroupKey(
+            entry.category,
+            entry.label,
+            entry.sourcePluginId,
+            entry.sourcePluginName
+          )
           const group = current.groups.get(key) ?? {
             startedAt,
             endedAt,
             category: entry.category,
-            label: entry.label,
+            ...(entry.label !== undefined ? { label: entry.label } : {}),
+            ...(entry.sourcePluginName !== undefined
+              ? { sourcePluginName: entry.sourcePluginName }
+              : {}),
+            ...(entry.host !== undefined ? { host: entry.host } : {}),
           }
           current.groups.set(key, group)
           group.endedAt = endedAt
@@ -311,6 +369,11 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
             category: entry.category,
             ...(entry.label !== undefined ? { label: entry.label } : {}),
             method: entry.method,
+            ...(entry.host !== undefined ? { host: entry.host } : {}),
+            ...(entry.sourcePluginId !== undefined ? { sourcePluginId: entry.sourcePluginId } : {}),
+            ...(entry.sourcePluginName !== undefined
+              ? { sourcePluginName: entry.sourcePluginName }
+              : {}),
             startedAt,
             endedAt,
             durationMs: Math.max(0, endedAt - startedAt),
@@ -473,6 +536,10 @@ export class HttpActivityRecorder implements PluginHttpActivityService {
       unresolvedFailures,
       slowestCategory: slowestGroup?.category ?? null,
       ...(slowestGroup?.label !== undefined ? { slowestLabel: slowestGroup.label } : {}),
+      ...(slowestGroup?.sourcePluginName !== undefined
+        ? { slowestSourcePluginName: slowestGroup.sourcePluginName }
+        : {}),
+      ...(slowestGroup?.host !== undefined ? { slowestHost: slowestGroup.host } : {}),
       slowestMs,
     }
   }

@@ -84,6 +84,7 @@ export const scheduleDictionary = defineDictionary({
       syncSystemCalendar: "系统日历同步",
       webcalSubscribe: "日历订阅 (iOS / 跨平台)",
       webcalTitle: "日历订阅",
+      webcalSyncActivity: "日历订阅同步",
       webcalDesc: "订阅到外部日历（如 Apple、Google、Outlook 等），变更自动同步。",
       webcalEnable: "生成 / 更新订阅链接",
       webcalEnabling: "生成中…",
@@ -577,6 +578,7 @@ export const scheduleDictionary = defineDictionary({
       syncSystemCalendar: "System calendar sync",
       webcalSubscribe: "Calendar subscription (iOS / Web)",
       webcalTitle: "Calendar Subscription",
+      webcalSyncActivity: "Calendar subscription sync",
       webcalDesc:
         "Subscribe in an external calendar (e.g. Apple, Google, Outlook). Syncs automatically.",
       webcalEnable: "Create / update subscription",

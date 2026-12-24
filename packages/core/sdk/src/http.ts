@@ -75,6 +75,12 @@ export interface HttpRequest {
   readonly transport?: HttpTransportMode
   /** Counts this request toward an open task opened via `activity.beginTask`. */
   readonly task?: number
+  /**
+   * Optional activity label shown in the network activity indicator for this
+   * request. Accepts either a registered i18n key (translated via `ctx.i18n`)
+   * or a plain human-readable string. Takes precedence over URL-based labelers.
+   */
+  readonly label?: string
 }
 
 export interface HttpResponse {
@@ -120,14 +126,30 @@ export function isProxyTransportError(error: unknown): error is ProxyTransportEr
   )
 }
 
-/** Coarse host-transport category; no URL, host, query or headers are exposed. */
+/** Coarse host-transport category; raw URLs, paths, queries, and headers are never exposed. */
 export type NetworkActivityCategory = string
+
+/** Optional per-request metadata attached to a network activity entry. */
+export interface NetworkActivityRequestMeta {
+  /** Explicit label (i18n key or plain text), overriding URL-based labelers. */
+  readonly label?: string
+  /** Initiating plugin manifest id, automatically filled by scoped `ctx.http`. */
+  readonly sourcePluginId?: string
+  /** Initiating plugin display name, automatically filled by scoped `ctx.http`. */
+  readonly sourcePluginName?: string
+}
 
 export interface NetworkActivityEntry {
   readonly id: number
   readonly category: NetworkActivityCategory
   readonly label?: string
   readonly method: HttpMethod
+  /** Target hostname (without scheme, port, userinfo, path, or query). */
+  readonly host?: string
+  /** Initiating plugin manifest id when known. */
+  readonly sourcePluginId?: string
+  /** Initiating plugin display name when known. */
+  readonly sourcePluginName?: string
   /** Monotonic milliseconds from performance.now(). */
   readonly startedAt: number
 }
@@ -151,6 +173,8 @@ export interface NetworkActivitySession {
   readonly unresolvedFailures: readonly NetworkActivityRecord[]
   readonly slowestCategory: NetworkActivityCategory | null
   readonly slowestLabel?: string
+  readonly slowestSourcePluginName?: string
+  readonly slowestHost?: string
   readonly slowestMs: number
 }
 
@@ -161,6 +185,12 @@ export interface NetworkActivityRecord {
   readonly category: NetworkActivityCategory
   readonly label?: string
   readonly method: HttpMethod
+  /** Target hostname (without scheme, port, userinfo, path, or query). */
+  readonly host?: string
+  /** Initiating plugin manifest id when known. */
+  readonly sourcePluginId?: string
+  /** Initiating plugin display name when known. */
+  readonly sourcePluginName?: string
   readonly startedAt: number
   readonly endedAt: number
   readonly durationMs: number
@@ -177,7 +207,11 @@ export interface NetworkActivitySnapshot {
 }
 
 export interface NetworkActivitySink {
-  beginRequest(url: string, method: HttpMethod): (outcome?: NetworkActivityOutcome) => void
+  beginRequest(
+    url: string,
+    method: HttpMethod,
+    meta?: NetworkActivityRequestMeta
+  ): (outcome?: NetworkActivityOutcome) => void
   /** Settles one request toward an open task opened via `beginTask`. */
   reportTask(id: number, outcome?: NetworkActivityOutcome): void
 }

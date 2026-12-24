@@ -50,6 +50,7 @@ export const NetworkActivitySettings: SlotComponent<NetworkActivitySettingsProps
   const showRequestLabel = useStore((state) => state.showRequestLabel)
   const showTiming = useStore((state) => state.showTiming)
   const showCompletionCheck = useStore((state) => state.showCompletionCheck)
+  const showDebugHost = useStore((state) => state.showDebugHost)
   const showMascots = useStore((state) => state.showMascots)
   const longMascots = useStore((state) => state.longMascots)
 
@@ -99,6 +100,12 @@ export const NetworkActivitySettings: SlotComponent<NetworkActivitySettingsProps
         description={t("settings.showCompletionCheckDescription")}
         checked={showCompletionCheck}
         onCheckedChange={actions.setShowCompletionCheck}
+      />
+      <SettingSwitch
+        label={t("settings.showDebugHost")}
+        description={t("settings.showDebugHostDescription")}
+        checked={showDebugHost}
+        onCheckedChange={actions.setShowDebugHost}
       />
       <SettingSwitch
         label={t("settings.showMascots")}
