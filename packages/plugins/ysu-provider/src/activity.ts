@@ -99,7 +99,7 @@ export function classifyYsuRequest(
     return "wechat"
   }
   if (!isYsuHost(host, extraHosts)) return undefined
-  if (path.startsWith("/authserver")) return "auth"
+  if (path.startsWith("/authserver") || path.startsWith("/personalinfo")) return "auth"
   if (path.startsWith("/jwmobile")) return "mobile"
   if (path.startsWith("/jwapp") || path.startsWith("/jwglxt") || path.startsWith("/jwxt")) {
     return "academic"

@@ -7,14 +7,18 @@ import type {
 import {
   createObservableSource,
   definePlugin,
+  isScopedPluginService,
   PLUGIN_API_VERSION,
+  PLUGIN_SERVICE_SCOPE,
   type Context,
   type HttpRequest,
   type HttpResponse,
   type ObservableSource,
   type PluginConfig,
   type PluginHttpService,
+  type PluginManifest,
   type PluginStorageService,
+  type ScopedPluginService,
 } from "@orahako/sdk"
 import { fetchWithCookieJar, SimpleCookieJar } from "./cookie-jar"
 
@@ -143,7 +147,16 @@ function parsePersistedSecrets(raw: string | null): {
   return { credentialsBySchool, artifactsBySchool }
 }
 
-export class ScopedSessionService implements SessionService {
+function isPluginHttpService(value: unknown): value is PluginHttpService {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "send" in value &&
+    typeof value.send === "function"
+  )
+}
+
+export class ScopedSessionService implements SessionService, ScopedPluginService<SessionService> {
   readonly state: ObservableSource<SessionSnapshot>
   readonly hydrated: Promise<void>
 
@@ -346,6 +359,31 @@ export class ScopedSessionService implements SessionService {
 
   fetchWithJar = async (jar: CookieJar, request: HttpRequest): Promise<HttpResponse> => {
     return fetchWithCookieJar(this.http, jar, request)
+  };
+
+  [PLUGIN_SERVICE_SCOPE](consumerCtx: Context, manifest: PluginManifest): SessionService {
+    const candidate: unknown = Reflect.get(consumerCtx, "http")
+    const consumerHttp = isPluginHttpService(candidate)
+      ? candidate
+      : isScopedPluginService(candidate)
+        ? (candidate[PLUGIN_SERVICE_SCOPE](consumerCtx, manifest) as PluginHttpService)
+        : this.http
+    if (consumerHttp === this.http) {
+      return this
+    }
+    return {
+      state: this.state,
+      getSnapshot: this.getSnapshot,
+      subscribe: this.subscribe,
+      setCredential: this.setCredential,
+      activateSchool: this.activateSchool,
+      clearCredential: this.clearCredential,
+      setSessionExpired: this.setSessionExpired,
+      setArtifact: this.setArtifact,
+      getArtifact: this.getArtifact,
+      createCookieJar: this.createCookieJar,
+      fetchWithJar: (jar, request) => fetchWithCookieJar(consumerHttp, jar, request),
+    }
   }
 
   private async hydrate(): Promise<void> {

@@ -24,6 +24,9 @@ export const networkActivityDictionary = defineDictionary({
     debug: {
       title: "加载流",
       active: "{count} 个请求进行中",
+      pin: "固定悬浮窗",
+      unpin: "取消固定",
+      close: "关闭加载流",
     },
     settings: {
       title: "网络活动",
@@ -85,6 +88,9 @@ export const networkActivityDictionary = defineDictionary({
     debug: {
       title: "Load flow",
       active: "{count} requests in flight",
+      pin: "Pin panel",
+      unpin: "Unpin panel",
+      close: "Close load flow",
     },
     settings: {
       title: "Network activity",

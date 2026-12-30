@@ -5,12 +5,16 @@ import {
   Context,
   createMemoryBlobStorage,
   createObservableSource,
+  definePlugin,
   installCookies,
+  PLUGIN_API_VERSION,
+  PLUGIN_SERVICE_SCOPE,
   type HttpRequest,
   type HttpResponse,
   type NetworkActivitySnapshot,
   type PluginHttpService,
   type PluginKeyValueStorage,
+  type PluginManifest,
   type PluginStorageService,
 } from "@orahako/sdk"
 import {
@@ -617,5 +621,153 @@ describe("SimpleCookieJar & fetchWithJar redirect loop", () => {
     expect(await jar.getCookieString("https://jwxt.ysu.edu.cn/jwmobile/biz/v410/")).not.toContain(
       "Authorization"
     )
+  })
+
+  it("attributes fetchWithJar requests to the calling plugin manifest instead of the session runtime", async () => {
+    const { service: storage } = createMemoryStorage()
+    const attributedCalls: Array<{ pluginId: string; pluginName: string; url: string }> = []
+    const activityState = createObservableSource<NetworkActivitySnapshot>({
+      active: [],
+      tasks: [],
+      history: [],
+      session: null,
+      revision: 0,
+    })
+
+    const fakeScopedHttp = {
+      [PLUGIN_SERVICE_SCOPE](_ctx: Context, manifest: PluginManifest): PluginHttpService {
+        return {
+          send: async (req) => {
+            attributedCalls.push({
+              pluginId: manifest.id,
+              pluginName: manifest.name,
+              url: req.url,
+            })
+            return makeHttpResponse(200, req.url)
+          },
+          activity: {
+            state: activityState,
+            getSnapshot: activityState.getSnapshot,
+            subscribe: activityState.subscribe,
+            beginRequest: () => () => {},
+            beginTask: () => ({ id: 0, report: () => {}, reportBytes: () => {}, cancel: () => {} }),
+            reportTask: () => {},
+            registerLabeler: () => () => {},
+            registerClassifier: () => () => {},
+          },
+        }
+      },
+    }
+
+    const storagePlugin = definePlugin({
+      manifest: {
+        id: "test.storage",
+        name: "Storage",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "runtime",
+        entry: "index.js",
+        provides: ["storage"],
+      },
+      apply(ctx) {
+        ctx.set("storage", storage)
+      },
+    })
+
+    const httpPlugin = definePlugin({
+      manifest: {
+        id: "test.http",
+        name: "Platform HTTP transport",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "runtime",
+        entry: "index.js",
+        provides: ["http"],
+      },
+      apply(ctx) {
+        ctx.set("http", fakeScopedHttp as unknown as PluginHttpService)
+      },
+    })
+
+    let providerSession!: ReturnType<typeof ScopedSessionService.prototype.createCookieJar>
+    let providerFetch!: (url: string) => Promise<HttpResponse>
+    let sessionOnlyFetch!: (url: string) => Promise<HttpResponse>
+
+    const providerPlugin = definePlugin({
+      manifest: {
+        id: "test.ysu-provider",
+        name: "燕山大学教务",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "provider",
+        entry: "index.js",
+        inject: ["session", "http"],
+      },
+      inject: ["session", "http"] as const,
+      apply(ctx) {
+        providerSession = ctx.session.createCookieJar()
+        providerFetch = (url) =>
+          ctx.session.fetchWithJar(providerSession, {
+            method: "GET",
+            url,
+            redirect: "follow",
+          })
+      },
+    })
+
+    const sessionOnlyPlugin = definePlugin({
+      manifest: {
+        id: "test.campus-plugin",
+        name: "校园插件",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["session"],
+      },
+      inject: ["session"] as const,
+      apply(ctx) {
+        const jar = ctx.session.createCookieJar()
+        sessionOnlyFetch = (url) =>
+          ctx.session.fetchWithJar(jar, {
+            method: "GET",
+            url,
+            redirect: "follow",
+          })
+      },
+    })
+
+    const runtime = new PluginRuntime()
+    try {
+      runtime.register(storagePlugin, "builtin")
+      runtime.register(httpPlugin, "builtin")
+      runtime.register(sessionRuntimePlugin, "builtin")
+      runtime.register(providerPlugin, "builtin")
+      runtime.register(sessionOnlyPlugin, "builtin")
+
+      await runtime.startAndWait(storagePlugin.manifest.id)
+      await runtime.startAndWait(httpPlugin.manifest.id)
+      await runtime.startAndWait(sessionRuntimePlugin.manifest.id)
+      await runtime.startAndWait(providerPlugin.manifest.id)
+      await runtime.startAndWait(sessionOnlyPlugin.manifest.id)
+
+      await providerFetch("https://jwxt.ysu.edu.cn/unknown")
+      await sessionOnlyFetch("https://portal.example.edu/sso")
+
+      expect(attributedCalls).toEqual([
+        {
+          pluginId: "test.ysu-provider",
+          pluginName: "燕山大学教务",
+          url: "https://jwxt.ysu.edu.cn/unknown",
+        },
+        {
+          pluginId: "test.campus-plugin",
+          pluginName: "校园插件",
+          url: "https://portal.example.edu/sso",
+        },
+      ])
+    } finally {
+      runtime.dispose()
+    }
   })
 })

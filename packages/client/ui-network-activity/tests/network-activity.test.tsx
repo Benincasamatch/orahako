@@ -701,8 +701,142 @@ describe("@orahako/ui-network-activity", () => {
       expect(debugWithHostHtml).not.toContain("/v1/items")
       expect(debugWithHostHtml).not.toContain("secret=1")
 
+      // Interactive debug panel: hover pauses auto-hide, leaving uses grace timer, exit phase animates
+      const invokeProp = (node: MiniDomNode, name: string, arg?: unknown) => {
+        const propsKey = Object.keys(node).find((key) => key.startsWith("__reactProps$"))
+        const props = propsKey
+          ? (Reflect.get(node, propsKey) as Record<string, ((event?: unknown) => void) | undefined>)
+          : undefined
+        props?.[name]?.(arg)
+      }
+
+      await dom.render(<ContributionOutlet entry={panelEntry!} slots={slots} i18n={i18n} />)
       await act(async () => {
         finishPlainLabel("ok")
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="open"')
+      expect(dom.container.toHtml()).toContain('data-network-debug-summary=""')
+
+      const debugCard = findNode(dom.container, (node) =>
+        node.attributes.has("data-network-debug-card")
+      )
+      expect(debugCard).toBeDefined()
+
+      // Hovering pauses auto-hide past the default 5s timeout
+      await act(async () => {
+        invokeProp(debugCard!, "onPointerEnter", { pointerType: "mouse" })
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(6_000)
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="open"')
+
+      // Leaving starts grace countdown -> closing phase -> unmounted
+      await act(async () => {
+        invokeProp(debugCard!, "onPointerLeave", { pointerType: "mouse" })
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(2_000)
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="open"')
+      await act(async () => {
+        vi.advanceTimersByTime(600)
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="closing"')
+      await act(async () => {
+        vi.advanceTimersByTime(220)
+      })
+      expect(dom.container.toHtml()).not.toContain("data-network-debug-panel")
+
+      // Pin keeps debug panel open indefinitely even after auto-hide duration passes
+      let finishPinReq!: (outcome?: "ok" | "error" | "aborted") => void
+      await act(async () => {
+        vi.advanceTimersByTime(2_500)
+        finishPinReq = http.activity.beginRequest("https://sync.example.com/pin", "GET")
+      })
+      const pinBtn = findNode(dom.container, (node) =>
+        node.attributes.has("data-network-debug-pin")
+      )
+      expect(pinBtn).toBeDefined()
+      await act(async () => {
+        clickNode(pinBtn!)
+        finishPinReq("ok")
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(10_000)
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="open"')
+      expect(dom.container.toHtml()).toContain('aria-label="取消固定"')
+
+      // Unpinning while idle gives a grace window before closing
+      const unpinBtn = findNode(dom.container, (node) =>
+        node.attributes.has("data-network-debug-pin")
+      )
+      await act(async () => {
+        clickNode(unpinBtn!)
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(2_000)
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="open"')
+      await act(async () => {
+        vi.advanceTimersByTime(1_000)
+      })
+      expect(dom.container.toHtml()).not.toContain("data-network-debug-panel")
+
+      // Unresolved failure keeps debug panel open until manually dismissed
+      let finishFailDebug!: (outcome?: "ok" | "error" | "aborted") => void
+      await act(async () => {
+        vi.advanceTimersByTime(2_500)
+        finishFailDebug = http.activity.beginRequest("https://sync.example.com/fail", "GET")
+      })
+      await act(async () => {
+        finishFailDebug("error")
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(10_000)
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="open"')
+
+      // Dismissing closes smoothly with localized close button
+      const closeDebugBtn = findNode(dom.container, (node) =>
+        node.attributes.has("data-network-debug-close")
+      )
+      expect(closeDebugBtn).toBeDefined()
+      expect(closeDebugBtn!.attributes.get("aria-label")).toBe("关闭加载流")
+      await act(async () => {
+        clickNode(closeDebugBtn!)
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="closing"')
+      await act(async () => {
+        vi.advanceTimersByTime(220)
+      })
+      expect(dom.container.toHtml()).not.toContain("data-network-debug-panel")
+
+      // Dismissing during an active burst stays closed for the rest of that burst
+      let finishBurstA!: (outcome?: "ok" | "error" | "aborted") => void
+      let finishBurstB!: (outcome?: "ok" | "error" | "aborted") => void
+      await act(async () => {
+        vi.advanceTimersByTime(2_500)
+        finishBurstA = http.activity.beginRequest("https://sync.example.com/a", "GET")
+      })
+      expect(dom.container.toHtml()).toContain('data-network-debug-panel="open"')
+      const closeBurstBtn = findNode(dom.container, (node) =>
+        node.attributes.has("data-network-debug-close")
+      )
+      await act(async () => {
+        clickNode(closeBurstBtn!)
+        vi.advanceTimersByTime(220)
+        finishBurstB = http.activity.beginRequest("https://sync.example.com/b", "GET")
+      })
+      expect(dom.container.toHtml()).not.toContain("data-network-debug-panel")
+      await act(async () => {
+        finishBurstA("ok")
+        finishBurstB("ok")
+      })
+      expect(dom.container.toHtml()).not.toContain("data-network-debug-panel")
+
+      await act(async () => {
         sharedStore.actions.setShowDebugHost(false)
         sharedStore.actions.setDensity("compact")
       })

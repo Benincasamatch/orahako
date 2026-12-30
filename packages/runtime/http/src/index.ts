@@ -146,7 +146,7 @@ export class StatelessHttpService
     const sourceMeta: NetworkActivityRequestMeta | undefined = manifest
       ? {
           sourcePluginId: manifest.id,
-          sourcePluginName: manifest.name,
+          ...(manifest.kind !== "runtime" ? { sourcePluginName: manifest.name } : {}),
         }
       : undefined
 

@@ -59,6 +59,7 @@ describe("labelYsuRequest & classifyYsuRequest", () => {
   it.each([
     ["https://open.weixin.qq.com/connect/qrconnect", "wechat"],
     ["https://cer.ysu.edu.cn/authserver/login", "auth"],
+    ["https://cer.ysu.edu.cn/personalInfo/personCenter/index.html", "auth"],
     ["https://jwxt.ysu.edu.cn/jwmobile/auth/index", "mobile"],
     ["https://jwxt.ysu.edu.cn/jwapp/sys/cjcx/modules/cjcx/xscjcx.do", "academic"],
     ["https://example.com/authserver/login", undefined],

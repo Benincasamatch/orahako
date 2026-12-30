@@ -1,4 +1,4 @@
-import { Loader2, X } from "lucide-react"
+import { Loader2, Pin, PinOff, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type {
@@ -19,10 +19,53 @@ import type { NetworkActivityDictionary } from "./dictionary"
 import type { ActivitySettingsStore } from "./state"
 
 const SUMMARY_VISIBLE_MS = 4_000
+const DEBUG_AUTO_HIDE_MS = 5_000
+const DEBUG_INTERACTION_GRACE_MS = 2_500
+const DEBUG_SCROLL_RESUME_MS = 2_500
+const DEBUG_EXIT_MS = 180
 const COMPACT_DONE_MS = 950
 const COMPACT_ERROR_MS = 3_000
 const TICK_MS = 100
 const MAX_VISIBLE_REQUESTS = 3
+
+const DEBUG_PANEL_STYLE = `
+@keyframes orahako-net-debug-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes orahako-net-debug-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+[data-network-debug-panel="open"] {
+  transform-origin: top center;
+  animation: orahako-net-debug-in 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+[data-network-debug-panel="closing"] {
+  transform-origin: top center;
+  pointer-events: none;
+  animation: orahako-net-debug-out ${DEBUG_EXIT_MS}ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-network-debug-panel="open"],
+  [data-network-debug-panel="closing"] {
+    animation: none;
+    transform: none;
+  }
+}
+`.trim()
 
 const COMPACT_DONE_STYLE = `
 @keyframes orahako-net-done-lifecycle {
@@ -269,15 +312,65 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
     readonly width: number
   } | null>(null)
   const [debugDismissed, setDebugDismissed] = useState(false)
+  const [debugPinned, setDebugPinned] = useState(false)
+  const [debugPhase, setDebugPhase] = useState<"closed" | "open" | "closing">(() =>
+    density === "debug" && activePlacement && isBusy ? "open" : "closed"
+  )
+  const [debugHovered, setDebugHovered] = useState(false)
+  const [debugPressed, setDebugPressed] = useState(false)
+  const [debugFocused, setDebugFocused] = useState(false)
+  const [debugScrolling, setDebugScrolling] = useState(false)
   const errorTriggerWrapRef = useRef<HTMLSpanElement | null>(null)
   const errorPopoverRef = useRef<HTMLDivElement | null>(null)
+  const debugHadInteractionRef = useRef(false)
+  const debugScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const debugExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const debugWasBusyRef = useRef(density === "debug" && activePlacement && isBusy)
   const wasBusy = useRef(false)
   const session = snapshot.session
   const unresolvedFailures = session?.unresolvedFailures ?? []
+  const hasDebugFailure = unresolvedFailures.length > 0
+  const hasDebugContent = hasActive || hasTasks || (session !== null && session.count > 0)
+  const debugInteracting = debugHovered || debugPressed || debugFocused || debugScrolling
   const lastOutcome = snapshot.history[snapshot.history.length - 1]?.outcome
   const compactOutcome: "ok" | "error" | null =
     unresolvedFailures.length > 0 ? "error" : lastOutcome === "ok" ? "ok" : null
   const failedRecords = compactDoneOutcome === "error" ? unresolvedFailures : []
+
+  const clearDebugScrollTimer = () => {
+    if (debugScrollTimerRef.current !== null) {
+      clearTimeout(debugScrollTimerRef.current)
+      debugScrollTimerRef.current = null
+    }
+  }
+
+  const clearDebugExitTimer = () => {
+    if (debugExitTimerRef.current !== null) {
+      clearTimeout(debugExitTimerRef.current)
+      debugExitTimerRef.current = null
+    }
+  }
+
+  const startDebugClose = () => {
+    clearDebugScrollTimer()
+    clearDebugExitTimer()
+    setDebugHovered(false)
+    setDebugPressed(false)
+    setDebugFocused(false)
+    setDebugScrolling(false)
+    setDebugPhase((prev) => (prev === "closed" ? "closed" : "closing"))
+    debugExitTimerRef.current = setTimeout(() => {
+      debugExitTimerRef.current = null
+      setDebugPhase("closed")
+    }, DEBUG_EXIT_MS)
+  }
+
+  useEffect(() => {
+    return () => {
+      clearDebugScrollTimer()
+      clearDebugExitTimer()
+    }
+  }, [])
 
   useEffect(() => {
     if (!needsTick) return
@@ -292,7 +385,6 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
       setSummaryVisible(false)
       setCompactDoneOutcome(null)
       setErrorDetailsOpen(false)
-      setDebugDismissed(false)
       return
     }
     if (!wasBusy.current) return
@@ -310,6 +402,85 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
       clearTimeout(summaryTimer)
     }
   }, [isBusy, density, showCompletionCheck, compactOutcome])
+
+  useEffect(() => {
+    if (density !== "debug" || !activePlacement) {
+      debugWasBusyRef.current = false
+      clearDebugScrollTimer()
+      clearDebugExitTimer()
+      setDebugDismissed(false)
+      setDebugHovered(false)
+      setDebugPressed(false)
+      setDebugFocused(false)
+      setDebugScrolling(false)
+      setDebugPhase("closed")
+      return
+    }
+    if (isBusy) {
+      if (!debugWasBusyRef.current) {
+        debugWasBusyRef.current = true
+        debugHadInteractionRef.current = false
+        clearDebugExitTimer()
+        setDebugDismissed(false)
+        setDebugPhase("open")
+      }
+      return
+    }
+    debugWasBusyRef.current = false
+    if (!hasDebugContent && debugPhase !== "closed") {
+      clearDebugExitTimer()
+      setDebugPhase("closed")
+      return
+    }
+    if (debugPhase === "closed" && !debugDismissed && hasDebugContent && summaryVisible) {
+      clearDebugExitTimer()
+      setDebugPhase("open")
+    }
+  }, [
+    density,
+    activePlacement,
+    isBusy,
+    hasDebugContent,
+    debugPhase,
+    debugDismissed,
+    summaryVisible,
+  ])
+
+  useEffect(() => {
+    if (
+      density !== "debug" ||
+      !activePlacement ||
+      debugPhase !== "open" ||
+      isBusy ||
+      debugPinned ||
+      hasDebugFailure ||
+      debugInteracting
+    ) {
+      return
+    }
+    const delayMs = debugHadInteractionRef.current ? DEBUG_INTERACTION_GRACE_MS : DEBUG_AUTO_HIDE_MS
+    const timer = setTimeout(() => {
+      startDebugClose()
+    }, delayMs)
+    return () => clearTimeout(timer)
+  }, [density, activePlacement, debugPhase, isBusy, debugPinned, hasDebugFailure, debugInteracting])
+
+  useEffect(() => {
+    if (
+      !debugPressed ||
+      typeof window === "undefined" ||
+      typeof window.addEventListener !== "function"
+    ) {
+      return
+    }
+    const release = () => setDebugPressed(false)
+    window.addEventListener("pointerup", release)
+    window.addEventListener("pointercancel", release)
+    return () => {
+      window.removeEventListener("pointerup", release)
+      window.removeEventListener("pointercancel", release)
+    }
+  }, [debugPressed])
 
   useEffect(() => {
     if (compactDoneOutcome === null || errorDetailsOpen) return
@@ -587,104 +758,193 @@ export const NetworkActivityStrip: SlotComponent<NetworkActivityStripProps> = (p
   }
 
   if (density === "debug") {
-    if ((!hasActive && !hasTasks && !showSummary) || debugDismissed) return null
+    if (debugPhase === "closed" || !hasDebugContent) return null
     const flow = buildFlow(snapshot, now)
     const flowStart = flow[0]?.startedAt ?? now
+    const summaryText =
+      !hasActive && session && session.count > 0
+        ? t("summary", {
+            count: session.count,
+            total: formatDuration(session.totalMs),
+            slowest: resolveActivityLabel(
+              t,
+              translateExternal,
+              locale,
+              session.slowestLabel,
+              session.slowestCategory ?? "other",
+              session.slowestSourcePluginName
+            ),
+            duration: formatDuration(session.slowestMs),
+          })
+        : null
     return (
       <div
-        data-network-debug-panel=""
+        data-network-debug-panel={debugPhase}
         className="pointer-events-none absolute inset-x-0 top-full z-20 px-3 pt-1.5 md:px-6"
       >
-        <div className="pointer-events-auto mx-auto max-h-[45vh] w-full max-w-xl overflow-auto rounded-xl border border-border/50 bg-background/95 p-2.5 font-mono text-[11px] leading-relaxed shadow-lg backdrop-blur-md">
-          <div className="mb-1 flex items-center justify-between gap-2 border-b border-border/30 pb-1 text-muted-foreground">
-            <span className="shrink-0 font-medium">{t("debug.title")}</span>
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate tabular-nums">
-                {hasActive
-                  ? t("debug.active", { count: snapshot.active.length })
-                  : session && session.count > 0
-                    ? t("summary", {
-                        count: session.count,
-                        total: formatDuration(session.totalMs),
-                        slowest: resolveActivityLabel(
-                          t,
-                          translateExternal,
-                          locale,
-                          session.slowestLabel,
-                          session.slowestCategory ?? "other",
-                          session.slowestSourcePluginName
-                        ),
-                        duration: formatDuration(session.slowestMs),
-                      })
-                    : null}
-              </span>
-              <button
-                type="button"
-                onClick={() => setDebugDismissed(true)}
-                aria-label="Close"
-                className="inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <X className="size-3" />
-              </button>
-            </div>
-          </div>
-          {hasTasks && (
-            <div className="mb-1 flex flex-col gap-0.5 border-b border-border/30 pb-1">
-              {tasks.map((task) => (
-                <span key={task.id} className="truncate tabular-nums" data-network-task="">
-                  {t("status.loading")} · {taskLabel(t, task)}
-                </span>
-              ))}
-            </div>
-          )}
-          <div className="flex flex-col">
-            {flow.map((row) => (
-              <div
-                key={row.id}
-                className="flex items-baseline gap-2 border-b border-border/10 py-0.5 last:border-0"
-              >
-                <span className="w-10 shrink-0 text-right text-muted-foreground/60 tabular-nums">
-                  {formatOffset(row.startedAt - flowStart)}
-                </span>
-                <span className="shrink-0 text-[10px] text-muted-foreground/70">{row.method}</span>
-                <span
+        <style data-network-debug-style="">{DEBUG_PANEL_STYLE}</style>
+        <div
+          data-network-debug-card=""
+          onPointerEnter={(event) => {
+            if (event.pointerType === "touch") return
+            debugHadInteractionRef.current = true
+            setDebugHovered(true)
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "touch") return
+            setDebugHovered(false)
+          }}
+          onPointerDown={() => {
+            debugHadInteractionRef.current = true
+            setDebugPressed(true)
+          }}
+          onPointerUp={() => setDebugPressed(false)}
+          onPointerCancel={() => setDebugPressed(false)}
+          onFocusCapture={() => {
+            debugHadInteractionRef.current = true
+            setDebugFocused(true)
+          }}
+          onBlurCapture={(event) => {
+            const related = event.relatedTarget
+            if (related instanceof Node && event.currentTarget.contains(related)) return
+            setDebugFocused(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return
+            event.stopPropagation()
+            setDebugDismissed(true)
+            setDebugPinned(false)
+            startDebugClose()
+          }}
+          className="pointer-events-auto mx-auto flex max-h-[45vh] w-full max-w-xl flex-col rounded-xl bg-card/95 p-2.5 font-mono text-[11px] leading-relaxed shadow-lg ring-1 ring-border/60 backdrop-blur-md"
+        >
+          <div className="mb-1 flex flex-col gap-1 border-b border-border/30 pb-1.5">
+            <div className="flex items-center justify-between gap-2 text-muted-foreground">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 font-medium text-foreground">{t("debug.title")}</span>
+                {hasActive && (
+                  <span className="truncate text-[10px] tabular-nums">
+                    {t("debug.active", { count: snapshot.active.length })}
+                  </span>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  data-network-debug-pin=""
+                  aria-pressed={debugPinned}
+                  aria-label={t(debugPinned ? "debug.unpin" : "debug.pin")}
+                  onClick={() => {
+                    debugHadInteractionRef.current = true
+                    setDebugPinned((prev) => !prev)
+                  }}
                   className={cn(
-                    "flex min-w-0 flex-1 items-baseline gap-1.5",
-                    row.outcome === "error" && "text-destructive"
+                    "inline-flex size-5 shrink-0 items-center justify-center rounded-md transition-colors",
+                    debugPinned
+                      ? "bg-primary/12 text-primary dark:bg-primary/18"
+                      : "text-muted-foreground/70 hover:bg-muted hover:text-foreground"
                   )}
                 >
-                  <span className="truncate">
-                    {resolveActivityLabel(
-                      t,
-                      translateExternal,
-                      locale,
-                      row.label,
-                      row.category,
-                      row.sourcePluginName
+                  {debugPinned ? <PinOff className="size-3" /> : <Pin className="size-3" />}
+                </button>
+                <button
+                  type="button"
+                  data-network-debug-close=""
+                  aria-label={t("debug.close")}
+                  onClick={() => {
+                    setDebugDismissed(true)
+                    setDebugPinned(false)
+                    startDebugClose()
+                  }}
+                  className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            </div>
+            {summaryText && (
+              <div
+                data-network-debug-summary=""
+                className="text-[10px] leading-snug text-muted-foreground tabular-nums"
+              >
+                {summaryText}
+                {session && session.failed > 0 && t("failed", { count: session.failed })}
+              </div>
+            )}
+          </div>
+          <div
+            data-network-debug-scroll=""
+            onScroll={() => {
+              debugHadInteractionRef.current = true
+              setDebugScrolling(true)
+              clearDebugScrollTimer()
+              debugScrollTimerRef.current = setTimeout(() => {
+                debugScrollTimerRef.current = null
+                setDebugScrolling(false)
+              }, DEBUG_SCROLL_RESUME_MS)
+            }}
+            className="min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto [&::-webkit-scrollbar]:hidden"
+          >
+            {hasTasks && (
+              <div className="mb-1 flex flex-col gap-0.5 border-b border-border/30 pb-1">
+                {tasks.map((task) => (
+                  <span key={task.id} className="truncate tabular-nums" data-network-task="">
+                    {t("status.loading")} · {taskLabel(t, task)}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-col">
+              {flow.map((row) => (
+                <div
+                  key={row.id}
+                  className="flex items-baseline gap-2 border-b border-border/10 py-0.5 last:border-0"
+                >
+                  <span className="w-10 shrink-0 text-right text-muted-foreground/60 tabular-nums">
+                    {formatOffset(row.startedAt - flowStart)}
+                  </span>
+                  <span className="shrink-0 text-[10px] text-muted-foreground/70">
+                    {row.method}
+                  </span>
+                  <span
+                    className={cn(
+                      "flex min-w-0 flex-1 items-baseline gap-1.5",
+                      row.outcome === "error" && "text-destructive"
+                    )}
+                  >
+                    <span className="truncate">
+                      {resolveActivityLabel(
+                        t,
+                        translateExternal,
+                        locale,
+                        row.label,
+                        row.category,
+                        row.sourcePluginName
+                      )}
+                    </span>
+                    {showDebugHost && row.host && (
+                      <span
+                        data-network-debug-host=""
+                        className="min-w-0 truncate text-[10px] text-muted-foreground/60"
+                      >
+                        {row.host}
+                      </span>
                     )}
                   </span>
-                  {showDebugHost && row.host && (
-                    <span
-                      data-network-debug-host=""
-                      className="min-w-0 truncate text-[10px] text-muted-foreground/60"
-                    >
-                      {row.host}
-                    </span>
-                  )}
-                </span>
-                <span className="w-12 shrink-0 text-right text-foreground/70 tabular-nums">
-                  {formatDuration(row.durationMs)}
-                </span>
-                <span
-                  className={cn(
-                    "w-11 shrink-0 text-right",
-                    row.outcome ? STATUS_CLASS[row.outcome] : "text-muted-foreground"
-                  )}
-                >
-                  {row.outcome ? t(STATUS_KEYS[row.outcome]) : t("status.loading")}
-                </span>
-              </div>
-            ))}
+                  <span className="w-12 shrink-0 text-right text-foreground/70 tabular-nums">
+                    {formatDuration(row.durationMs)}
+                  </span>
+                  <span
+                    className={cn(
+                      "w-11 shrink-0 text-right",
+                      row.outcome ? STATUS_CLASS[row.outcome] : "text-muted-foreground"
+                    )}
+                  >
+                    {row.outcome ? t(STATUS_KEYS[row.outcome]) : t("status.loading")}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

@@ -980,6 +980,39 @@ describe("httpRuntimePlugin waterfall pipeline, proxy & native transports, and f
       expect(snap2.history[2]?.label).toBeUndefined()
       expect(snap2.session?.slowestSourcePluginName).toBe("Observer")
       expect(listener).not.toHaveBeenCalled()
+
+      // Runtime plugins keep sourcePluginId for grouping without leaking internal English manifest names
+      let runtimeConsumerHttp!: PluginHttpService
+      const runtimeConsumer = definePlugin({
+        manifest: {
+          id: "plugin.internal-runtime",
+          name: "Internal runtime transport",
+          version: "1.0.0",
+          apiVersion: PLUGIN_API_VERSION,
+          kind: "runtime",
+          entry: "index.js",
+          inject: ["http"],
+        },
+        inject: ["http"] as const,
+        apply(ctx) {
+          runtimeConsumerHttp = ctx.http
+        },
+      })
+      runtime.register(runtimeConsumer, "builtin")
+      await runtime.startAndWait(runtimeConsumer.manifest.id)
+      await runtimeConsumerHttp.send({
+        method: "GET",
+        url: "https://example.org/probe",
+        redirect: "manual",
+      })
+      const snapRuntime = observerHttp.activity.getSnapshot()
+      expect(snapRuntime.history[3]).toMatchObject({
+        category: "other",
+        host: "example.org",
+        sourcePluginId: "plugin.internal-runtime",
+        outcome: "ok",
+      })
+      expect(snapRuntime.history[3]?.sourcePluginName).toBeUndefined()
     } finally {
       runtime.dispose()
     }
