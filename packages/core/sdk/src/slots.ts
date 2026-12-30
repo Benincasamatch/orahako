@@ -1,7 +1,8 @@
-import type { ReactNode } from "react"
+import type { ComponentType, ReactNode } from "react"
 import type { PluginLocale, Translator } from "./i18n"
 import type { ObservableSource } from "./observable"
 import type { BoundActions, StoreDefinition, StoreInstance } from "./store"
+import type { PluginIcon } from "./ui"
 
 export type SlotKind = "single" | "list" | "keyed" | "chain"
 
@@ -29,6 +30,41 @@ export const STANDARD_SHELL_SLOTS = {
   "shell.dock": { kind: "list" },
   "shell.overlay": { kind: "list" },
 } as const
+
+/**
+ * Mobile bottom-navigation item passed to `shell.mobile.nav` slot contributions.
+ */
+export interface ShellMobileNavTab {
+  readonly id: string
+  readonly pluginId: string
+  readonly href: string
+  readonly label: string
+  readonly icon: PluginIcon
+  readonly badge?: ComponentType
+  readonly isActive: boolean
+  readonly onNavigate: () => void
+}
+
+/**
+ * Owner props passed to `shell.mobile.nav` single-slot contributions.
+ */
+export interface ShellMobileNavSlotOwner {
+  readonly tabs: readonly ShellMobileNavTab[]
+  readonly activeIndex: number
+  readonly hasBackground: boolean
+  readonly ariaLabel: string
+  readonly fallback: ReactNode
+}
+
+/**
+ * Owner props passed to `shell.mobile.back` single-slot contributions.
+ */
+export interface ShellMobileBackSlotOwner {
+  readonly visible: boolean
+  readonly label: string
+  readonly onBack: () => void
+  readonly fallback: ReactNode
+}
 
 /**
  * Open slot registry augmented by shell and feature plugins via
@@ -70,6 +106,22 @@ export interface SlotMap {
   "shell.overlay": {
     kind: "list"
     owner: Record<string, never>
+  }
+  /**
+   * Optional default-shell slot for replacing mobile bottom navigation content.
+   * Not part of `STANDARD_SHELL_SLOTS`; replacement shells are not required to declare it.
+   */
+  "shell.mobile.nav": {
+    kind: "single"
+    owner: ShellMobileNavSlotOwner
+  }
+  /**
+   * Optional default-shell slot for replacing the mobile header back control.
+   * Not part of `STANDARD_SHELL_SLOTS`; replacement shells are not required to declare it.
+   */
+  "shell.mobile.back": {
+    kind: "single"
+    owner: ShellMobileBackSlotOwner
   }
 }
 

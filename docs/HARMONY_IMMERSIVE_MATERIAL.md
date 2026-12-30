@@ -3,8 +3,7 @@
 `native.immersive-material@1` 只在具备该能力的 HarmonyOS 壳上注册。需要 API 26.0.0 及以上、设备支持系统材质且应用未禁用材质。当前工程目标 SDK 26.0.1，最低版本仍为 API 12。没有新增系统权限。
 
 - API 12–25、缺少桥接接口的旧壳或材质探测失败时，不注册任何插件 ArkUI 能力。即使组件未设置 `systemMaterial` 也不能调用。应用保留默认导航和普通插件。
-- 在鸿蒙端，声明此能力的外部 `theme` 依赖该接口。不可用时，宿主拒绝安装或启用，冷启动跳过已安装主题的脚本和样式。插件列表保留安装记录并标为「当前不可用」。重新支持后按原启用偏好加载。
-- 普通 `feature` 插件仍可在缺少该能力时使用网页回退。Android、Web 端不提供此原生接口。
+- 插件应在 `apply` 内通过 `createMaterialClient(ctx.native)` 检测能力；能力不可用时跳过原生注册，回退到默认网页控件与默认 Shell 导航。Android、Web 端不提供此原生接口。
 
 ## 接入前提
 
@@ -14,21 +13,30 @@
 
 ## 插件接入
 
-在插件 manifest 声明 `"nativeCapabilities": ["native.immersive-material@1"]`，并在 manifest 和 `definePlugin` 中注入 `native`、`ui`。先将 [material-sdk](../harmony/material-sdk/index.tsx) 和 [client.ts](../harmony/material-sdk/client.ts) 复制到插件源码目录，例如 `harmony-material-sdk/`；辅助代码由打包器随插件打包，`react`、`@orahako/sdk` 使用宿主模块。
+在插件 manifest 声明 `"nativeCapabilities": ["native.immersive-material@1"]`，并在 manifest 和 `definePlugin` 中注入 `native`、`slots`。先将 [material-sdk](../harmony/material-sdk/index.tsx) 和 [client.ts](../harmony/material-sdk/client.ts) 复制到插件源码目录，例如 `harmony-material-sdk/`；辅助代码由打包器随插件打包，`react`、`@orahako/sdk` 使用宿主模块。
+
+如需替换默认 Shell 的移动端底栏与返回按钮，通过平台无关的 `shell.mobile.nav` 与 `shell.mobile.back` Slot 接入（顶部附加按钮可使用公共 `shell.header.actions` Slot）：
 
 ```tsx
-import { createMaterialClient, createNativeChrome } from "./harmony-material-sdk"
+import {
+  createMaterialClient,
+  createNativeMobileBack,
+  createNativeMobileNav,
+} from "./harmony-material-sdk"
 
 // definePlugin.apply(ctx) 内
 const client = createMaterialClient(ctx.native)
 if (!client) return
 ctx.effect(() => () => client.dispose())
-ctx.ui.registerTheme({
-  id: "immersive",
-  name: "鸿蒙 · 沉浸光感",
-  css: ":root { --radius: 1.15rem; }",
-  nativeAppearance: { chrome: createNativeChrome(client) },
-})
+ctx.slots.inject("shell.mobile.nav", () =>
+  ctx.slots.register({ id: "immersive-nav", slot: "shell.mobile.nav" }, createNativeMobileNav(client))
+)
+ctx.slots.inject("shell.mobile.back", () =>
+  ctx.slots.register(
+    { id: "immersive-back", slot: "shell.mobile.back" },
+    createNativeMobileBack(client)
+  )
+)
 ```
 
 普通功能插件可以仅使用面板和控件，无需注册主题。用页面的 `inject` 传递 client；在页面卸载时调用 `client.dismiss()` 关闭本客户端发起的弹层。插件停用或卸载时调用 `client.dispose()` 清理控件与事件。
@@ -95,7 +103,7 @@ function Counter({ client }: { client: MaterialClient }) {
 | `showMenu`、`showDialog`、`showSheet` | 传入 `{ labels, title?, message?, ...options }`，返回选项下标，取消返回 `null`。菜单只显示选项。宿主一次只允许一个面板，后台或占用时拒绝新调用，调用方需处理异常。 |
 | `dismiss()`、`dispose()`              | 关闭该客户端的面板；释放时还会移除订阅和视图。宿主退后台关闭面板，重新加载页面时释放视图。                                                                         |
 | `NativeMaterialView`                  | `toggle` 取 0/1，`slider` 取 0–100 整数，`select` 取选项下标。传入 `style` 调整尺寸，`onChange` 更新值。未就绪时显示 `fallback`，3.5 秒后放弃本次挂载。            |
-| `createNativeChrome(client)`          | 默认外壳在移动端传入标签、选中下标和回调。支持底部横向浮动 Tabs、Navigation 标题栏返回和更多菜单。导航行为仍由外壳决定。                                           |
+| `createNativeMobileNav(client)` / `createNativeMobileBack(client)` | 配合默认外壳的 `shell.mobile.nav` 与 `shell.mobile.back` Slot 使用，分别替换移动端底部横向浮动 Tabs 与顶栏返回按钮。导航行为仍由外壳决定。 |
 
 - 选项 1–8 项，每项最多 48 个 UTF-16 码元；标题不超过 80，正文不超过 600。全页最多注册 24 个原生视图。面板用于短内容，避免在小屏展示长列表或长正文。
 - 可选参数：`thickness` 为 0–4（极薄至极厚），`shadow`、`invert`、`interactive`、`light` 分别请求阴影、反色、交互形变、触摸流光。具体支持取决于组件与系统。弹出时的边缘流光与触摸流光是不同效果，前者由系统控制。

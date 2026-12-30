@@ -324,25 +324,7 @@ export function selectCompatibleRelease(
   return listCompatibleReleases(plugin, appVersion, platform, nativeCapabilities)[0]
 }
 
-/** Only native Harmony themes need the bridge to run. Feature plugins may fall back. */
-export function isUnavailableHarmonyTheme(
-  target: {
-    readonly kind?: PluginManifest["kind"]
-    readonly nativeCapabilities?: readonly string[]
-  },
-  platform: PluginPlatform | undefined,
-  capabilities: readonly string[] | undefined
-): boolean {
-  return (
-    platform === "harmony" &&
-    target.kind === "theme" &&
-    target.nativeCapabilities?.includes("native.immersive-material@1") === true &&
-    !capabilities?.includes("native.immersive-material@1")
-  )
-}
-
 export type PluginIncompatibilityReason =
-  | { readonly kind: "harmony-theme-unavailable" }
   | {
       readonly kind: "scope"
       readonly requiredScopes: readonly string[]
@@ -362,8 +344,6 @@ export interface PluginCompatibilityResult {
 }
 
 export interface PluginCompatibilityContext {
-  readonly platform?: PluginPlatform
-  readonly nativeCapabilities?: readonly string[]
   readonly scopeId: string | null
   readonly supportedPlugins?: readonly string[]
   /** Registered/installed plugin versions by id (builtin + external). */
@@ -375,8 +355,6 @@ export interface PluginCompatibilityContext {
 export function evaluatePluginCompatibility(
   target: {
     readonly id: string
-    readonly kind?: PluginManifest["kind"]
-    readonly nativeCapabilities?: readonly string[]
     readonly scopes?: readonly string[]
     readonly requires?: Readonly<Record<string, string>>
     readonly inject?: readonly string[]
@@ -384,9 +362,6 @@ export function evaluatePluginCompatibility(
   },
   ctx: PluginCompatibilityContext
 ): PluginCompatibilityResult {
-  if (isUnavailableHarmonyTheme(target, ctx.platform, ctx.nativeCapabilities)) {
-    return { compatible: false, reason: { kind: "harmony-theme-unavailable" } }
-  }
   const scopes = target.scopes
   if (scopes && scopes.length > 0 && !scopes.includes("*")) {
     if (ctx.scopeId === null || !scopes.includes(ctx.scopeId)) {

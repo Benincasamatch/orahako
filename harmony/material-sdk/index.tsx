@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
-import type { NativeChromeProps } from "@orahako/sdk"
+import type { ShellMobileBackSlotOwner, ShellMobileNavSlotOwner } from "@orahako/sdk"
 import type { ArkNode, MaterialClient, MaterialOptions, MaterialViewOptions } from "./client"
 export * from "./client"
 
@@ -146,29 +146,54 @@ export function ArkUIView({
   )
 }
 
-export function createNativeChrome(client: MaterialClient) {
-  return function NativeChrome({ kind, labels, selected, onSelect, fallback }: NativeChromeProps) {
-    const [mobile, setMobile] = useState(false)
-    useEffect(() => {
-      const media = window.matchMedia("(max-width: 767px)")
-      const update = () => setMobile(media.matches)
-      update()
-      media.addEventListener("change", update)
-      return () => media.removeEventListener("change", update)
-    }, [])
-    if (!mobile) return fallback
-    const style: CSSProperties =
-      kind === "tabs"
-        ? { gridColumn: "1 / -1", width: "calc(100% + 16px)", margin: "-8px -8px 0", height: 66 }
-        : kind === "back"
-          ? { position: "absolute", left: -4, width: 36, height: 36 }
-          : { width: 36, height: 36 }
+function useIsMobileViewport(): boolean {
+  const [mobile, setMobile] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)")
+    const update = () => setMobile(media.matches)
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [])
+  return mobile
+}
+
+export function createNativeMobileNav(client: MaterialClient) {
+  return function NativeMobileNav({ tabs, activeIndex, fallback }: ShellMobileNavSlotOwner) {
+    const mobile = useIsMobileViewport()
+    if (!mobile || tabs.length === 0 || tabs.length > 8) return fallback
     return (
       <NativeMaterialView
         client={client}
-        options={{ kind, labels, value: selected, floating: kind === "tabs" }}
-        style={style}
-        onChange={onSelect}
+        options={{
+          kind: "tabs",
+          labels: tabs.map((tab) => tab.label),
+          value: activeIndex,
+          floating: true,
+        }}
+        style={{
+          gridColumn: "1 / -1",
+          width: "calc(100% + 16px)",
+          margin: "-8px -8px 0",
+          height: 66,
+        }}
+        onChange={(index) => tabs[index]?.onNavigate()}
+        fallback={fallback}
+      />
+    )
+  }
+}
+
+export function createNativeMobileBack(client: MaterialClient) {
+  return function NativeMobileBack({ visible, label, onBack, fallback }: ShellMobileBackSlotOwner) {
+    const mobile = useIsMobileViewport()
+    if (!mobile || !visible) return fallback
+    return (
+      <NativeMaterialView
+        client={client}
+        options={{ kind: "back", labels: [label], value: 0 }}
+        style={{ position: "absolute", left: -4, width: 36, height: 36 }}
+        onChange={() => onBack()}
         fallback={fallback}
       />
     )

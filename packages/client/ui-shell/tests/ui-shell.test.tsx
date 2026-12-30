@@ -8,9 +8,7 @@ import {
   defineDictionary,
   definePlugin,
   PLUGIN_API_VERSION,
-  registerNativeHostBridge,
   validatePluginManifest,
-  WEB_HOST_BRIDGE,
   type CompositionSource,
   type PluginNativeCapabilityService,
   type PluginNativeService,
@@ -1639,21 +1637,10 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
     } as unknown as typeof ResizeObserver
 
     try {
-      registerNativeHostBridge({
-        platform: "harmony",
-        isNative: true,
-        capabilities: {
-          ...WEB_HOST_BRIDGE.capabilities,
-          describe: async () => ({
-            capabilities: [{ id: "native.immersive-material", version: 1, methods: [] }],
-          }),
-        },
-      })
       const dockPlugin = definePlugin({
         manifest: {
           id: "demo.dock",
           name: "Dock Demo",
-          nativeCapabilities: ["native.immersive-material@1"],
           version: "1.0.0",
           apiVersion: PLUGIN_API_VERSION,
           kind: "feature",
@@ -1662,12 +1649,6 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
         },
         inject: ["ui", "slots"] as const,
         apply(ctx) {
-          ctx.ui.registerTheme({
-            id: "native",
-            name: "Native",
-            css: ":root { --radius: 1rem; }",
-            nativeAppearance: { chrome: ({ kind }) => <div data-test-native={kind} /> },
-          })
           ctx.ui.registerPage({ id: "home", title: "Home", route: "dock-home" }, () => (
             <div>DOCK_HOME</div>
           ))
@@ -1698,7 +1679,6 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
           composition: {
             version: 1,
             id: "test.dock",
-            optionalNativeCapabilities: { harmony: ["native.immersive-material@1"] },
             defaults: {
               shell: `${SHELL_PLUGIN_ID}:default`,
               landing: "dock-home",
@@ -1743,12 +1723,6 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
       expect(dockEl?.textContent).toContain("PLAYER_DOCK")
       expect(navEl).toBeTruthy()
 
-      await act(async () => {
-        host.preferences.setActiveTheme("demo.dock:native")
-      })
-      expect(navEl?.findByAttr("data-test-native", "tabs")).toBeTruthy()
-      expect(navEl?.findByAttr("data-shell-bottom-scrim")).toBeUndefined()
-
       // Simulate measured border-box heights for both mobile nav (64px) and dock (72px).
       ;(
         navEl as unknown as { getBoundingClientRect: () => { height: number } }
@@ -1764,12 +1738,6 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
       expect(rootStyle.getPropertyValue("--mobile-bottom-nav-height")).toBe("64px")
       expect(rootStyle.getPropertyValue("--shell-dock-height")).toBe("72px")
       expect(rootStyle.getPropertyValue("--shell-bottom-inset")).toBe("136px")
-
-      await act(async () => {
-        host.preferences.setActiveTheme("")
-      })
-      expect(navEl?.findByAttr("data-test-native")).toBeUndefined()
-      expect(navEl?.findByAttr("data-shell-bottom-scrim")).toBeTruthy()
 
       // Desktop viewport: mobile nav is hidden (height 0), only dock contributes.
       ;(
@@ -1796,7 +1764,169 @@ describe("Non-Academic Community Composition Integration (<OrahakoApp />)", () =
       await host.dispose()
     } finally {
       globalThis.ResizeObserver = originalResizeObserver
-      registerNativeHostBridge(null)
+    }
+  })
+
+  it("supports platform-agnostic shell.mobile.nav and shell.mobile.back slots with automatic fallback", async () => {
+    const dom = mountShellDom()
+    activeUnmount = dom.unmount
+
+    let shouldThrowNav = false
+    const pagesPlugin = definePlugin({
+      manifest: {
+        id: "demo.pages",
+        name: "Pages Demo",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["ui"],
+      },
+      inject: ["ui"] as const,
+      apply(ctx) {
+        ctx.ui.registerPage({ id: "home", title: "Home", route: "mobile-home" }, () => (
+          <div>MOBILE_HOME</div>
+        ))
+        ctx.ui.registerPage(
+          { id: "detail", title: "Detail", route: "mobile-detail", parent: "home" },
+          () => <div>MOBILE_DETAIL</div>
+        )
+        ctx.ui.registerNavigation({
+          id: "home-nav",
+          group: "main",
+          page: "home",
+          title: "Home",
+          icon: () => <span />,
+          primary: true,
+        })
+      },
+    })
+
+    const mobileChromePlugin = definePlugin({
+      manifest: {
+        id: "demo.mobile-chrome",
+        name: "Mobile Chrome Demo",
+        version: "1.0.0",
+        apiVersion: PLUGIN_API_VERSION,
+        kind: "feature",
+        entry: "index.js",
+        inject: ["slots"],
+      },
+      inject: ["slots"] as const,
+      apply(ctx) {
+        ctx.slots.inject("shell.mobile.nav", () =>
+          ctx.slots.register(
+            { id: "custom-nav", slot: "shell.mobile.nav" },
+            ({ tabs, activeIndex }) => {
+              if (shouldThrowNav) throw new Error("nav boom")
+              return (
+                <div data-test-mobile-nav="" data-active={String(activeIndex)}>
+                  {tabs.map((tab) => tab.label).join(",")}
+                </div>
+              )
+            }
+          )
+        )
+        ctx.slots.inject("shell.mobile.back", () =>
+          ctx.slots.register(
+            { id: "custom-back", slot: "shell.mobile.back" },
+            ({ visible, label, onBack, fallback }) =>
+              visible ? (
+                <button type="button" data-test-mobile-back="" onClick={onBack}>
+                  {label}
+                </button>
+              ) : (
+                fallback
+              )
+          )
+        )
+      },
+    })
+
+    const host = new PluginHost(
+      {
+        appVersion: "1.0.0",
+        appBuild: "test-mobile-slots",
+        composition: {
+          version: 1,
+          id: "test.mobile-slots",
+          defaults: {
+            shell: `${SHELL_PLUGIN_ID}:default`,
+            landing: "mobile-home",
+          },
+          plugins: [
+            { id: "orahako.runtime.storage", protected: true },
+            { id: "orahako.runtime.appearance", protected: true },
+            { id: "orahako.runtime.slots", protected: true },
+            { id: "orahako.runtime.ui", protected: true },
+            { id: "orahako.runtime.i18n", protected: true },
+            { id: "orahako.runtime.router", protected: true },
+            { id: "orahako.runtime.navigation", protected: true },
+            { id: "orahako.runtime.native", protected: true },
+            { id: SHELL_PLUGIN_ID, protected: true },
+            { id: "orahako.theme.default", protected: true },
+            { id: "demo.pages" },
+            { id: "demo.mobile-chrome" },
+          ],
+        },
+        plugins: [
+          storageRuntimePlugin,
+          appearanceRuntimePlugin,
+          slotRegistryPlugin,
+          uiRegistryPlugin,
+          i18nRegistryPlugin,
+          routerRuntimePlugin,
+          navigationRuntimePlugin,
+          nativeRuntimePlugin,
+          uiShellPlugin,
+          themeDefaultPlugin,
+          pagesPlugin,
+          mobileChromePlugin,
+        ],
+      },
+      { platformModules: {} }
+    )
+
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      await host.bootstrap()
+      const router = host.runtime.context.get("router") as PluginRouter
+
+      await dom.render(<OrahakoApp host={host} />)
+      const navEl = dom.container.findByAttr("data-shell-bottom-nav")
+      expect(navEl?.findByAttr("data-test-mobile-nav")).toBeTruthy()
+      expect(navEl?.findByAttr("data-test-mobile-nav")?.textContent).toBe("Home")
+      expect(navEl?.findByAttr("data-shell-bottom-scrim")).toBeUndefined()
+      expect(dom.container.findByAttr("data-test-mobile-back")).toBeUndefined()
+
+      // Navigate to sub-page: custom mobile back slot activates.
+      await act(async () => {
+        router.push({ pluginId: "demo.pages", pageId: "detail" })
+      })
+      expect(dom.container.findByAttr("data-test-mobile-back")).toBeTruthy()
+
+      // Disable plugin: both slots cleanly fall back to default shell controls.
+      await act(async () => {
+        await host.disable("demo.mobile-chrome")
+      })
+      expect(navEl?.findByAttr("data-test-mobile-nav")).toBeUndefined()
+      expect(navEl?.findByAttr("data-shell-bottom-scrim")).toBeTruthy()
+      expect(dom.container.findByAttr("data-test-mobile-back")).toBeUndefined()
+      expect(dom.container.findByAttr("data-shell-back")).toBeTruthy()
+
+      // Re-enable with a throwing nav contributor: ErrorBoundary falls back to default nav.
+      shouldThrowNav = true
+      await act(async () => {
+        await host.enable("demo.mobile-chrome")
+      })
+      expect(navEl?.findByAttr("data-test-mobile-nav")).toBeUndefined()
+      expect(navEl?.findByAttr("data-shell-bottom-scrim")).toBeTruthy()
+
+      activeUnmount = undefined
+      await dom.unmount()
+      await host.dispose()
+    } finally {
+      consoleErrorSpy.mockRestore()
     }
   })
 

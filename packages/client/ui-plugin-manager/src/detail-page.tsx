@@ -533,8 +533,6 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   const compatibilityTarget = installedManifest
     ? {
         id: installedManifest.id,
-        kind: installedManifest.kind,
-        nativeCapabilities: installedManifest.nativeCapabilities,
         scopes: installedManifest.scopes,
         requires: installedManifest.requires,
         inject: installedManifest.inject,
@@ -553,8 +551,6 @@ export function PluginDetailContent(props: PluginDetailContentProps) {
   const compatibility =
     compatibilityTarget && environment
       ? evaluatePluginCompatibility(compatibilityTarget, {
-          platform,
-          nativeCapabilities,
           scopeId: environment.scopeId,
           ...(installedManifest ? { supportedPlugins: environment.supportedPlugins } : {}),
           installedPlugins: installedPluginVersions,

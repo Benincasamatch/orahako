@@ -1,5 +1,4 @@
 import {
-  Component,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type Ref,
   type RefObject,
 } from "react"
@@ -47,14 +47,13 @@ import {
   type DerivedComponentProps,
   type HapticEffect,
   type ObservableSource,
-  type PluginThemeDefinition,
-  type NativeChromeProps,
   type PluginLocale,
   type PluginHostPreferenceSnapshot,
   type PluginPageContribution,
   type PluginUIServiceSnapshot,
   type PluginUpdatesSnapshot,
   type RouteLocation,
+  type ShellMobileNavSlotOwner,
   type ShellOwnerProps,
   type SlotComponent,
 } from "@orahako/sdk"
@@ -75,7 +74,11 @@ import {
   type CardStyle,
 } from "./store"
 
-export const defaultShellChildren = STANDARD_SHELL_SLOTS
+export const defaultShellChildren = {
+  ...STANDARD_SHELL_SLOTS,
+  "shell.mobile.nav": { kind: "single" },
+  "shell.mobile.back": { kind: "single" },
+} as const
 
 export interface ResolvedShellChrome {
   readonly activePage: PluginPageContribution | undefined
@@ -91,7 +94,6 @@ export interface ResolvedShellChrome {
 }
 
 export interface DefaultShellInject {
-  readonly supportsNativeChrome?: boolean
   readonly hooks: {
     readonly location: ObservableSource<RouteLocation>
     readonly ui: ObservableSource<PluginUIServiceSnapshot>
@@ -465,40 +467,21 @@ function useBottomChromeInsets(
   }, [navRef, dockRef, hasNav, hasDock])
 }
 
-class NativeControl extends Component<
-  NativeChromeProps & {
-    component: NonNullable<PluginThemeDefinition["nativeAppearance"]>["chrome"]
-  }
-> {
-  state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  render() {
-    const { component: Chrome, ...props } = this.props
-    return this.state.failed ? props.fallback : <Chrome {...props} />
-  }
-}
-
 function MobileBottomNav({
-  nativeAppearance,
   navRef,
   tabs,
   hasBackground,
   ariaLabel,
+  renderMobileNavSlot,
 }: {
-  readonly nativeAppearance?: PluginThemeDefinition["nativeAppearance"]
   readonly navRef: RefObject<HTMLElement | null>
   readonly tabs: readonly ShellMobileTab[]
   readonly hasBackground: boolean
   readonly ariaLabel: string
+  readonly renderMobileNavSlot: (owner: ShellMobileNavSlotOwner) => ReactNode
 }) {
   if (tabs.length === 0) return null
-  const NativeChrome = nativeAppearance?.chrome
 
-  const useNativeTabs = !!NativeChrome && tabs.length <= 8
   const fallback = (
     <>
       <ProgressiveScrim
@@ -550,18 +533,13 @@ function MobileBottomNav({
       style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
       aria-label={ariaLabel}
     >
-      {useNativeTabs ? (
-        <NativeControl
-          component={NativeChrome}
-          kind="tabs"
-          labels={tabs.map((tab) => tab.label)}
-          selected={tabs.findIndex((tab) => tab.isActive)}
-          onSelect={(index) => tabs[index]?.onNavigate()}
-          fallback={fallback}
-        />
-      ) : (
-        fallback
-      )}
+      {renderMobileNavSlot({
+        tabs,
+        activeIndex: tabs.findIndex((tab) => tab.isActive),
+        hasBackground,
+        ariaLabel,
+        fallback,
+      })}
     </nav>
   )
 }
@@ -890,15 +868,6 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
   const dockNode = renderSlot("shell.dock")
   const overlayNode = renderSlot("shell.overlay")
 
-  const nativeAppearance =
-    props.supportsNativeChrome && preference.activeTheme
-      ? uiSnapshot.themes.find(
-          (theme) =>
-            preference.activeTheme === `${theme.pluginId}:${theme.id}` ||
-            preference.activeTheme === theme.id
-        )?.nativeAppearance
-      : undefined
-  const NativeChrome = nativeAppearance?.chrome
   const backControl = (
     <button
       type="button"
@@ -1106,17 +1075,17 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
               )}
             />
             <div className="relative flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-              {NativeChrome && chrome.showBack ? (
-                <NativeControl
-                  component={NativeChrome}
-                  kind="back"
-                  labels={[t("shell.back")]}
-                  selected={0}
-                  onSelect={() => props.handleBack(chrome.activePage)}
-                  fallback={backControl}
-                />
-              ) : (
-                backControl
+              {renderSlot(
+                "shell.mobile.back",
+                {
+                  visible: chrome.showBack,
+                  label: t("shell.back"),
+                  onBack: () => {
+                    if (chrome.showBack) props.handleBack(chrome.activePage)
+                  },
+                  fallback: backControl,
+                },
+                { fallback: backControl }
               )}
               <div className="hidden items-center gap-1 md:flex">
                 <SidebarTrigger
@@ -1178,32 +1147,6 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
             </div>
             <div className="relative z-10 flex shrink-0 items-center gap-1 md:gap-2">
               {headerActionsNode}
-              {NativeChrome && chrome.showBack && (
-                <div className="size-9 md:hidden">
-                  <NativeControl
-                    component={NativeChrome}
-                    kind="menu"
-                    labels={[t("shell.settings"), t("shell.toggleTheme")]}
-                    selected={0}
-                    onSelect={(i) =>
-                      i === 0
-                        ? props.navigateToSettings()
-                        : props.setColorMode(isDark ? "light" : "dark")
-                    }
-                    fallback={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("shell.settings")}
-                        onClick={() => props.navigateToSettings()}
-                      >
-                        <Settings className="size-5" />
-                      </Button>
-                    }
-                  />
-                </div>
-              )}
               {pagePullRefresh && (
                 <div
                   data-shell-refresh-slot={pagePullRefresh.gesture === false ? "all" : "desktop"}
@@ -1295,11 +1238,13 @@ export const DefaultShell: SlotComponent<DefaultShellProps> = (props) => {
 
       {showMobileNav && (
         <MobileBottomNav
-          nativeAppearance={nativeAppearance}
           navRef={navRef}
           tabs={chrome.mobileTabs}
           hasBackground={hasBackground}
           ariaLabel={t("shell.primaryNav")}
+          renderMobileNavSlot={(owner) =>
+            renderSlot("shell.mobile.nav", owner, { fallback: owner.fallback })
+          }
         />
       )}
     </SidebarProvider>
